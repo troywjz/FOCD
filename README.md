@@ -1,6 +1,6 @@
 # FOCD — Field-Oriented Control Drive
 
-**Open-source hardware + firmware for sensorless and encoder-based FOC motor drives, built up in four progressive stages.**
+**Open-source hardware + firmware for field-oriented control (FOC) motor drives — a four-part series: a compact complete system, a standalone external encoder, a high-power drive, and an integrated joint module.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -8,27 +8,34 @@
 
 ## What is this?
 
-FOCD is a field-oriented control (FOC) drive project — the control method behind almost every quiet, efficient brushless (BLDC / PMSM) motor drive, from gimbals to robot joints. The repository is organised as **four incremental stages**, each shipped with its own open-source hardware (schematic, PCB) and firmware:
+FOCD is a field-oriented control (FOC) drive project — the control method behind almost every quiet, efficient brushless (BLDC / PMSM) motor drive, from gimbals to robot joints. The repository is organised as **four stages**, each shipped with its own open-source hardware (schematic, PCB) and firmware.
 
-> FOCD 是一套磁场定向控制（FOC）驱动器的开源项目。仓库按**四个递进阶段**组织，每一阶段都同时开放硬件（原理图、PCB）与固件源码，可以先从最小可用系统跑起来，再逐级叠加闭环、功率级与整机集成。
+> FOCD 是一套磁场定向控制（FOC）驱动器的开源项目。仓库按**四个阶段**组织，每一阶段都同时开放硬件（原理图、PCB）与固件源码。
 
-Why staged instead of one big design? Because each stage is independently buildable, and each one answers a distinct question: *can it spin?* → *can it hold speed and position?* → *can it drive real loads reliably?* → *can it live inside a joint?*
+The four stages are not one board grown larger step by step — they are four distinct forms covering different power classes and use cases:
+
+| — | — |
+|---|---|
+| **01** | 一套**小型但完整**的驱动系统：供电、主控、功率级、固件齐备，可独立跑起来，是整条产品线的基础平台。 |
+| **02** | 一个**独立的外置编码器**模块：装在电机轴上，为**外部驱动器**提供角度 / 速度反馈，自身不含功率级。 |
+| **03** | 面向**大功率电机**的驱动：更高电压与电流能力、更强的散热与保护设计。 |
+| **04** | 把驱动、减速与编码器收进同一个机械单元的**一体化关节模组**。 |
 
 ## Stages / 阶段规划
 
 | Stage | Folder | Focus | Hardware | Firmware | Status |
 |:-----:|--------|-------|:--------:|:--------:|:------:|
-| 01 | [`01FOCD-Mini`](01FOCD-Mini) | **Minimum viable drive** — get a single motor spinning with open-loop / current-loop FOC on the smallest sensible power stage | Planned | Planned | 🚧 WIP |
-| 02 | [`02FOCD-Encoder`](02FOCD-Encoder) | **Feedback stage** — add a magnetic encoder and close the speed / position loops | Planned | Planned | 🚧 WIP |
-| 03 | [`03FOCD-Pro`](03FOCD-Pro) | **Full-featured drive** — complete power stage, current sensing, protection, comms interface | Planned | Planned | 🚧 WIP |
-| 04 | [`04FOCD-Joint`](04FOCD-Joint) | **Integrated joint module** — driver + reduction + encoder in one mechanical unit | Planned | Planned | 🚧 WIP |
+| 01 | [`01FOCD-Mini`](01FOCD-Mini) | **Compact complete system** — 小型完整系统，软硬件齐备、可独立运行 | Planned | Planned | 🚧 WIP |
+| 02 | [`02FOCD-Encoder`](02FOCD-Encoder) | **Standalone external encoder** — 独立外置编码器模块，配合外部驱动器使用 | Planned | Planned | 🚧 WIP |
+| 03 | [`03FOCD-Pro`](03FOCD-Pro) | **High-power drive** — 大功率电机驱动，更高电压 / 电流与散热能力 | Planned | Planned | 🚧 WIP |
+| 04 | [`04FOCD-Joint`](04FOCD-Joint) | **Integrated joint module** — 驱动 + 减速 + 编码器一体化关节 | Planned | Planned | 🚧 WIP |
 
 Stage by stage / 逐级说明：
 
-- **01 Mini** — 最小可用系统。单电机、单板，先验证 PWM 时序、电流采样与转子角度估算这条最核心的链路。目标是"能稳定转起来"。
-- **02 Encoder** — 在 01 的基础上加入编码器反馈，把开环 / 电流环升级为速度环与位置环，开始能"守住"指令。
-- **03 Pro** — 完整功率级与工业级设计：更大电流能力、更完善的过流 / 过压 / 过温保护、外部通讯接口（CAN / UART），面向真实负载长时间运行。
-- **04 Joint** — 一体化关节模组。把驱动器、减速机构、编码器装进同一个机械单元，面向机械臂 / 足式机器人关节场景。
+- **01 Mini — 小型完整系统.** 不是一块只验证控制时序的试验板，而是一套小而完整、拿到手就能独立运行的驱动系统：板上具备供电、主控、功率驱动与配套固件。它同时是后面几个阶段的参考平台。
+- **02 Encoder — 外置编码器模块.** 独立的反馈单元，自身不含功率级，需要与外部驱动器配合工作。它装在电机轴上输出角度 / 速度，为没有集成反馈的驱动器补上闭环能力；模块内另有自己的固件，负责传感器读取与角度输出。
+- **03 Pro — 大功率驱动.** 面向大功率电机：更高的母线电压与持续电流能力、更低损耗的功率级与针对大电流的采样方案，以及与之匹配的散热与保护设计。
+- **04 Joint — 一体化关节模组.** 把前述能力收进同一个机械单元：驱动器、减速机构与编码器共处一体，直接作为机械臂 / 足式机器人的关节执行器使用。
 
 ## Repository layout / 仓库结构
 
@@ -50,14 +57,15 @@ Each stage folder follows the same convention / 每个阶段目录结构一致�
 └── firmware/     # MCU source, build configs, flashing notes
 ```
 
-Hardware source files are published as editable project files where possible, together with exported PDF schematics and fabrication outputs so the board can be rebuilt without the original CAD tool. Firmware is plain C with per-stage build configs.
+Hardware source files are published as editable project files where possible, together with exported PDF schematics and fabrication outputs so a board can be rebuilt without the original CAD tool. Firmware is plain C with per-stage build configs.
 
 ## Getting started / 快速开始
 
 1. Pick a stage and read its folder README — it lists the board revision, pinout, and build prerequisites.
 2. **Hardware**: order the board from the released fabrication files, or open the source in KiCad and modify it. Check the BOM notes for part substitutions.
-3. **Firmware**: open the project with the toolchain noted in that stage's README, build, and flash. Defaults are chosen so a board with the stock motor spins on first power-up.
-4. **Tuning**: current-loop gains and observer parameters are stage-specific. Follow the tuning notes before connecting a load.
+3. **Firmware**: open the project with the toolchain noted in that stage's README, build, and flash.
+4. **Stage 2 is a feedback module, not a drive** — it needs an external driver to be useful. Wire it per that folder's README, and confirm the angle output before you close any loop.
+5. **Tuning**: current-loop gains and observer parameters are stage-specific. Follow the tuning notes before connecting a load.
 
 ⚠️ These boards switch real current into a motor. Use a current-limited bench supply for first power-up, keep fingers clear, and never hot-plug motor phases.
 

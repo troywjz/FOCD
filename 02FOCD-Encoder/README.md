@@ -1,10 +1,10 @@
 # 02 · FOCD-Encoder
 
-**Stage 2 — Add feedback, close the loops. 加入编码器反馈，闭合速度环与位置环。**
+**Stage 2 — A standalone external encoder module. 独立外置编码器模块。**
 
-Stage 1 proves the drive can spin a motor. This stage adds a magnetic encoder and moves from open-loop / current-loop control to closed-loop speed and position control — the drive starts holding a commanded value instead of just producing torque.
+This stage is a sensor, not a drive. It is a self-contained encoder module that mounts on the motor shaft and reports angle / speed to an **external driver** — it carries no power stage of its own. Its purpose is to give closed-loop capability to drives that have none built in.
 
-第一阶段解决的是"能转"，这一阶段解决的是"转得准"。板上增加磁编码器接口，固件从开环 / 电流环升级到速度环与位置环，驱动开始能够守住给定值。
+这一阶段是一块传感器，不是驱动器。它是一个自带固件的独立编码器模块，装在电机轴上，向外部的驱动器输出角度与速度；板上没有功率级。它的作用，是给本身不带反馈的驱动器补上闭环能力。
 
 ## Status / 状态
 
@@ -14,14 +14,15 @@ Stage 1 proves the drive can spin a motor. This stage adds a magnetic encoder an
 
 | Path | Description |
 |------|-------------|
-| `hardware/` | Schematic, PCB, BOM, fabrication outputs（原理图 / PCB / BOM / 生产文件） |
-| `firmware/` | MCU source, build config, flashing notes（固件源码 / 编译配置 / 烧录说明） |
+| `hardware/` | Schematic, PCB, BOM, mechanical mounting（原理图 / PCB / BOM / 安装结构） |
+| `firmware/` | Sensor readout and angle-output firmware（传感器读取与角度输出固件） |
 
 ## Specifications / 主要规格
 
-_TBD — encoder type and resolution, board revision, control loops implemented, interfaces._
+_TBD — sensor type and resolution, output interface (ABZ / SPI / UART / PWM), supply voltage, shaft and mounting dimensions, board revision._
 
 ## Notes / 说明
 
-- Encoder alignment / offset calibration procedure is documented with the firmware. / 编码器零位标定流程随固件说明给出。
-- Speed and position loop gains are motor-dependent — see the tuning section. / 速度环与位置环参数与电机相关，见调参章节。
+- Requires an external driver — this module provides feedback only. / 需配合外部驱动器使用，本模块只提供反馈。
+- Mounting tolerance and shaft clearance affect angle accuracy; see the mechanical notes. / 安装同轴度与轴向间隙影响角度精度，见结构说明。
+- Verify the angle output against a known reference before closing any loop. / 闭环前先用已知基准核对角度输出。

@@ -1,10 +1,10 @@
 # 01 · FOCD-Mini
 
-**Stage 1 — Minimum viable FOC drive. 最小可用 FOC 驱动。**
+**Stage 1 — A small but complete drive system. 小型完整系统。**
 
-The starting point: one motor, one small board, and the core loop coiled down to what actually matters — PWM timing, current sensing, and rotor angle estimation. If it spins smoothly here, the later stages have a foundation.
+This is not a bare test board that only proves PWM timing. It is a compact, self-contained drive: power input, MCU, power stage and firmware all live on one small board, so it runs on its own the moment you power it — and it serves as the reference platform for the stages that follow.
 
-第一阶段的全部目标：让一台电机平稳转起来。板上只保留 PWM 驱动、电流采样与角度估算这条主链，把外围功能全部去掉，用它验证最底层的控制时序。
+这不是一块只验证控制时序的试验板，而是一套小而完整的驱动系统：供电、主控、功率驱动与配套固件都在同一块小板上，上电即可独立运行。后续阶段都以它为参考平台。
 
 ## Status / 状态
 
@@ -19,9 +19,10 @@ The starting point: one motor, one small board, and the core loop coiled down to
 
 ## Specifications / 主要规格
 
-_TBD — board revision, input voltage, continuous / peak current, supported motor, MCU family._
+_TBD — board revision, input voltage, continuous / peak current, supported motor, MCU family, control loops provided._
 
 ## Notes / 说明
 
+- Complete system: supply, control and power stage on one board — no external driver required. / 完整系统：供电、控制与功率级同板，无需外接驱动器。
 - First power-up: use a current-limited supply. / 首次上电请使用限流电源。
 - Tuning notes are published with the firmware release. / 调参说明随固件发布。
