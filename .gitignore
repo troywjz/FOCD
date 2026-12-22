@@ -63,3 +63,6 @@ cmake-build-*/
 # ---- Machine-specific / secrets ----
 *.local
 .env
+
+# ---- WorkBuddy local workspace notes ----
+.workbuddy/
