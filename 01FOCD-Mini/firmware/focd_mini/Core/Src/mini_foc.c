@@ -1,0 +1,204 @@
+#include "mini_foc.h"
+
+/* Quarter-wave table: round(32767 * sin(i*pi/128)), with 8-bit interpolation. */
+static const int16_t sine[65] = {
+  0, 804, 1608, 2410, 3212, 4011, 4808, 5602,
+  6393, 7179, 7962, 8739, 9512, 10278, 11039, 11793,
+  12539, 13279, 14010, 14732, 15446, 16151, 16846, 17530,
+  18204, 18868, 19519, 20159, 20787, 21403, 22005, 22594,
+  23170, 23731, 24279, 24811, 25329, 25832, 26319, 26790,
+  27245, 27683, 28105, 28510, 28898, 29268, 29621, 29956,
+  30273, 30571, 30852, 31113, 31356, 31580, 31785, 31971,
+  32137, 32285, 32412, 32521, 32609, 32678, 32728, 32757,
+  32767,
+};
+
+int32_t MiniFoc_SinQ15(uint16_t phase)
+{
+  unsigned x = phase & 0x3FFFU;
+  if (phase & 0x4000U) x = 16384U - x;
+  unsigned i = x >> 8;
+  int32_t value = sine[i];
+  if (i < 64U)
+    value += ((sine[i+1] - value) * (int32_t)(x & 255U) + 128) / 256;
+  return (phase & 0x8000U) ? -value : value;
+}
+
+/* Bounded operands, symmetric rounding for negative currents and voltages. */
+static int32_t rounded(int32_t n, int32_t d)
+{
+  return (n + (n < 0 ? -d/2 : d/2)) / d;
+}
+
+static int32_t clamp(int32_t x, int32_t limit)
+{
+  return x > limit ? limit : (x < -limit ? -limit : x);
+}
+
+static MiniFocResult trip(MiniFoc *ctl, MiniFocResult reason)
+{
+  ctl->integral_q12[0] = ctl->integral_q12[1] = 0;
+  ctl->state = reason;
+  return reason;
+}
+
+MiniFocResult MiniFoc_Init(MiniFoc *ctl, const MiniFocConfig *cfg)
+{
+  if (!ctl) return MINI_FOC_CONFIG;
+  const MiniFocConfig c = cfg ? *cfg : (MiniFocConfig){0};
+  *ctl = (MiniFoc){.state = MINI_FOC_CONFIG};
+  /* Numerical bounds, not a motor profile. Never assume a 2804 winding. */
+  if (!c.pole_pairs || c.zero_count >= 16384U || (c.direction != 1 && c.direction != -1) ||
+      !c.max_delta_count || c.max_delta_count >= 8192U ||
+      c.min_bus_mv < 4500U || c.min_bus_mv >= c.max_bus_mv || c.max_bus_mv > 35000U ||
+      !c.max_current_ma || c.max_current_ma > 8000U || c.max_residual_ma > c.max_current_ma ||
+      !c.max_voltage_mv || c.max_voltage_mv > c.max_bus_mv ||
+      !c.guard_ticks || c.guard_ticks >= MINI_FOC_CC4 - MINI_FOC_ADC_TICKS - MINI_FOC_ARR/2U - 1U ||
+      !c.kp_q12 || c.kp_q12 > 32768U || !c.ki_step_q12 || c.ki_step_q12 > 4096U)
+    return MINI_FOC_CONFIG;
+  ctl->cfg = c;
+  ctl->state = MINI_FOC_OK;
+  return MINI_FOC_OK;
+}
+
+static MiniFocResult validate(const MiniFoc *ctl, const MiniFocInput *in)
+{
+  const MiniFocConfig *c = &ctl->cfg;
+  if (!in || !in->valid) return MINI_FOC_FEEDBACK;
+  if (in->angle_count >= 16384U) return MINI_FOC_ANGLE;
+  if (ctl->started)
+  {
+    if (in->seq - ctl->last_seq != 1U) return MINI_FOC_SEQUENCE;
+    unsigned delta = ((unsigned)in->angle_count - ctl->last_count) & 0x3FFFU;
+    if (delta > 8192U) delta = 16384U - delta;
+    if (delta > c->max_delta_count) return MINI_FOC_ANGLE;
+  }
+  if (in->adc.bus_mv < c->min_bus_mv || in->adc.bus_mv > c->max_bus_mv)
+    return MINI_FOC_BUS;
+
+  const int32_t limit = c->max_current_ma;
+  int32_t sum = 0;
+  for (unsigned i = 0; i < 3; ++i)
+  {
+    int32_t x = in->adc.ma[i];
+    if (x < -limit || x > limit) return MINI_FOC_CURRENT;
+    sum += x;
+  }
+  if (sum < -c->max_residual_ma || sum > c->max_residual_ma) return MINI_FOC_RESIDUAL;
+  int32_t d = in->id_ref_ma, q = in->iq_ref_ma;
+  if (d < -limit || d > limit || q < -limit || q > limit || d*d + q*q > limit*limit)
+    return MINI_FOC_REFERENCE;
+  return MINI_FOC_OK;
+}
+
+/* Only used on saturation. Round magnitude up to keep the vector inside the circle. */
+static int32_t norm_ceil(uint64_t squared)
+{
+  uint32_t lo = 0, hi = 1U << 19;
+  while (hi - lo > 1U)
+  {
+    uint32_t mid = (lo + hi) / 2U;
+    if ((uint64_t)mid * mid < squared) lo = mid;
+    else hi = mid;
+  }
+  return (int32_t)hi;
+}
+
+static void regulate(MiniFoc *ctl, const int32_t error[2], int32_t limit,
+                     int32_t vd_ff_mv, MiniFocOutput *out)
+{
+  int32_t integral[2], v[2];
+  for (unsigned i = 0; i < 2; ++i)
+  {
+    integral[i] = clamp(ctl->integral_q12[i] + error[i] * ctl->cfg.ki_step_q12, limit * 4096);
+    v[i] = rounded(error[i] * ctl->cfg.kp_q12 + integral[i], 4096);
+  }
+  const int32_t ff = clamp(vd_ff_mv, limit);
+  v[0] += ff;
+  const int64_t sq = (int64_t)v[0] * v[0] + (int64_t)v[1] * v[1];
+  const bool scale = sq > (int64_t)limit * limit;
+  out->saturated = scale || ff != vd_ff_mv;
+  const int32_t norm = scale ? norm_ceil((uint64_t)sq) : 1;
+  for (unsigned i = 0; i < 2; ++i)
+  {
+    /* 电压饱和时仅允许积分回退；母线跌落时旧积分也必须受限。 */
+    if (!out->saturated || (int64_t)error[i] * v[i] <= 0)
+      ctl->integral_q12[i] = integral[i];
+    else
+      ctl->integral_q12[i] = clamp(ctl->integral_q12[i], limit * 4096);
+    /* Under Init bounds, |error| < 28000 mA, Kp <= 8 and limit < 8750 mV.
+     * (28000 * 8 + 2 * 8750) * 8750 fits int32_t, including feedforward. */
+    if (scale) v[i] = v[i] * limit / norm;
+  }
+  out->vd_mv = v[0];
+  out->vq_mv = v[1];
+}
+
+/* Centered SVPWM via min/max common-mode injection. Preserve line voltages. */
+static bool modulate(int32_t alpha, int32_t beta, int32_t bus, int32_t top,
+                     uint16_t ccr[3])
+{
+  const int32_t root3_beta = rounded(beta * 56756, 32768);
+  const int32_t v[3] = {alpha, rounded(-alpha + root3_beta, 2),
+                        rounded(-alpha - root3_beta, 2)};
+  int32_t high = v[0], low = v[0];
+  for (unsigned i = 1; i < 3; ++i)
+  {
+    if (v[i] > high) high = v[i];
+    if (v[i] < low) low = v[i];
+  }
+  for (unsigned i = 0; i < 3; ++i)
+  {
+    int32_t ticks = (int32_t)MINI_FOC_ARR/2 +
+                    rounded((2*v[i] - high - low) * (int32_t)MINI_FOC_ARR, 2*bus);
+    if (ticks < (int32_t)MINI_FOC_ARR - top || ticks > top) return false;
+    ccr[i] = (uint16_t)ticks;
+  }
+  return true;
+}
+
+static MiniFocResult step(MiniFoc *ctl, const MiniFocInput *in, MiniFocOutput *out)
+{
+  if (!ctl) return MINI_FOC_CONFIG;
+  if (ctl->state != MINI_FOC_OK) return ctl->state;
+  if (!out) return trip(ctl, MINI_FOC_FEEDBACK);
+  MiniFocResult result = validate(ctl, in);
+  if (result != MINI_FOC_OK) return trip(ctl, result);
+
+  const MiniFocConfig *c = &ctl->cfg;
+  MiniFocOutput next;
+  const int32_t angle = ((int32_t)in->angle_count - c->zero_count) * c->direction;
+  next.phase = (uint16_t)(angle * c->pole_pairs * 4);
+  const int32_t s = MiniFoc_SinQ15(next.phase);
+  const int32_t co = MiniFoc_SinQ15((uint16_t)(next.phase + 16384U));
+  const int32_t *i = in->adc.ma;
+  /* Amplitude-invariant Clarke, removing any residual zero-sequence current. */
+  const int32_t alpha = rounded(2*i[0] - i[1] - i[2], 3);
+  const int32_t beta = rounded((i[1] - i[2]) * 18919, 32768);
+  next.id_ma = rounded(alpha*co + beta*s, 32768);
+  next.iq_ma = rounded(beta*co - alpha*s, 32768);
+
+  /* 假定 CC4 在下数时触发，保留三通道采样、转换及额外保护时间。 */
+  const int32_t bus = (int32_t)in->adc.bus_mv;
+  const int32_t top = MINI_FOC_CC4 - MINI_FOC_ADC_TICKS - c->guard_ticks;
+  const int32_t span = 2*top - (int32_t)MINI_FOC_ARR - 2;
+  const int32_t linear_mv = (bus * span / (int32_t)MINI_FOC_ARR) * 18918 / 32768;
+  const int32_t limit = linear_mv < c->max_voltage_mv ? linear_mv : c->max_voltage_mv;
+  const int32_t error[2] = {in->id_ref_ma - next.id_ma, in->iq_ref_ma - next.iq_ma};
+  regulate(ctl, error, limit, in->vd_ff_mv, &next);
+  const int32_t va = rounded(next.vd_mv*co - next.vq_mv*s, 32768);
+  const int32_t vb = rounded(next.vd_mv*s + next.vq_mv*co, 32768);
+  if (!modulate(va, vb, bus, top, next.ccr)) return trip(ctl, MINI_FOC_WINDOW);
+  ctl->last_seq = in->seq;
+  ctl->last_count = in->angle_count;
+  ctl->started = true;
+  *out = next;
+  return MINI_FOC_OK;
+}
+
+MiniFocResult MiniFoc_Step(MiniFoc *ctl, const MiniFocInput *in, MiniFocOutput *out)
+{
+  MiniFocResult rc = step(ctl, in, out);
+  if (rc != MINI_FOC_OK && out) *out = (MiniFocOutput){0};
+  return rc;
+}
