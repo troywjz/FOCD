@@ -1,0 +1,52 @@
+{
+    "folders": [{ "path": "." }],
+    "settings": {
+        "cmake.configureOnOpen": false,
+        "C_Cpp.default.compileCommands": "${workspaceFolder}/build/bench/compile_commands.json"
+    },
+    "tasks": {
+        "version": "2.0.0",
+        "options": {
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "PATH": "${env:LOCALAPPDATA}/stm32cube/bundles/gnu-tools-for-stm32/14.3.1+st.2/bin;${env:LOCALAPPDATA}/stm32cube/bundles/ninja/1.13.2+st.1/bin;${env:PATH}"
+            }
+        },
+        "tasks": [
+            {
+                "label": "Mini: configure offline",
+                "type": "process",
+                "command": "${env:LOCALAPPDATA}/stm32cube/bundles/cmake/4.3.1+st.1/bin/cmake.exe",
+                "args": ["--preset", "Debug", "-B", "build/bench"],
+                "problemMatcher": "$gcc"
+            },
+            {
+                "label": "Mini: build offline",
+                "type": "process",
+                "dependsOn": "Mini: configure offline",
+                "command": "${env:LOCALAPPDATA}/stm32cube/bundles/cmake/4.3.1+st.1/bin/cmake.exe",
+                "args": ["--build", "build/bench"],
+                "group": { "kind": "build", "isDefault": true },
+                "problemMatcher": "$gcc"
+            }
+        ]
+    },
+    "launch": {
+        "version": "0.2.0",
+        "configurations": [
+            {
+                "name": "Mini: ST-LINK GDB attach (approval required, may halt)",
+                "type": "cortex-debug",
+                "request": "attach",
+                "servertype": "external",
+                "gdbTarget": "127.0.0.1:61234",
+                "cwd": "${workspaceFolder}",
+                "executable": "${workspaceFolder}/build/bench/focd_mini.elf",
+                "armToolchainPath": "${env:LOCALAPPDATA}/stm32cube/bundles/gnu-tools-for-stm32/14.3.1+st.2/bin",
+                "overrideAttachCommands": [],
+                "overrideRestartCommands": [],
+                "overrideResetCommands": []
+            }
+        ]
+    }
+}
