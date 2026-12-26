@@ -1,0 +1,84 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+
+#include "mini_foc.h"
+#include "mini_tone.h"
+
+static void test_length_and_peak(void)
+{
+    MiniTone tone;
+    uint32_t count = 0U;
+    int32_t peak = 0;
+    assert(MiniTone_Start(&tone, 440000U, 100U, 1200U));
+    while (tone.active) {
+        int32_t value = MiniTone_Next(&tone);
+        int32_t magnitude = value < 0 ? -value : value;
+        if (magnitude > peak) peak = magnitude;
+        ++count;
+    }
+    assert(count == 2000U);
+    assert(peak > 1100 && peak <= 1200);
+    assert(MiniTone_Next(&tone) == 0);
+}
+
+static void test_frequency_and_envelope(void)
+{
+    MiniTone tone;
+    uint32_t crossings = 0U;
+    bool was_negative = false;
+    int32_t first;
+    int32_t last = 1;
+    assert(MiniTone_Start(&tone, 440000U, 100U, 1000U));
+    first = MiniTone_Next(&tone);
+    for (uint32_t i = 1U; i < 2000U; ++i) {
+        int32_t value = MiniTone_Next(&tone);
+        bool negative = value < 0;
+        if (negative != was_negative) ++crossings;
+        was_negative = negative;
+        if (i == 1999U) last = value;
+    }
+    assert(first == 0);
+    assert(last == 0);
+    assert(crossings == 88U); /* roughly 44 cycles */
+}
+
+static void test_validation_and_silence(void)
+{
+    MiniTone tone;
+    assert(!MiniTone_Start(NULL, 440000U, 100U, 1000U));
+    assert(!MiniTone_Start(&tone, 0U, 100U, 1000U));
+    assert(!MiniTone_Start(&tone, 440000U, 0U, 1000U));
+    assert(!MiniTone_Start(&tone, 10000000U, 10U, 1000U));
+    assert(MiniTone_Start(&tone, 1U, 10U, 1000U) && tone.phase_step > 0U);
+    assert(MiniTone_Start(&tone, 0U, 1U, 0U));
+    for (unsigned i = 0; i < 20; ++i) assert(MiniTone_Next(&tone) == 0);
+    assert(!tone.active);
+    assert(MiniTone_Start(&tone, 123456U, 1U, UINT16_MAX));
+    for (unsigned i = 0; i < 19; ++i) (void)MiniTone_Next(&tone);
+    assert(MiniTone_Next(&tone) == 0 && !tone.active);
+    assert(!MiniTone_Start(&tone, 440000U, UINT32_MAX, 1000U));
+    assert(MiniTone_Next(&tone) == 0);
+    assert(MiniTone_Start(&tone, 440000U, 10U, 0U));
+    for (uint32_t i = 0U; i < 200U; ++i) assert(MiniTone_Next(&tone) == 0);
+    assert(!tone.active);
+}
+
+int main(void)
+{
+    MiniTone probe;
+    for (uint32_t f = 1; f < 10000000U; ++f) {
+        assert(MiniTone_StartTicks(&probe, f, 100U, 300U));
+        assert(probe.phase_step == (((uint64_t)f << 32) + 10000000U) / 20000000U);
+    }
+    test_length_and_peak();
+    test_frequency_and_envelope();
+    test_validation_and_silence();
+    puts("mini_tone tests passed");
+    return 0;
+}
