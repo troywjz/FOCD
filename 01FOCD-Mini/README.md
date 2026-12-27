@@ -2,13 +2,19 @@
 
 **Stage 1 — A small but complete drive system. 小型完整系统。**
 
-The Mini board combines the MCU, power supply and motor driver. The current firmware initializes peripherals and holds the driver off.
+The Mini board combines the MCU, power supply and motor driver. The default image holds the driver off. Motor test and player images can energize the windings.
 
-Mini 将供电、主控和驱动集成在同一块板上。当前固件仅做外设初始化，保持驱动关断。
+Mini 将供电、主控和驱动集成在同一块板上。默认镜像保持驱动关断。独立点动及演奏镜像具备实际出力能力。
 
 ## Status / 状态
 
-🚧 默认镜像保持 M1 关断。无电机首板已完成下载、校验、看门狗复位、静默 CAN 回环和合成反馈计算。已复现 DRV_OFF 高时三相 ADC 满量程、低且六输入全低时回到中点附近。编码器磁场弱，外部复位待排查。禁止带机出力。详见[首板记录](#首板记录)。
+**统一运动与 FOC 音乐候选镜像已集成** `FOCD_MOTION` 共用 ADC/SSI、20 kHz FOC/SVPWM、故障关断与看门狗，支持转矩电流、速度、位置、相对点动及曲谱流。ST-LINK 桌面面板提供这些模式，状态查询采用请求锁存快照，控制环持续运行。**59 组工作树回归通过，26 个 Debug/Release 镜像构建通过。** 用户提供的 Flower Dance 经四声部缩编后，2441 个事件已通过电脑客户端至真实 C 端点与 RL 模型的整曲验证，省略 48 个超出声部限制的起音。[接口、使用流程及实物验收条件](docs/motion_control.md) · [可编辑生命周期图](docs/motion_control.drawio)。本轮未连接实板或烧录，实际声音与持续转动待验收。
+
+**本轮离线交付** 支持本地 MusicXML 钢琴谱、八小节优先分段、整曲模拟试听和菜单 15 选段。菜单 16 增加了三相线拔下时的手转验收，独占本次启动。[支架计算图](docs/encoder_fixture.html) · [接线与改装](docs/encoder_rework.md) · [SimpleFOC 参考与故障复盘](docs/simplefoc_review.md)。
+
+**离线演奏版** 已接通曲谱校验、RAM 装载、高阻预演、正反电流检查、固定轴发声和现场日志。使用 [演奏台说明](firmware/focd_mini/PLAYER.md) 和[可编辑流程图](docs/motor_player.drawio)。当前演奏版已通过主机仿真，尚待单独烧录和带电验收。
+
+🚧 首板已完成[真实 ADC 到 SVPWM 的实时计算](#实板实时计算)。[六音诊断](#2804-六音诊断)在 MCU 上跑完模型，真实角度反馈因 MT6701 弱磁停止。[开环换相](#六方向电流与开环起动)实测有抖动和声响，加长试验在电流比例异常时关断。持续起转、闭环转动与电机演奏待验收。
 
 ## Contents / 目录
 
@@ -24,7 +30,7 @@ Mini 将供电、主控和驱动集成在同一块板上。当前固件仅做外
 
 使用 STM32CubeMX 6.18.0 和 STM32Cube FW_F1 V1.8.7 打开上方工程。目标为 STM32F103TBU6（VFQFPN36）。X1 的 8 MHz 有源时钟输入 PD0，CubeMX 在 HSE Bypass 下同时保留 PD1，板上 PD1 悬空。PLL ×9，APB1 为 36 MHz，APB2 为 72 MHz，ADC 为 12 MHz。
 
-- HAL 初始化后、等待 HSE 前将 PA5 DRV_OFF 置高。复位初期依赖板上 R2 上拉。GPIO 初始化后两路片选为高，低边为低，三路 PWM 比较值为零。PA6 下降沿 EXTI 优先级 0，ADC1_2 优先级 1。当前无使能路径，未启动 PWM、采样、CAN 或驱动器配置。
+- HAL 初始化后、等待 HSE 前将 PA5 DRV_OFF 置高。复位初期依赖板上 R2 上拉。GPIO 初始化后两路片选为高，低边为低，三路 PWM 比较值为零。PA6 下降沿 EXTI 优先级 0，ADC1_2 优先级 1。默认构建无使能路径，未启动 PWM、采样、CAN 或驱动器配置。
 - TIM1 CH1–3 中心对齐，PSC=0、ARR=1800，目标 20 kHz。RCR=1 使稳态计数更新每两个半周期发生一次。CH4 仅作内部比较，保留 PA11 给 CAN_RX。CCR4 暂取 1650，ADC1 注入组按 U/V/W 顺序采样，每通道 7.5 周期，规则组测 VBAT，采样 71.5 周期。更新事件与 CC4 触发分开验收，首次更新相位、采样次数和窗口待实测。
 - SPI1 重映射至 PB3–5，默认 DRV8316CR 模式 1、16 bit、4.5 MHz。MT6701 在本板使用模式 1、三个连续 8 bit 字节，模式 2 仅供对照。USART1 使用 PB6/7，115200 8N1。保留 SWD。CAN 按 36 MHz ÷ 6 ÷ (1+8+3) 配置为 500 kbit/s，CubeMX 显示值因取整为 499999 bit/s。
 
@@ -171,6 +177,106 @@ U1 的 NRST（第 4 脚）接 SH2-4，C23 为 100 nF 对地。芯片内部常接
 
 下一步断电核对 SH2-4 到 MCU 第 4 脚和探针 NRST 的连通性；限流台架下核对 PA5、PA6、DRV_AVDD、VREF、SOA/B/C 与 PA0–2。用独立磁铁检查方向、气隙和完整转角，不接电机绕组。保留故障记录，禁止用满量程电流或异常磁场进入闭环。
 
+## 实板实时计算
+
+2026-12-26，STM32F103TBU6、2S、无电机。[实时计算入口](firmware/focd_mini/Core/Src/current_sync.c)在 ADC1 注入组完成中断中执行 [LiveFoc_Step](firmware/focd_mini/Core/Src/live_foc.c)。只写 RAM，未把计算值提交 TIM1。下列命令在 `firmware/focd_mini` 下仅构建独立镜像：
+
+```powershell
+cmake --preset Release -B build/live_release -DFOCD_LIVE_CHECK=ON
+cmake --build build/live_release
+```
+
+此镜像适用于无电机台架。复位后等待一次显式 RAM 请求，不自动运行。每轮先丢弃 16 组、校零 256 组、独立检查 128 组，全部通过后重新验证驱动器和电源，再采 384 组全新实测电流。两次采样窗口内短时拉低 DRV_OFF，3× 模式、六输入全低，三相维持高阻。窗口之间和结束时 PA5 高，CCER、MOE 和三相占空比寄存器保持关闭或为零。真实编码器、CAN 和音乐调度未接入此镜像。
+
+每拍用实板 VDDA 估计值、当轮三路零偏、300 mV/A 及假设的正极性换算电流。VBAT 在窗口开始前采集。电角度按 128 帧一周扫过三个周期。依次给零参考、d 轴 120 mA、q 轴 120 mA、负向双轴限幅测试。参考仅用于覆盖数学路径，空载电流不会跟踪这些数值。模拟角度、测试增益和符号不可直接用于电机出力。
+
+首轮存在更新点跨越，修正为先设置 RCR=0 并触发 UG，等待 UIF 置位后再载入 RCR=1，使稳态更新与采样错开。另优化限幅时的整数平方根。三次软件复位复测均通过：
+
+| 观测项 | 结果 |
+|---|---|
+| 校零 U/V/W | 三轮均为 2073 / 2071 / 2074 |
+| 节拍 | TIM2 记录 50 µs；TIM3 相邻入口 3594–3606 个计数，标称 72 MHz |
+| 计算耗时 | 换算与 FOC/SVPWM 峰值 1312 周期，中断主体峰值 1724 周期，超过 1800 周期 0 帧 |
+| 更新检查 | 每帧入口观察到更新标志，计算期间跨越更新点 0 帧 |
+| 数值比对 | 共 1152 帧，含 192 帧主动触发的数学限幅，Id/Iq、Vd/Vq、三相 CCR 逐项一致；CCR 839–961 |
+
+TIM3 计时从中断函数内第一处计数读取至计算、记录和输出隔离复核结束，未包含异常进出栈、计时外的收尾、实物编码器和实际比较值锁存。结果只覆盖短时实测样本。完整跟踪占用较多 SRAM，Release 链接统计 18952 B / 20480 B，量产前改为小环形缓存。
+
+离线复核使用 [check_live.py](firmware/focd_mini/tools/check_live.py)。按对应 ELF 的符号地址依次拼接 `sync_report`、`sync_samples`、`live_window`、`live_metrics`、`live_frames`，各段大小为 300、4000、300、60、12288 字节。例：`python -B tools/check_live.py run1.bin run2.bin run3.bin --csv verified.csv`。首次接线须断开 2S、调试器及其他供电，确认母线放电完成。SH1 引脚 1/2/3 对应 U/V/W，按连接器脚号核实。接线后保持断电，下一阶段先验证真实角度、相序、极性、限流和急停。
+
+## 2804 六音诊断
+
+仅用于关断台架。编译选项与 `FOCD_LIVE_CHECK` 互斥，默认关闭。
+
+```powershell
+cmake --preset Release -B build/music_release -DFOCD_MUSIC_CHECK=ON
+cmake --build build/music_release
+```
+
+1. [music_check.c](firmware/focd_mini/Core/Src/music_check.c) 在 M1 监督正常后采集 16 帧真实 SSI。TIM3 只产生内部分频时基，按 20 kHz 在前台执行[定点锁轴模型](firmware/focd_mini/Core/Src/recital_model.c)。六个测试音、间隙和归零尾段共 920 ms。角度、电流来自模型，比较值仅参加计算和摘要。该路径不启动 TIM1 和功率输出。
+2. 真实反馈另需一次显式请求。重新检查新鲜 SSI、CRC、磁场及静止范围，通过后才容许 400 组高阻校零和第二窗口 400 组真实 ADC、SSI 与首音计算。三相保持高阻，首个角度只用于计算对照。第二窗口的实板时序待验收。禁止把模型帧送入实物反馈路径，禁止用静止起点替代电角度标定。
+3. 2026-12-26 接入 2804、2S 电池后，按 ADC 和典型 VREFINT 估算母线 7.60 V。两批诊断帧和两批音乐镜像帧中，模式 1 共 64 帧 CRC 正确，64 帧弱磁、47 帧失跟。末次请求返回 `SYNC_ENCODER` 和 `PLAY_ENCODER`，校零及真实计算均 0 帧。PA5 高、MOE/CCER/CCR1–3 为零。未观察实际 PWM、轴位移、温升和声音。
+4. 本次模型统计为 18400 帧、6 个事件、0 次计时跨周期，最长一次模型计算 2246 个 72 MHz 计数。CCR 范围 877–923，主机和 MCU 的参考与三相比较值摘要同为 `C043AF69`。该统计不含真实 SPI 和 ADC 中断。模型采用用户提供的 7 极对、单相 2.5 Ω、280 µH。相间表测 4.9、3.9、5.0 Ω 只作灵敏度分析，未用来改标称值。
+
+按 [MT6701 Rev.1.8 第 9 页](https://www.magntek.com.cn/upload/pdf/202407/MT6701_Rev.1.8.pdf#page=9)，典型磁铁为径向两极 Ø6 × 2.5 mm，磁铁到封装表面 0.5–2 mm，偏心最多 0.3 mm。现场估计气隙 5–10 mm。断电调整后先检查磁场和机械间隙，再测方向、极对数、零位及相电流极性。首次出力需独立限流、急停和固定无桨台架。
+
+后续录音可用 [check_recording.py](firmware/focd_mini/tools/check_recording.py) 与[六音事件](firmware/focd_mini/tests/host/recital.csv)核对。输入 PCM16 单声道或双声道 WAV，前留至少 50 ms 背景，按实际起点指定偏移。仅适用于不重叠音符。脚本检查局部基频、相干能量和背景音量。合成录音回归与真实电机声学验收分开记录。
+
+```powershell
+python -B tools/check_recording.py take.wav tests/host/recital.csv --offset-ms 200
+```
+
+## 短时点动
+
+2026-12-27（台架时间），用户重新确认 2S 供电、电机固定无桨、接线恢复。之前断电期间的诊断按未接电机处理。下列选项默认均关闭，使用不同构建目录。仅最后一种镜像会主动驱动电机。
+
+| 镜像 | 检查与范围 |
+|---|---|
+| `FOCD_PULSE_CHECK` | 六路 GPIO 低，DRV_OFF 高，TIM1 单脉冲模式、TIM2 轮流计量三相内部 OCxREF。18400 拍均自动停止，内部脉宽最大误差 0 计数，未测外部脉冲。 |
+| `FOCD_BRAKE_CHECK` | 高阻校零后保持 CCER 和 CEN 为零，PA6 部分重映射至低有效 BKIN。拉高 DRV_OFF 产生 nFAULT 下降沿，软件关断前捕获 BDTR 从 0x9000 变为 0x1000，BIF 置位。该实验未注入真实过流。 |
+| `FOCD_JOG_CHECK` | [bench_jog.c](firmware/focd_mini/Core/Src/bench_jog.c) 独立台架镜像。需依次通过校零、刹车和高阻预演，另发一次显式出力请求。单段与五段请求互斥，每次复位最多一组，通电和复位不会自行点动。禁止将其用作常规运行固件。 |
+
+三次单独请求均完成 160 个 50 µs 周期内的固定轴励磁。TIM1 使用向上计数 PWM2 和 OPM，每次 U 相指令宽度 45/72 µs，硬件溢出后 CEN 清零。V/W 高边保持低，3× 模式 INL 仅在出力窗口使能。TIM2 记录每次 7982 µs，结束后 DRV_OFF 高，MOE、CCER、CCR1–3 归零。母线 ADC 估算 7.594 V。第二次用户观察到轻微偏转或抖动。无可信机械角测量。
+
+每拍结束后顺序采样 SOx。三次最大偏离零点分别为 11、11、10 码。相对高阻基线三相平均变化均偏负，缺少清晰的三相电流平衡证据。待核实驱动器实际开关波形、采样延迟、增益与极性，禁止将本次数据用作额定电流校准。面向后续实验仍需独立限流和断电手段。2S 直供时板上过流阈值远高于电机标称电流。
+
+后续一次分段试验在 0、250、500、750、1000 ms 各请求约 8 ms，段间关断。用户未观察到动作。每段比较低边零矢量 16 组基线与 160 组末端延迟采样，五段平均差 U/V/W 为 +1.03、−1.56、+1.25 码。最后一版增加 PA8 回读，仅做高阻验证，160/160 拍读到高电平，随后复位回到等待。未实测功率端 OUTx 脉宽。
+
+按标称星形绕组、静止、忽略开关延迟和压降估算，U 相平均电流约为 `(2/3) × 7.594 V × 0.625/50 ÷ 2.5 Ω = 25.3 mA`。CTRL2=0x64 对应 25 V/µs，数据手册 600 ns 最小输出脉宽的条件为 200 V/µs。应先同步测量 INHA、OUTA 和 SOA，确认指令实际传到桥臂，再分析静摩擦、齿槽转矩和转子对齐。见 [TI 第 12 页](https://www.ti.com/lit/ds/symlink/drv8316c.pdf#page=12)和[第 63 页](https://www.ti.com/lit/ds/symlink/drv8316c.pdf#page=63)。
+
+参考 [ST RM0008 第 323 页](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-advanced-arm-based-32-bit-mcus-stmicroelectronics.pdf#page=323) 的 MOE 同步延迟和 [ST 勘误 §2.2.2](https://www.st.com/resource/en/errata_sheet/CD00190234-.pdf#page=7) 的调试寄存器访问条件。诊断固件保留在线调试检查，不通过时禁止启动。
+
+## 六方向电流与开环起动
+
+以下独立台架选项默认关闭，均可实际驱动电机。使用 [TIM1 单脉冲](firmware/focd_mini/Core/Src/bench_jog.c)，保留 TIM2 截止、BKIN、三相 ADC 和 DRV 检查。高阻校零及刹车验证后，预演、带电验证和起动均需独立请求，复位和故障后不自动重试。
+
+| 镜像 | 2026-12-27 台架结果 |
+|---|---|
+| `FOCD_FIELD_CHECK` | 16 个 500 µs 时隙，先空白再正反对照。首个脉冲后采样，对 U 轴分量按 +、−、−、+ 解调。空白、0.625、1.5、2.5 µs 档分别为 2.00、1.33、2.17、11.33 码。最后一档显示清晰的方向响应，折算约 30 mA。每档仅四次，未测 OUTx 电压。 |
+| `FOCD_STEP_CHECK` | U、UV、V、VW、W、WU、U 共 7 个指令位置。21 个窗口、1078 个脉冲、492 ms，采样峰值偏移 37 码。现场反馈轻微来回抖动和响声。 |
+| `FOCD_SWEEP_CHECK` | 两电周期指令，计划 26 个窗口，每个约 40 ms，间隔 48 ms，单脉冲 2.5 µs。完成 10 个窗口，第 11 个窗口第 6 拍触发 `JOG_RESPONSE`。共 2256 个脉冲、485 ms，最大采样偏移 33 码。用户观察到回弹或抖动。 |
+
+故障发生在 WU 方向。扣除每段 16 组低边基线后，U/V/W 自检均值为 +8.94/−18.50/+10.44 码，故障段为 −4.00/−13.52/+18.48 码。故障段 `4 × |2158| ≥ 3986`，横向差值越界，采样偏移 21 码低于 40 码截止值。已用[真实样本回归](firmware/focd_mini/tests/host/test_sweep_check.c)复现。关断后 PA5 高，MOE、CCER、CCR1–3 均为零。以上为采样值与电角度指令，机械转角未测。
+
+在固件目录执行 `python -B tools/check_step.py capture.log --csv windows.csv` 复核 SWD 日志。输入含 sync、brake、preview、test、last、sweep 六个同一镜像的快照。检查已知比例故障时追加 `--inspect-trip`，导出至触发窗口并以 1 退出。后续离线版另增 `step_trace`，记录零矢量建立和最近六次脉冲前后 ADC，须按新 ELF 定位，尚待实板验证。记录名为 `trace`，长度 240 字节，追加 `--trace-csv pairs.csv` 可按时间顺序检查基线以及六对采样。用户断电手转整圈，报告磁阻均匀。后续应先检查同一方向脉冲前的电流及换相瞬态，保留现有停机阈值。
+
+## 便携演奏台
+
+在 `firmware/focd_mini` 下执行以下命令。打包程序先跑主机回归，再构建各镜像的 Debug/Release 并核对符号，最后检查便携包中的单音、六音和原创短曲。全程不访问目标。
+
+```powershell
+python -B tools/package_player.py
+```
+
+本地个人曲谱可用 `python -B tools/package_player.py --personal-score "path/to/score.musicxml" --label my_piano`。生成的个人版含曲谱派生文件和模拟音频，保留在本地构建目录，默认发布流程不附带个人素材。
+
+程序在 `build/player_release_*/` 输出新 ZIP，不覆盖之前的曲谱及记录。解压至连接探针的 Windows 电脑，启动 `start_player.cmd`。可在完全断电时先用菜单 1 验证并试听 `preview/` 的模拟结果。仅 `FOCD_PLAYER` 使用此协议。播放器不含速度控制和六步扫转请求，其他镜像也不含播放器出力请求。
+
+- [motor_song.c](firmware/focd_mini/Core/Src/motor_song.c) 将每个音符按原始 20 kHz 时间戳分窗，用整曲相位计算定时边沿。正反方向按成对脉冲平衡，各档固定 180 个 72 MHz 计数，每次只允许一个脉冲，窗口间关断。
+- [motor_player.c](firmware/focd_mini/Core/Src/motor_player.c) 在预演时校验并锁定私有曲谱副本。正反检查与播放分阶段放行，检查会话、时限、预演摘要和心跳。输出失败直接进入故障状态，重新启动不会恢复播放。
+- [bench_jog.c](firmware/focd_mini/Core/Src/bench_jog.c) 复用已在台架验证过的单脉冲与关断路径。新播放器每次脉冲前后各采三组，逐组检查硬限，均值仅用于响应判断。每窗限制 40 ms，TIM2 截止最长 45 ms。此前台架结果不覆盖新演奏版的实际输出时序和声学表现。
+- [motor_lab.py](firmware/focd_mini/tools/motor_lab.py) 以精确镜像、清单和 SRAM 协议完成现场操作。断开控制连接可能出现停止延迟。应在独立限流、固定无桨和可立即切断电源的台架上进行验收。首次上板前请先查明上次换相停机原因。
+
 ## 主机回归
 
 在 `firmware/focd_mini` 下使用本机 GCC、CMake、Ninja。主机测试将寄存器替换为 RAM，编译工程中的 STM32F1 HAL IWDG 驱动，模拟 GPIO、UART 和时基。刷新失败分支通过测试替身注入，实际 HAL 刷新函数只写重载键并返回 HAL_OK。测试不模拟振荡器和芯片复位。
@@ -182,7 +288,7 @@ ctest --test-dir build/play_host --output-on-failure
 ./build/play_host/test_motor_loop.exe build/play_host/trace.csv
 ```
 
-12 组回归覆盖 M1 看门狗、SSI/DRV 帧、总线、ADC、单音、FOC 数学、闭环、RL 模型、调度与保护、影子计算、MIDI 解析及端到端回放。帧测试遍历 262144 种 SSI 载荷，FOC 测试遍历全部 65536 个正弦相位和双向机械角。最后一条命令导出 q 轴阶跃和 440 Hz 波形，时间为 tick / 20000 秒。
+35 组回归覆盖 M1 看门狗、SSI/DRV 帧、总线、校零统计、实时计算、ADC、单音、FOC 数学、闭环、RL 模型、调度与保护、影子计算、MIDI 解析、端到端回放、2804 六音与不平衡绕组、实物反馈流程模拟、单脉冲指令、分段时序、正反脉冲、六步起动、电流故障回放、采样记录解析、合成录音校验、曲谱编译、演奏状态机、寄存器替身、控制台、模拟链路、MusicXML、手转、方向矩阵、平滑起动及机械模型。帧测试遍历 262144 种 SSI 载荷，FOC 测试遍历全部 65536 个正弦相位和双向机械角。最后一条命令导出 q 轴阶跃和 440 Hz 波形，时间为 tick / 20000 秒。
 
 ## VS Code 与 ST-LINK
 
