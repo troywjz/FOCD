@@ -7,7 +7,7 @@
  * Output is q-axis current in mA for the existing 20 kHz current controller.
  * Pure control policy: no RAM transport, peripheral access, or output enable. */
 typedef enum { MOT_DISABLED, MOT_CURRENT, MOT_VELOCITY, MOT_POSITION, MOT_RELATIVE, MOT_MUSIC,
-               MOT_OPENLOOP, MOT_STATOR_MUSIC, MOT_CURRENT_PROBE } MotionMode;
+               MOT_OPENLOOP, MOT_STATOR_MUSIC, MOT_CURRENT_PROBE, MOT_ALIGN=9 } MotionMode;
 enum { MOTION_MUSIC_MAX_MS=600000U };
 typedef enum { MOT_OK, MOT_CONFIG, MOT_ORDER, MOT_FEEDBACK, MOT_EXPIRED, MOT_TIMING,
                MOT_RANGE, MOT_TRACKING } MotionFault;
@@ -38,7 +38,7 @@ typedef struct {
   uint32_t seq, lease_at, started_at, duration, last_at;
   int32_t target, velocity, iq;
   int64_t integral_q12, speed_fraction, current_fraction;
-  bool seen, running;
+  bool seen, running, electrical_qualified;
 } MotorMotion;
 MotionFault MotorMotion_Init(MotorMotion *m, const MotionConfig *cfg);
 MotionFault MotorMotion_Command(MotorMotion *m, uint32_t now, const MotionCommand *cmd,
