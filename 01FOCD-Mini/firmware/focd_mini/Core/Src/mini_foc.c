@@ -61,17 +61,27 @@ MiniFocResult MiniFoc_Init(MiniFoc *ctl, const MiniFocConfig *cfg)
   return MINI_FOC_OK;
 }
 
-static MiniFocResult validate(const MiniFoc *ctl, const MiniFocInput *in)
+static MiniFocResult validate(const MiniFoc *ctl, const MiniFocInput *in,
+                              bool mechanical, uint16_t phase)
 {
   const MiniFocConfig *c = &ctl->cfg;
   if (!in || !in->valid) return MINI_FOC_FEEDBACK;
-  if (in->angle_count >= 16384U) return MINI_FOC_ANGLE;
+  if (mechanical && in->angle_count >= 16384U) return MINI_FOC_ANGLE;
   if (ctl->started)
   {
     if (in->seq - ctl->last_seq != 1U) return MINI_FOC_SEQUENCE;
-    unsigned delta = ((unsigned)in->angle_count - ctl->last_count) & 0x3FFFU;
-    if (delta > 8192U) delta = 16384U - delta;
-    if (delta > c->max_delta_count) return MINI_FOC_ANGLE;
+    if (mechanical)
+    {
+      unsigned delta = ((unsigned)in->angle_count - ctl->last_count) & 0x3FFFU;
+      if (delta > 8192U) delta = 16384U - delta;
+      if (delta > c->max_delta_count) return MINI_FOC_ANGLE;
+    }
+    else
+    {
+      unsigned delta = ((unsigned)phase - ctl->last_phase) & 0xFFFFU;
+      if (delta > 32768U) delta = 65536U - delta;
+      if (delta > (unsigned)c->max_delta_count * 4U) return MINI_FOC_ANGLE;
+    }
   }
   if (in->adc.bus_mv < c->min_bus_mv || in->adc.bus_mv > c->max_bus_mv)
     return MINI_FOC_BUS;
@@ -171,18 +181,32 @@ static bool modulate(int32_t alpha, int32_t beta, int32_t bus, int32_t top,
   return true;
 }
 
-static MiniFocResult step(MiniFoc *ctl, const MiniFocInput *in, MiniFocOutput *out)
+static MiniFocResult mode_check(MiniFoc *ctl, MiniFocInputMode mode)
+{
+  if (ctl->state != MINI_FOC_OK) return ctl->state;
+  if (ctl->input_mode != MINI_FOC_INPUT_NONE && ctl->input_mode != mode)
+    return trip(ctl, MINI_FOC_CONFIG);
+  return MINI_FOC_OK;
+}
+
+static MiniFocResult calculate(MiniFoc *ctl, const MiniFocInput *in,
+                               MiniFocOutput *out, uint16_t phase,
+                               bool mechanical, bool voltage, int32_t vd, int32_t vq)
 {
   if (!ctl) return MINI_FOC_CONFIG;
   if (ctl->state != MINI_FOC_OK) return ctl->state;
   if (!out) return trip(ctl, MINI_FOC_FEEDBACK);
-  MiniFocResult result = validate(ctl, in);
+  MiniFocResult result = validate(ctl, in, mechanical, phase);
   if (result != MINI_FOC_OK) return trip(ctl, result);
 
   const MiniFocConfig *c = &ctl->cfg;
-  MiniFocOutput next;
-  const int32_t angle = ((int32_t)in->angle_count - c->zero_count) * c->direction;
-  next.phase = (uint16_t)(angle * c->pole_pairs * 4);
+  MiniFocOutput next={0};
+  if (mechanical)
+  {
+    const int32_t angle = ((int32_t)in->angle_count - c->zero_count) * c->direction;
+    phase = (uint16_t)(angle * c->pole_pairs * 4);
+  }
+  next.phase = phase;
   const int32_t s = MiniFoc_SinQ15(next.phase);
   const int32_t co = MiniFoc_SinQ15((uint16_t)(next.phase + 16384U));
   const int32_t *i = in->adc.ma;
@@ -198,21 +222,59 @@ static MiniFocResult step(MiniFoc *ctl, const MiniFocInput *in, MiniFocOutput *o
   const int32_t span = 2*top - (int32_t)MINI_FOC_ARR - 2;
   const int32_t linear_mv = (bus * span / (int32_t)MINI_FOC_ARR) * 18918 / 32768;
   const int32_t limit = linear_mv < c->max_voltage_mv ? linear_mv : c->max_voltage_mv;
-  const int32_t error[2] = {in->id_ref_ma - next.id_ma, in->iq_ref_ma - next.iq_ma};
-  regulate(ctl, error, limit, in->vd_ff_mv, &next);
+  if (voltage)
+  {
+    if (vd > c->max_voltage_mv || vd < -(int32_t)c->max_voltage_mv ||
+        vq > c->max_voltage_mv || vq < -(int32_t)c->max_voltage_mv ||
+        (int64_t)vd*vd + (int64_t)vq*vq > (int64_t)c->max_voltage_mv*c->max_voltage_mv)
+      return trip(ctl, MINI_FOC_REFERENCE);
+    if ((int64_t)vd*vd + (int64_t)vq*vq > (int64_t)limit*limit)
+      return trip(ctl, MINI_FOC_WINDOW);
+    ctl->integral_q12[0] = ctl->integral_q12[1] = 0;
+    next.vd_mv = vd;
+    next.vq_mv = vq;
+  }
+  else
+  {
+    const int32_t error[2] = {in->id_ref_ma - next.id_ma, in->iq_ref_ma - next.iq_ma};
+    regulate(ctl, error, limit, in->vd_ff_mv, &next);
+  }
   const int32_t va = rounded(next.vd_mv*co - next.vq_mv*s, 32768);
   const int32_t vb = rounded(next.vd_mv*s + next.vq_mv*co, 32768);
   if (!modulate(va, vb, bus, top, next.ccr)) return trip(ctl, MINI_FOC_WINDOW);
   ctl->last_seq = in->seq;
   ctl->last_count = in->angle_count;
+  ctl->last_phase = next.phase;
   ctl->started = true;
+  ctl->input_mode = mechanical ? MINI_FOC_INPUT_MECHANICAL :
+                    (voltage ? MINI_FOC_INPUT_VOLTAGE : MINI_FOC_INPUT_ELECTRICAL);
   *out = next;
   return MINI_FOC_OK;
 }
 
 MiniFocResult MiniFoc_Step(MiniFoc *ctl, const MiniFocInput *in, MiniFocOutput *out)
 {
-  MiniFocResult rc = step(ctl, in, out);
+  MiniFocResult rc = ctl ? mode_check(ctl, MINI_FOC_INPUT_MECHANICAL) : MINI_FOC_CONFIG;
+  if (rc == MINI_FOC_OK) rc = calculate(ctl, in, out, 0, true, false, 0, 0);
+  if (rc != MINI_FOC_OK && out) *out = (MiniFocOutput){0};
+  return rc;
+}
+
+MiniFocResult MiniFoc_StepElectrical(MiniFoc *ctl, const MiniFocInput *in,
+                                     uint16_t phase, MiniFocOutput *out)
+{
+  MiniFocResult rc = ctl ? mode_check(ctl, MINI_FOC_INPUT_ELECTRICAL) : MINI_FOC_CONFIG;
+  if (rc == MINI_FOC_OK) rc = calculate(ctl, in, out, phase, false, false, 0, 0);
+  if (rc != MINI_FOC_OK && out) *out = (MiniFocOutput){0};
+  return rc;
+}
+
+MiniFocResult MiniFoc_VoltageElectrical(MiniFoc *ctl, const MiniFocInput *in,
+                                        uint16_t phase, int32_t vd, int32_t vq,
+                                        MiniFocOutput *out)
+{
+  MiniFocResult rc = ctl ? mode_check(ctl, MINI_FOC_INPUT_VOLTAGE) : MINI_FOC_CONFIG;
+  if (rc == MINI_FOC_OK) rc = calculate(ctl, in, out, phase, false, true, vd, vq);
   if (rc != MINI_FOC_OK && out) *out = (MiniFocOutput){0};
   return rc;
 }

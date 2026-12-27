@@ -30,6 +30,7 @@ add_library(focd_motion_core STATIC EXCLUDE_FROM_ALL
     Core/Src/motor_motion.c Core/Src/motion_mailbox.c Core/Src/motion_runtime.c
     Core/Src/motion_service.c Core/Src/motion_endpoint.c Core/Src/motion_commission.c Core/Src/motion_cadence.c Core/Src/motion_guard.c
     Core/Src/motion_music.c Core/Src/mini_score.c Core/Src/mini_tone.c
+    Core/Src/encoderless.c
     Core/Src/mini_adc.c Core/Src/mini_frames.c Core/Src/mini_foc.c)
 target_include_directories(focd_motion_core PUBLIC Core/Inc)
 target_compile_features(focd_motion_core PUBLIC c_std_11)

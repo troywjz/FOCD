@@ -28,6 +28,8 @@ mini_host_test(live_foc ../../Core/Src/live_foc.c ../../Core/Src/mini_foc.c ../.
 mini_host_test(mini_adc ../../Core/Src/mini_adc.c)
 mini_host_test(mini_tone ../../Core/Src/mini_tone.c ../../Core/Src/mini_foc.c)
 mini_host_test(mini_foc ../../Core/Src/mini_foc.c)
+mini_host_test(electrical_phase ../../Core/Src/mini_foc.c)
+mini_host_test(encoderless ../../Core/Src/encoderless.c)
 mini_host_test(motor_motion ../../Core/Src/motor_motion.c)
 mini_host_test(motion_mailbox ../../Core/Src/motion_mailbox.c ../../Core/Src/motor_motion.c)
 mini_host_test(motion_runtime ../../Core/Src/motion_runtime.c ../../Core/Src/motion_mailbox.c
