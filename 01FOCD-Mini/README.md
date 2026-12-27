@@ -31,7 +31,7 @@ Mini 将供电、主控和驱动集成在同一块板上。默认镜像保持驱
 使用 STM32CubeMX 6.18.0 和 STM32Cube FW_F1 V1.8.7 打开上方工程。目标为 STM32F103TBU6（VFQFPN36）。X1 的 8 MHz 有源时钟输入 PD0，CubeMX 在 HSE Bypass 下同时保留 PD1，板上 PD1 悬空。PLL ×9，APB1 为 36 MHz，APB2 为 72 MHz，ADC 为 12 MHz。
 
 - HAL 初始化后、等待 HSE 前将 PA5 DRV_OFF 置高。复位初期依赖板上 R2 上拉。GPIO 初始化后两路片选为高，低边为低，三路 PWM 比较值为零。PA6 下降沿 EXTI 优先级 0，ADC1_2 优先级 1。默认构建无使能路径，未启动 PWM、采样、CAN 或驱动器配置。
-- TIM1 CH1–3 中心对齐，PSC=0、ARR=1800，目标 20 kHz。RCR=1 使稳态计数更新每两个半周期发生一次。CH4 仅作内部比较，保留 PA11 给 CAN_RX。CCR4 暂取 1650，ADC1 注入组按 U/V/W 顺序采样，每通道 7.5 周期，规则组测 VBAT，采样 71.5 周期。更新事件与 CC4 触发分开验收，首次更新相位、采样次数和窗口待实测。
+- TIM1 CH1–3 中心对齐，PSC=0、ARR=1800，目标 20 kHz。RCR=1 使稳态计数更新每两个半周期发生一次。CH4 仅作内部比较，保留 PA11 给 CAN_RX。当前候选 CCR4=1790，ADC1 注入组按 U/V/W 顺序采样，每通道 7.5 周期，规则组测 VBAT，采样 71.5 周期。电流触发已测得约 50 µs 周期；完整出力计算预算和采样波形继续实板验收，见 [运动控制状态](docs/motion_control.md)。
 - SPI1 重映射至 PB3–5，默认 DRV8316CR 模式 1、16 bit、4.5 MHz。MT6701 在本板使用模式 1、三个连续 8 bit 字节，模式 2 仅供对照。USART1 使用 PB6/7，115200 8N1。保留 SWD。CAN 按 36 MHz ÷ 6 ÷ (1+8+3) 配置为 500 kbit/s，CubeMX 显示值因取整为 499999 bit/s。
 
 ## M1 看门狗与关断检查
