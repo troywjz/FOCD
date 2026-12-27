@@ -1,0 +1,214 @@
+#undef NDEBUG
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "motion_runtime.h"
+#include "rl_plant.h"
+
+/* Offline mechanics are explicit hypotheses: 7 pole pairs, 2.5 ohm,
+ * 280 uH, 320 KV, J=1e-4 kg m^2 and viscous friction=2e-3 N m s/rad. */
+static const double tau = 6.28318530717958647692;
+static const double inertia = 1e-4;
+static const double friction = 2e-3;
+static const double ke = 60.0/(6.28318530717958647692*320.0*sqrt(3.0));
+static const double kt = 1.5*60.0/(6.28318530717958647692*320.0*sqrt(3.0));
+
+static RuntimeConfig fixture(void)
+{
+  RuntimeConfig c={0};
+  c.calibration_valid=true;
+  c.adc=(MiniAdcConfig){3300,300,{2046,2051,2049},1};
+  c.foc=(MiniFocConfig){.zero_count=0,.pole_pairs=7,.direction=1,
+    .max_delta_count=16,.min_bus_mv=6900,.max_bus_mv=14000,
+    .max_current_ma=120,.max_residual_ma=30,.max_voltage_mv=300,
+    .guard_ticks=90,.kp_q12=2458,.ki_step_q12=512};
+  /* These gains tune this synthetic fixture only; production config is untouched. */
+  c.motion=(MotionConfig){.lease_ms=100,.max_duration_ms=8000,.max_speed=2000,
+    .accel=12000,.current_slew=20000,.min_position=-100000,.max_position=100000,
+    .max_current=100,.max_error=3000,.position_kp_q12=4096,
+    .speed_kp_q12=1024,.speed_ki_q12=12};
+  return c;
+}
+
+static uint8_t crc6(uint32_t payload)
+{
+  uint32_t rem=payload<<6;
+  for(int bit=23;bit>=6;--bit)
+    if(rem & (1U<<bit)) rem ^= 0x43U << (bit-6);
+  return (uint8_t)(rem & 0x3fU);
+}
+
+static void encoder_frame(uint16_t angle,uint8_t frame[3])
+{
+  uint32_t payload=((uint32_t)(angle&0x3fffU)<<4); /* normal field, no push bit */
+  uint32_t raw=(payload<<6)|crc6(payload);
+  frame[0]=(uint8_t)(raw>>16); frame[1]=(uint8_t)(raw>>8); frame[2]=(uint8_t)raw;
+}
+
+typedef struct {
+  MotionRuntime r;
+  RuntimeConfig cfg;
+  RuntimeInput in;
+  RuntimeOutput out;
+  volatile MotionUpload upload;
+  RlPlant electrical;
+  double position, omega;
+  int peak_phase_ma;
+  unsigned valid_frames;
+} Sim;
+
+static void init(Sim *s)
+{
+  *s=(Sim){0}; s->cfg=fixture();
+  assert(MotionRuntime_Init(&s->r,&s->cfg)==RUN_OK);
+  assert(RlPlant_Init(&s->electrical,2.5,280e-6,7600));
+  s->position=7000.0;
+  s->in=(RuntimeInput){.fresh=true,.driver_ok=true,.calibration_valid=true,.ssi_idle_high=true};
+}
+
+static void command(Sim *s,uint32_t seq,MotionMode mode,int32_t target,uint32_t duration)
+{
+  MotionUpload p={.commit=MOTION_COMMIT,.session=1,.seq=seq,.mode=mode,
+    .target=target,.duration_ms=duration,.heartbeat=1};
+  p.check=MotionMailbox_Check(&p); s->upload=p;
+}
+
+static RuntimeFault tick(Sim *s,uint32_t n)
+{
+  uint16_t angle=(uint16_t)lround(s->position*s->cfg.foc.direction)&0x3fffU;
+  s->in.seq=n; s->in.time_us=n*50U;
+  encoder_frame(angle,s->in.ssi);
+  assert(RlPlant_Sample(&s->electrical,s->in.adc));
+  RuntimeFault rc=MotionRuntime_Step(&s->r,&s->in,&s->upload,&s->out);
+  if(rc!=RUN_OK) fprintf(stderr,"runtime fault %d motion fault %d at frame %u (ms %u), pos %ld speed %ld velocity %ld lease_at %u heartbeat %u/%u\n",rc,s->r.motor.fault,n,n/20U,(long)s->r.feedback.position,(long)s->r.feedback.speed,(long)s->r.motor.velocity,s->r.motor.lease_at,s->upload.heartbeat,s->r.mailbox.last_heartbeat);
+  if(rc!=RUN_OK)return rc;
+  if(s->out.valid)
+  {
+    ++s->valid_frames;
+    for(unsigned k=0;k<3;k++)
+    {
+      int a=(int)lround(fabs(s->electrical.ma[k])); if(a>s->peak_phase_ma)s->peak_phase_ma=a;
+      assert(a<=s->cfg.foc.max_current_ma);
+    }
+    assert(abs(s->out.iq_ref_ma)<=s->cfg.motion.max_current);
+    double electrical_angle=7.0*s->position*tau/16384.0;
+    for(unsigned k=0;k<3;k++)
+      s->electrical.pending_mv[k]+=1000.0*ke*s->omega*sin(electrical_angle-k*tau/3.0);
+    assert(RlPlant_Advance(&s->electrical,s->out.foc.ccr));
+  }
+  else
+  {
+    /* Approximate passive winding discharge. An inhibited controller does
+     * not freeze the shaft. Mechanical inertia and friction keep evolving. */
+    for(unsigned k=0;k<3;k++)
+    {
+      s->electrical.ma[k]*=exp(-2.5/(20000.0*280e-6));
+      s->electrical.pending_mv[k]=0;
+    }
+  }
+  double electrical_angle=7.0*s->position*tau/16384.0;
+  double iq=(-s->electrical.ma[0]*sin(electrical_angle)+
+    (s->electrical.ma[1]-s->electrical.ma[2])*cos(electrical_angle)/sqrt(3.0))/1000.0;
+  double alpha=(kt*iq-friction*s->omega)/inertia;
+  s->omega+=alpha/20000.0;
+  s->position+=s->omega*16384.0/(tau*20000.0);
+  return RUN_OK;
+}
+
+static void run_velocity(int target,uint32_t seq,int direction)
+{
+  Sim s; init(&s); double start=s.position;
+  s.cfg.foc.direction=(int8_t)direction;
+  assert(MotionRuntime_Init(&s.r,&s.cfg)==RUN_OK);
+  command(&s,seq,MOT_VELOCITY,target,3000);
+  for(uint32_t n=0;n<40000;n++)
+  {
+    if(n && n%400U==380U) s.upload.heartbeat=n/400U+2U;
+    assert(tick(&s,n)==RUN_OK);
+  }
+  double travel=s.position-start;
+  printf("encoder %+d velocity %d: travel %.1f counts, speed %d counts/s, phase peak %d mA\n",
+    direction,target,travel,s.r.feedback.speed,s.peak_phase_ma);
+  assert(travel*target>0 && fabs(travel)>250.0);
+  assert(abs(s.r.feedback.speed-target)<180);
+  assert(s.peak_phase_ma<=s.cfg.foc.max_current_ma);
+}
+
+static void run_position(MotionMode mode,int32_t target,uint32_t seq,int direction)
+{
+  Sim s; init(&s); int32_t origin=(int32_t)lround(s.position);
+  s.cfg.foc.direction=(int8_t)direction;
+  assert(MotionRuntime_Init(&s.r,&s.cfg)==RUN_OK);
+  command(&s,seq,mode,target,5000);
+  for(uint32_t n=0;n<100000;n++)
+  {
+    if(n && n%400U==380U) s.upload.heartbeat=n/400U+2U;
+    assert(tick(&s,n)==RUN_OK);
+  }
+  int32_t goal=mode==MOT_RELATIVE?origin+target:target;
+  int error=s.r.feedback.position-goal;
+  printf("%s target %d: position %d, error %+d counts, phase peak %d mA\n",
+    mode==MOT_RELATIVE?"relative":"absolute",goal,s.r.feedback.position,error,s.peak_phase_ma);
+  assert(abs(error)<=24);
+  assert(s.peak_phase_ma<=s.cfg.foc.max_current_ma);
+}
+
+static void run_full_turns(int direction,int encoder_direction)
+{
+  Sim s;init(&s);
+  s.cfg.motion.max_duration_ms=60000;s.cfg.motion.max_speed=4000;
+  s.cfg.foc.direction=(int8_t)encoder_direction;
+  assert(MotionRuntime_Init(&s.r,&s.cfg)==RUN_OK);
+  double initial=s.position;
+  command(&s,1,MOT_VELOCITY,1000*direction,45000);
+  for(uint32_t n=0;n<800000;n++)
+  {
+    if(n && n%400U==380U)s.upload.heartbeat=n/400U+2U;
+    assert(tick(&s,n)==RUN_OK);
+  }
+  double travel=s.position-initial;
+  assert(travel*direction>2.0*16384.0);
+  assert(fabs(s.r.feedback.position-s.position)<2);
+  printf("full turns: encoder %+d command %+d travel %.1f counts, peak %d mA\n",
+         encoder_direction,direction,travel,s.peak_phase_ma);
+}
+
+int main(void)
+{
+  for(int encoder=-1;encoder<=1;encoder+=2)
+    for(int direction=-1;direction<=1;direction+=2)run_full_turns(direction,encoder);
+  for(int direction=-1;direction<=1;direction+=2)
+  {
+    run_velocity(500,1,direction); run_velocity(-500,1,direction);
+    run_position(MOT_POSITION,8200,1,direction);
+    run_position(MOT_RELATIVE,-600,1,direction);
+  }
+  {
+    Sim s; init(&s); command(&s,1,MOT_VELOCITY,400,3000);
+    for(uint32_t n=0;n<8000;n++)
+    {
+      if(n && n%400U==380U) s.upload.heartbeat=n/400U+2U;
+      assert(tick(&s,n)==RUN_OK);
+    }
+    assert(s.r.motor.running && s.out.valid);
+    s.upload.commit=MOTION_STOP;
+    assert(tick(&s,8000)==RUN_OK);
+    assert(!s.r.motor.running && !s.out.valid && !s.r.motor.iq && !s.upload.commit);
+    double stopped=s.position;
+    double initial_speed=fabs(s.omega);
+    for(uint32_t n=8001;n<8400;n++)assert(tick(&s,n)==RUN_OK);
+    assert(fabs(s.position-stopped)>1.0 && fabs(s.position-stopped)<20.0);
+    assert(fabs(s.omega)<initial_speed);
+    printf("stop: output disabled; residual travel %.2f counts\n",s.position-stopped);
+  }
+  {
+    Sim s; init(&s); command(&s,1,MOT_VELOCITY,400,3000);
+    RuntimeFault rc=RUN_OK;
+    for(uint32_t n=0;n<2400 && rc==RUN_OK;n++)rc=tick(&s,n); /* 120 ms, no heartbeat refresh */
+    assert(rc==RUN_MOTION);
+    assert(!s.r.motor.running && !s.out.valid && s.r.motor.fault==MOT_EXPIRED);
+    printf("lease loss: stopped at %u ms with MOT_EXPIRED\n",s.r.elapsed_ms);
+  }
+  puts("PASS: pure simulation, MotionRuntime + mailbox + MiniFoc + encoder/ADC + R-L mechanics");
+}

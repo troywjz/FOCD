@@ -1,0 +1,157 @@
+/* Compile the production callbacks against RAM-backed STM32 register types. */
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+#include "main.h"
+#include "mini_foc.h"
+#include "motion_pwm.h"
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+static TIM_TypeDef mock_tim1, mock_tim3;
+static GPIO_TypeDef mock_gpioa, mock_gpiob;
+static AFIO_TypeDef mock_afio;
+
+#undef TIM1
+#undef TIM3
+#undef GPIOA
+#undef GPIOB
+#undef AFIO
+#define TIM1 (&mock_tim1)
+#define TIM3 (&mock_tim3)
+#define GPIOA (&mock_gpioa)
+#define GPIOB (&mock_gpiob)
+#define AFIO (&mock_afio)
+
+#undef __HAL_RCC_GPIOA_IS_CLK_ENABLED
+#undef __HAL_RCC_GPIOB_IS_CLK_ENABLED
+#undef __HAL_RCC_AFIO_IS_CLK_ENABLED
+#undef __HAL_RCC_TIM1_IS_CLK_ENABLED
+#define __HAL_RCC_GPIOA_IS_CLK_ENABLED() 1
+#define __HAL_RCC_GPIOB_IS_CLK_ENABLED() 1
+#define __HAL_RCC_AFIO_IS_CLK_ENABLED() 1
+#define __HAL_RCC_TIM1_IS_CLK_ENABLED() 1
+#undef __HAL_RCC_TIM3_IS_CLK_ENABLED
+#define __HAL_RCC_TIM3_IS_CLK_ENABLED() 1
+
+/* Host-only write semantics for BSRR/BRR and the timer's W0C status bit. */
+#define MOTION_GPIO_SET(port, pins) do { \
+  (port)->BSRR = (pins); (port)->ODR |= (pins); (port)->IDR |= (pins); \
+} while (0)
+#define MOTION_GPIO_CLEAR(port, pins) do { \
+  (port)->BRR = (pins); (port)->ODR &= ~(pins); (port)->IDR &= ~(pins); \
+} while (0)
+#define MOTION_TIM1_CLEAR_UIF() (TIM1->SR &= ~TIM_SR_UIF)
+
+#include "../../Core/Src/motion_pwm.c"
+
+static bool sample_begin(void)
+{
+  if(!MotionPwm_SampleBegin())return false;
+  return MotionPwm_SetDeadline((uint16_t)TIM3->CNT,2750);
+}
+
+static void prepare_highz(void)
+{
+  mock_tim1 = (TIM_TypeDef){
+    .CR1 = TIM_CR1_CEN | TIM_CR1_CMS_0 | TIM_CR1_ARPE | TIM_CR1_DIR,
+    .CR2 = TIM_TRGO_OC4REF,
+    .CCMR1 = TIM_OCMODE_PWM1 | TIM_CCMR1_OC1PE |
+             (TIM_OCMODE_PWM1 << 8) | TIM_CCMR1_OC2PE,
+    .CCMR2 = TIM_OCMODE_PWM1 | TIM_CCMR2_OC3PE | (TIM_OCMODE_PWM1 << 8),
+    .SR = TIM_SR_UIF, .ARR = MINI_FOC_ARR, .RCR = 1U, .CCR4 = MINI_FOC_CC4,
+    .BDTR = TIM_BDTR_BKE, .CNT = 1221U
+  };
+  mock_gpioa = (GPIO_TypeDef){.CRL = 0x24200000U, .CRH = 0xbbbU,
+                              .IDR = DRV_FAULT_Pin};
+  mock_gpiob = (GPIO_TypeDef){.CRL = 0x22U};
+  mock_afio.MAPR = AFIO_MAPR_TIM1_REMAP_PARTIALREMAP;
+}
+
+int main(void)
+{
+  prepare_highz();
+  const MotionActuator *act = MotionPwm_Bind(false);
+  assert(act != NULL && !act->arm());
+  prepare_highz();
+  act = MotionPwm_Bind(true);
+  assert(sample_begin());             /* JEOC entry, 1221 down-count */
+  assert(act->arm());                          /* First frame arms from Hi-Z. */
+  assert((TIM1->CR1 & TIM_CR1_CEN) != 0U);     /* PWM callback never stops TIM1. */
+  assert(act->ready());
+  const uint16_t first[3] = {600U, 900U, 1200U};
+  TIM1->CR1 &= ~TIM_CR1_DIR; TIM1->CNT=500;
+  assert(act->ready()); /* FOC may finish during the up-count half cycle. */
+  assert(act->apply(first));
+  assert(TIM1->CCR1 == 600U && TIM1->CCR2 == 900U && TIM1->CCR3 == 1200U);
+  assert((TIM1->BDTR & TIM_BDTR_MOE) != 0U && TIM1->CCER == 0x111U);
+
+  assert(act->quiesce());
+  assert(!(GPIOA->ODR & DRV_OFF_Pin) && !TIM1->CCER && !(TIM1->BDTR&TIM_BDTR_MOE));
+  assert(!TIM1->CCR1 && !TIM1->CCR2 && !TIM1->CCR3);
+  assert(!act->arm()); /* No stale sample permit survives a normal stop. */
+  /* Separate fixture reset after the deliberately invalid arm above. */
+  commissioned=fault_latched=sample_permit=false;
+  prepare_highz();act=MotionPwm_Bind(true);
+  TIM1->CNT=1050;
+  assert(sample_begin());assert(act->arm());assert(act->apply(first));
+  assert(act->quiesce());
+  TIM1->SR |= TIM_SR_UIF;TIM1->CNT=1221;
+  assert(sample_begin());assert(act->arm());assert(act->apply(first));
+
+  TIM1->SR |= TIM_SR_UIF;
+  TIM1->CR1 |= TIM_CR1_DIR;
+  TIM1->CNT = 1221U;
+  assert(sample_begin());
+  MotionPwm_Fault();                         /* Asynchronous protection path. */
+  assert((GPIOA->ODR & DRV_OFF_Pin) != 0U);
+  assert((GPIOA->ODR & PWM_UL_Pin) == 0U && (GPIOB->ODR & 3U) == 0U);
+  assert((TIM1->BDTR & TIM_BDTR_MOE) == 0U && (TIM1->CCER & 0x111U) == 0U);
+  assert((TIM1->CR1 & TIM_CR1_CEN) != 0U && TIM1->CCR1 == 0U &&
+         TIM1->CCR2 == 0U && TIM1->CCR3 == 0U);
+  assert(!act->apply(first) && (TIM1->BDTR & TIM_BDTR_MOE) == 0U);
+  assert(!act->arm());                       /* Fault remains latched. */
+  for(unsigned test=0;test<12;test++)
+  {
+    /* Independent test MCU resets, not a production fault-clear path. */
+    commissioned=fault_latched=sample_permit=false;
+    prepare_highz();act=MotionPwm_Bind(true);
+    if(test==0)
+    { assert(!act->arm());continue; } /* no ADC permit */
+    if(test==1)
+    { TIM1->BDTR |= TIM_BDTR_BKP;assert(!sample_begin());continue; }
+    if(test>=8)
+    {
+      if(test==8)TIM1->CCMR1 |= TIM_CCMR1_CC1S_0;
+      if(test==9)TIM1->CCMR2 |= TIM_CCMR2_CC3S_0;
+      if(test==10)TIM1->CR1 |= TIM_CR1_UDIS;
+      if(test==11)TIM1->CR2 |= TIM_CR2_CCPC;
+      assert(!sample_begin());
+      assert((mock_gpioa.ODR & DRV_OFF_Pin) && !(TIM1->BDTR&TIM_BDTR_MOE));
+      continue;
+    }
+    assert(sample_begin());assert(act->arm());
+    if(test==2)TIM1->SR|=TIM_SR_UIF;
+    if(test==3)mock_gpioa.IDR &= ~DRV_FAULT_Pin;
+    if(test==4)TIM1->ARR=1801;
+    if(test==5)MotionPwm_Bind(false);
+    const uint16_t bad[]={599,900,1200};
+    if(test==6)assert(!act->apply(bad));
+    else if(test==7){assert(act->apply(first));assert(!act->apply(first));}
+    else assert(!act->apply(first));
+    assert((mock_gpioa.ODR & DRV_OFF_Pin) && !(TIM1->BDTR&TIM_BDTR_MOE) && !TIM1->CCER);
+    assert(!TIM1->CCR1 && !TIM1->CCR2 && !TIM1->CCR3);
+  }
+  for(unsigned late=0;late<2;late++)
+  {
+    commissioned=fault_latched=sample_permit=false;
+    prepare_highz();act=MotionPwm_Bind(true);
+    assert(sample_begin());assert(act->arm());
+    TIM3->CNT += 2750U+late;
+    assert(act->apply(first)==!late);
+    if(late)
+      assert((GPIOA->ODR&DRV_OFF_Pin) && !(TIM1->BDTR&TIM_BDTR_MOE) && !TIM1->CCER);
+  }
+  return 0;
+}

@@ -1,0 +1,125 @@
+#include "motor_motion.h"
+#include <stddef.h>
+
+static bool healthy(const MotionFeedback *f)
+{ return f && f->calibrated && f->encoder_ok && f->driver_ok && f->current_ok; }
+static int32_t clip(int64_t x, int32_t lo, int32_t hi)
+{ return x < lo ? lo : x > hi ? hi : (int32_t)x; }
+static MotionFault trip(MotorMotion *m, MotionFault reason)
+{
+  m->fault=reason;
+  MotorMotion_Stop(m);
+  return reason;
+}
+void MotorMotion_Stop(MotorMotion *m)
+{
+  if (!m) return;
+  m->mode=MOT_DISABLED; m->running=false;
+  m->velocity=m->iq=0;
+  m->integral_q12=m->speed_fraction=m->current_fraction=0;
+}
+MotionFault MotorMotion_Init(MotorMotion *m, const MotionConfig *cfg)
+{
+  if (!m) return MOT_CONFIG;
+  MotionConfig c=cfg ? *cfg : (MotionConfig){0};
+  *m=(MotorMotion){.cfg=c};
+  if (!c.lease_ms || c.lease_ms>1000 || c.max_duration_ms<c.lease_ms || c.max_duration_ms>60000 ||
+      !c.max_speed || c.max_speed>163840 || !c.accel || c.accel>2000000 ||
+      !c.current_slew || c.current_slew>1000000 || c.min_position>=c.max_position ||
+      c.min_position< -16777216 || c.max_position>16777216 || !c.max_current || c.max_current>8000 ||
+      !c.max_error || !c.position_kp_q12 || c.position_kp_q12>32768 ||
+      !c.speed_kp_q12 || c.speed_kp_q12>32768 || !c.speed_ki_q12 || c.speed_ki_q12>4096)
+    return trip(m,MOT_CONFIG);
+  return MOT_OK;
+}
+MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand *c,const MotionFeedback *f)
+{
+  if (!m) return MOT_CONFIG;
+  if (c && c->mode==MOT_DISABLED) { MotorMotion_Stop(m); return m->fault; }
+  if (m->fault) return m->fault;
+  if (!c || c->mode<MOT_CURRENT || c->mode>MOT_MUSIC || (m->seen && c->seq-m->seq!=1U))
+    return trip(m,MOT_ORDER);
+  if (!healthy(f)) return trip(m,MOT_FEEDBACK);
+  if (m->running && (m->mode==MOT_MUSIC || c->mode==MOT_MUSIC))return trip(m,MOT_ORDER);
+  if (c->duration_ms==0 || c->duration_ms>(c->mode==MOT_MUSIC?MOTION_MUSIC_MAX_MS:m->cfg.max_duration_ms) ||
+      f->position<m->cfg.min_position || f->position>m->cfg.max_position)
+    return trip(m,MOT_RANGE);
+  /* A command arriving after loss of lease cannot silently revive motion. */
+  if (m->running && now-m->lease_at>=m->cfg.lease_ms) return trip(m,MOT_EXPIRED);
+  int64_t target=c->target;
+  if (c->mode==MOT_RELATIVE) target+=f->position;
+  if(c->mode==MOT_MUSIC && (target<1 || target>m->cfg.max_current))return trip(m,MOT_RANGE);
+  int32_t limit=c->mode==MOT_CURRENT ? m->cfg.max_current : (int32_t)m->cfg.max_speed;
+  if ((c->mode<=MOT_VELOCITY && (target>limit || target< -limit)) ||
+      ((c->mode==MOT_POSITION || c->mode==MOT_RELATIVE) && (target<m->cfg.min_position || target>m->cfg.max_position)))
+    return trip(m,MOT_RANGE);
+  if (!m->running) { m->velocity=0; m->iq=0; }
+  m->integral_q12=0;
+  m->seq=c->seq; m->seen=true; m->running=true;
+  m->lease_at=m->started_at=m->last_at=now; m->duration=c->duration_ms;
+  m->mode=c->mode; m->target=(int32_t)target;
+  return MOT_OK;
+}
+MotionFault MotorMotion_Heartbeat(MotorMotion *m,uint32_t now,uint32_t seq)
+{
+  if (!m) return MOT_CONFIG;
+  if (m->fault) return m->fault;
+  if (!m->running || seq!=m->seq) return trip(m,MOT_ORDER);
+  if (now-m->lease_at>=m->cfg.lease_ms) return trip(m,MOT_EXPIRED);
+  m->lease_at=now; return MOT_OK;
+}
+static int32_t slew(int32_t old,int32_t desired,uint32_t rate,int64_t *fraction)
+{
+  *fraction+=rate;
+  int32_t step=(int32_t)(*fraction/1000); *fraction%=1000;
+  return old+clip((int64_t)desired-old,-step,step);
+}
+MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const MotionFeedback *f,MotionOutput *out)
+{
+  if (!out) return m ? trip(m,MOT_CONFIG) : MOT_CONFIG;
+  *out=(MotionOutput){0};
+  if (!m) return MOT_CONFIG;
+  if (m->fault || !m->running) return m->fault;
+  if (!healthy(f)) return trip(m,MOT_FEEDBACK);
+  if (now-m->last_at!=1U) return trip(m,MOT_TIMING);
+  m->last_at=now;
+  if (now-m->lease_at>=m->cfg.lease_ms) return trip(m,MOT_EXPIRED);
+  if (now-m->started_at>=m->duration) { MotorMotion_Stop(m); return MOT_OK; }
+  if (f->position<m->cfg.min_position || f->position>m->cfg.max_position ||
+      f->speed>(int32_t)m->cfg.max_speed || f->speed< -(int32_t)m->cfg.max_speed)
+    return trip(m,MOT_RANGE);
+  if(m->mode==MOT_MUSIC)
+  {
+    /* Music owns the d-axis reference in the fast loop. No speed PI or
+     * intentional q-axis torque is active in this mutually exclusive mode. */
+    m->velocity=m->iq=0;m->integral_q12=0;
+    *out=(MotionOutput){.position_target=f->position,.valid=true};
+    return MOT_OK;
+  }
+  int32_t requested=m->target;
+  if (m->mode>=MOT_POSITION)
+  {
+    int64_t error=(int64_t)m->target-f->position;
+    requested=clip(error*m->cfg.position_kp_q12/4096,-(int32_t)m->cfg.max_speed,m->cfg.max_speed);
+    /* Position error can be large on receipt. Slew determines approach speed. */
+  }
+  int32_t current=requested;
+  if (m->mode!=MOT_CURRENT)
+  {
+    m->velocity=slew(m->velocity,requested,m->cfg.accel,&m->speed_fraction);
+    int64_t err=(int64_t)m->velocity-f->speed;
+    if (err>m->cfg.max_error || err< -(int32_t)m->cfg.max_error) return trip(m,MOT_TRACKING);
+    int64_t lim=(int64_t)m->cfg.max_current*4096;
+    int64_t candidate=clip(m->integral_q12+err*m->cfg.speed_ki_q12,-lim,lim);
+    int64_t demand=err*m->cfg.speed_kp_q12+candidate;
+    if ((demand<=lim && demand>=-lim) || (demand>lim && err<0) || (demand< -lim && err>0))
+      m->integral_q12=candidate;
+    current=clip(demand/4096,-m->cfg.max_current,m->cfg.max_current);
+  }
+  m->iq=slew(m->iq,current,m->cfg.current_slew,&m->current_fraction);
+  if ((f->position==m->cfg.max_position && m->iq>0) ||
+      (f->position==m->cfg.min_position && m->iq<0)) return trip(m,MOT_RANGE);
+  *out=(MotionOutput){.iq_ma=m->iq,.speed_target=m->velocity,
+                     .position_target=m->mode>=MOT_POSITION ? m->target : f->position,.valid=true};
+  return MOT_OK;
+}

@@ -1,0 +1,48 @@
+#ifndef MOTOR_MOTION_H
+#define MOTOR_MOTION_H
+#include <stdbool.h>
+#include <stdint.h>
+
+/* 1 kHz outer loop. Mechanical position and velocity use 16384 counts/turn.
+ * Output is q-axis current in mA for the existing 20 kHz current controller.
+ * Pure control policy: no RAM transport, peripheral access, or output enable. */
+typedef enum { MOT_DISABLED, MOT_CURRENT, MOT_VELOCITY, MOT_POSITION, MOT_RELATIVE, MOT_MUSIC } MotionMode;
+enum { MOTION_MUSIC_MAX_MS=600000U };
+typedef enum { MOT_OK, MOT_CONFIG, MOT_ORDER, MOT_FEEDBACK, MOT_EXPIRED, MOT_TIMING,
+               MOT_RANGE, MOT_TRACKING } MotionFault;
+typedef struct {
+  uint32_t lease_ms, max_duration_ms, max_speed, accel, current_slew;
+  int32_t min_position, max_position;
+  uint16_t max_current, max_error;
+  uint16_t position_kp_q12, speed_kp_q12, speed_ki_q12;
+} MotionConfig;
+typedef struct {
+  uint32_t seq;
+  MotionMode mode;
+  int32_t target; /* mA, counts/s, absolute counts, or relative counts by mode */
+  uint32_t duration_ms;
+} MotionCommand;
+typedef struct {
+  int32_t position, speed;
+  bool calibrated, encoder_ok, driver_ok, current_ok;
+} MotionFeedback;
+typedef struct {
+  int32_t iq_ma, speed_target, position_target;
+  bool valid; /* false requires caller to execute hardware shutdown */
+} MotionOutput;
+typedef struct {
+  MotionConfig cfg;
+  MotionMode mode;
+  MotionFault fault;
+  uint32_t seq, lease_at, started_at, duration, last_at;
+  int32_t target, velocity, iq;
+  int64_t integral_q12, speed_fraction, current_fraction;
+  bool seen, running;
+} MotorMotion;
+MotionFault MotorMotion_Init(MotorMotion *m, const MotionConfig *cfg);
+MotionFault MotorMotion_Command(MotorMotion *m, uint32_t now, const MotionCommand *cmd,
+                                const MotionFeedback *feedback);
+MotionFault MotorMotion_Heartbeat(MotorMotion *m, uint32_t now, uint32_t seq);
+MotionFault MotorMotion_Step(MotorMotion *m, uint32_t now, const MotionFeedback *f, MotionOutput *out);
+void MotorMotion_Stop(MotorMotion *m);
+#endif
