@@ -193,7 +193,7 @@ static void stop_preserves_qualification(void)
 {
   const unsigned identity[3] = {0, 1, 2};
   Fixture f;
-  init(&f, identity, 1);
+  init(&f);
   run_probe(&f, identity, 1);
   command(&f, 2, MOT_OPENLOOP, (80 << 16) | 500, 1000);
   RuntimeFault rc = RUN_OK;

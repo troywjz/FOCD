@@ -84,10 +84,14 @@ int main(void)
   TIM1->CR1 &= ~TIM_CR1_DIR; TIM1->CNT=500;
   assert(act->ready()); /* FOC may finish during the up-count half cycle. */
   assert(act->apply(first));
+  assert(MotionPwm_FrameComplete());
+  TIM1->SR|=TIM_SR_UIF; /* Commit was before this normal crest update. */
+  assert(MotionPwm_FrameComplete());
   assert(TIM1->CCR1 == 600U && TIM1->CCR2 == 900U && TIM1->CCR3 == 1200U);
   assert((TIM1->BDTR & TIM_BDTR_MOE) != 0U && TIM1->CCER == 0x111U);
 
   assert(act->quiesce());
+  assert(MotionPwm_FrameComplete());
   assert(!(GPIOA->ODR & DRV_OFF_Pin) && !TIM1->CCER && !(TIM1->BDTR&TIM_BDTR_MOE));
   assert(!TIM1->CCR1 && !TIM1->CCR2 && !TIM1->CCR3);
   assert(!act->arm()); /* No stale sample permit survives a normal stop. */
@@ -105,6 +109,7 @@ int main(void)
   TIM1->CNT = 1221U;
   assert(sample_begin());
   MotionPwm_Fault();                         /* Asynchronous protection path. */
+  assert(!MotionPwm_FrameComplete());
   assert((GPIOA->ODR & DRV_OFF_Pin) != 0U);
   assert((GPIOA->ODR & PWM_UL_Pin) == 0U && (GPIOB->ODR & 3U) == 0U);
   assert((TIM1->BDTR & TIM_BDTR_MOE) == 0U && (TIM1->CCER & 0x111U) == 0U);
@@ -152,6 +157,21 @@ int main(void)
     assert(act->apply(first)==!late);
     if(late)
       assert((GPIOA->ODR&DRV_OFF_Pin) && !(TIM1->BDTR&TIM_BDTR_MOE) && !TIM1->CCER);
+  }
+  /* Hardware counter keeps moving during ISR bookkeeping and validation.
+   * Admission uses the actual JEOC-entry window, not the later CNT value. */
+  commissioned=fault_latched=sample_permit=false;
+  prepare_highz();act=MotionPwm_Bind(true);
+  TIM3->CNT=321U;TIM1->CNT=900U;
+  assert(MotionPwm_SampleBeginAt(0U,1221U,true,true));
+  assert(MotionPwm_SetDeadline(0U,2750U));
+  assert(act->arm());assert(act->apply(first));
+  for(unsigned bad=0;bad<4;bad++)
+  {
+    commissioned=fault_latched=sample_permit=false;
+    prepare_highz();MotionPwm_Bind(true);TIM3->CNT=bad==3?(1221U+MINI_FOC_ARR-100U+1U):0U;
+    assert(!MotionPwm_SampleBeginAt(0U,bad==0?1049U:1221U,bad!=1,bad!=2));
+    assert(!(TIM1->BDTR&TIM_BDTR_MOE) && TIM1->CCER==0U);
   }
   return 0;
 }

@@ -37,15 +37,50 @@ def tool_paths(host_gcc):
     paths.append(str(native.parent))
     # Only subprocesses from this invocation see the temporary tool paths.
     env = dict(os.environ, PATH=os.pathsep.join([*paths, os.environ["PATH"]]))
-    for name in ["cmake", "ctest", "ninja", "arm-none-eabi-gcc", "arm-none-eabi-nm", "arm-none-eabi-size", "arm-none-eabi-objcopy"]:
+    for name in ["cmake", "ctest", "ninja", "arm-none-eabi-gcc", "arm-none-eabi-nm", "arm-none-eabi-size", "arm-none-eabi-objcopy", "arm-none-eabi-objdump"]:
         if not shutil.which(name, path=env["PATH"]):
             raise ValueError(f"missing installed tool: {name}")
     return env, native
 
 
+def verify_ram_layout(section_text, symbol_text):
+    """Check that startup's one contiguous data copy includes SRAM code."""
+    sections = {}
+    for row in section_text.splitlines():
+        match = re.match(r"\s*\d+\s+(\S+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s", row)
+        if match:
+            sections[match[1]] = tuple(int(match[i], 16) for i in (2, 3, 4))
+    symbols = {}
+    for row in symbol_text.splitlines():
+        fields = row.split()
+        if len(fields) >= 3:
+            symbols[re.sub(r"\.(?:constprop|isra|part)\.\d+$", "", fields[-1])] = int(fields[0], 16)
+    for name in (".data", ".RamFunc"):
+        if name not in sections or not sections[name][0]:
+            raise ValueError("missing initialized SRAM section " + name)
+    data_size, data_vma, data_lma = sections[".data"]
+    ram_size, ram_vma, ram_lma = sections[".RamFunc"]
+    if (symbols.get("_sdata") != data_vma or symbols.get("_sidata") != data_lma or
+            ram_vma != data_vma + data_size or ram_lma != data_lma + data_size or
+            symbols.get("_edata") != ram_vma + ram_size):
+        raise ValueError("SRAM code is outside the contiguous startup load image")
+    if (not 0x20000000 <= data_vma < ram_vma + ram_size <= symbols.get("_ebss", 0) <= 0x20004A00 or
+            not 0x08000000 <= data_lma < ram_lma + ram_size <= 0x08020000 or
+            symbols.get("_estack") != 0x20005000):
+        raise ValueError("SRAM layout exceeds the 20 KiB device or minimum heap/stack reserve")
+    for name in ("MotionRuntime_Step", "MotionPwm_SampleBeginAt", "MotionPwm_SetDeadline",
+                 "pwm_arm", "pwm_apply", "calculate", "MiniFoc_SinQ15"):
+        address = symbols.get(name, 0)
+        if not ram_vma <= address < ram_vma + ram_size:
+            raise ValueError("critical control function missing from SRAM: " + name)
+
+
 def verify_symbols(text, variant, mode):
     names = {line.split()[-1] for line in text.splitlines() if line.strip()}
     if variant == "motion":
+        # GCC LTO emits specialized clones and folds board helpers into the
+        # actual IRQ/main entries. SRAM ABI objects remain exact symbols.
+        names = {re.sub(r"\.(?:constprop|isra|part)\.\d+$", "", n) for n in names}
         required = {"Drive_ForceOff", "HAL_IWDG_Refresh", "BenchSafety_Poll",
                     "HAL_GPIO_EXTI_Callback", "ADC1_2_IRQHandler", "TIM2_IRQHandler",
                     "MotionBoard_Init", "MotionBoard_Poll", "MotionBoard_AdcIRQ",
@@ -54,7 +89,15 @@ def verify_symbols(text, variant, mode):
                     "motion_installation", "motion_board_report", "MiniSpi_StreamRead",
                     "MiniSpi_SyncDriver", "HAL_ADCEx_Calibration_Start", "motion_snapshot",
                     "MotionEndpoint_Publish", "motion_music_upload", "motion_music_report", "MotionMusic_Next",
-                    "encoderless_report", "encoderless_matrix", "MiniFoc_StepElectrical", "MiniFoc_VoltageElectrical"}
+                    "encoderless_report", "encoderless_matrix", "motion_sensor_report",
+                    "MiniFoc_StepElectrical", "MiniFoc_VoltageElectrical"}
+        if mode == "Release":
+            required -= {"MiniSpi_SyncDriver", "MotionEndpoint_Publish", "MotionBoard_AdcIRQ",
+                         "MotionBoard_Init", "MotionBoard_FaultIRQ", "MotionGuard_Poll",
+                         "MiniFoc_VoltageElectrical", "MiniSpi_StreamRead", "MiniFoc_StepElectrical",
+                         "MotionBoard_TimerIRQ"}
+            required |= {"main", "MotionRuntime_Step", "MotionPwm_SampleBeginAt",
+                         "pwm_arm", "pwm_apply", "calculate"}
         forbidden = names & {"CurrentSync_Poll", "BenchJog_Poll", "MotorPlayer_Poll",
                              "BoardCheck_Poll", "Shadow_Poll", "HAL_TIM_PWM_Start",
                              "HAL_FLASH_Program", "HAL_FLASHEx_Erase"}
@@ -68,7 +111,7 @@ def verify_symbols(text, variant, mode):
         r"^HAL_(TIM.*Start|ADC_Start|ADCEx_InjectedStart|CAN_Start|FLASH(Ex)?_(Program|Erase))", n)}
     forbidden |= names & {"MotionBoard_Init", "MotionEndpoint_Step", "motion_installation",
                           "motion_upload", "motion_report", "motion_snapshot", "motion_music_upload", "motion_music_report",
-                          "encoderless_report", "encoderless_matrix"}
+                          "encoderless_report", "encoderless_matrix", "motion_sensor_report"}
     if variant in ("sync", "live", "music", "brake", "jog", "field", "step", "sweep", "player"):
         required |= {"CurrentSync_Poll", "sync_report", "TIM2_IRQHandler", "HAL_SPI_TransmitReceive",
                      "HAL_ADCEx_Calibration_Start"}
@@ -182,7 +225,8 @@ def main():
                                           "motion_endpoint", "motion_commission", "motion_cadence", "motion_pwm", "motion_guard",
                                           "motion_board", "motion_profile", "motion_panel", "motion_prepare",
                                           "encoder_stream", "motion_music", "music_runtime", "motion_music_host", "motion_snapshot_native", "motion_launcher",
-                                          "electrical_phase", "encoderless", "encoderless_control")):
+                                          "electrical_phase", "encoderless", "encoderless_control",
+                                          "sensored_tracking", "sensored_calibration", "mini_memory")):
         raise ValueError("required playback tests missing")
     print("\n".join(tests.strip().splitlines()[-3:]))
     digest = {}
@@ -203,6 +247,9 @@ def main():
                 run("cmake", "--build", build, "--target", "focd_motion_stm32")
             verify_symbols(run("arm-none-eabi-nm", "--defined-only", elf, log="symbols.log"), variant, mode)
             if variant == "motion":
+                if mode == "Release":
+                    verify_ram_layout(run('arm-none-eabi-objdump', '-h', elf),
+                                      run('arm-none-eabi-nm', '--defined-only', elf))
                 candidate=out/('motion_'+mode.lower())
                 candidate.mkdir()
                 image=candidate/'focd_mini_motion.bin'

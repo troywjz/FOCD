@@ -63,6 +63,11 @@ def load_manifest(path):
         require(electrical_keys.issubset(motion) and motion['encoderless_abi']==1 and
                 'snapshot' in motion,'incomplete encoderless interface')
         extra.extend((('encoderless_report',64),('encoderless_matrix',72)))
+    sensor_keys={'sensor_report','sensor_abi'}
+    if sensor_keys.intersection(motion):
+        require(sensor_keys.issubset(motion) and motion['sensor_abi']==1 and
+                'snapshot' in motion,'incomplete sensor snapshot interface')
+        extra.append(('sensor_report',32))
     for key,size in extra:
         address=motion.get(key)
         require(type(address) is int and address%4==0 and
@@ -112,7 +117,7 @@ class StlinkMotionTransport:
         if 'installation' in self.layout:
             regions.extend(((self.layout['installation'],120),(self.layout['board_report'],64)))
         for key,size in (('snapshot',8),('music_upload',104),('music_report',64),
-                         ('encoderless_report',64),('encoderless_matrix',72)):
+                         ('encoderless_report',64),('encoderless_matrix',72),('sensor_report',32)):
             if key in self.layout:regions.append((self.layout[key],size))
         require(self.verified and any(start<=a and a+n<=start+size for start,size in regions),
                 "read outside verified mailbox")
@@ -125,7 +130,7 @@ class StlinkMotionTransport:
               (a==self.upload+24 and len(data)==4)
         if 'installation' in self.layout:
             valid=valid or (a==self.layout['installation'] and len(data)==120) or \
-                  (a==self.layout['board_report']+4 and data in (struct.pack('<I',0x31544f4d),struct.pack('<I',0x314c4f4d)))
+                  (a==self.layout['board_report']+4 and data in (struct.pack('<I',0x31544f4d),struct.pack('<I',0x314c4f4d),struct.pack('<I',0x31434f4d)))
         if 'snapshot' in self.layout:
             valid=valid or (a==self.layout['snapshot'] and len(data)==4)
         if 'music_upload' in self.layout:

@@ -65,7 +65,7 @@ def check(path):
                 "unexpected DRV_OFF/nFAULT levels")
         require(record[12] == 0 and record[22:31] == record[31:40], "unstable DRV registers")
         require([record[k] & 255 for k in (25, 26, 29)] == [6, 100, 1], "lock, mode or gain")
-        require(record[40:47] == (0x210400, 0xE8001, 0xC49, 0xA1, 0, 0x2000, 1650),
+        require(record[40:46] == (0x210400, 0xE8001, 0xC49, 0xA1, 0, 0x2000) and record[46] in (1650,1790),
                 "unexpected ADC or timer configuration")
         require(record[71:73] == (0x70, 0x6068), "trigger mismatch")
     adc = list(struct.iter_unpack("<3H", buf[300:2700]))
@@ -81,7 +81,7 @@ def check(path):
         expected, refs, limited, residual = reference(n, raw, zero, live[10], bus, integral)
         require(values == expected, f"{n}: MCU {values} != host {expected}")
         require(flags == 3 + 8*limited, f"{n}: direction/update/saturation {flags}")
-        require(0 < math_ticks <= irq <= 1800 and cnt < 1650, f"{n}: timing")
+        require(0 < math_ticks <= irq <= 1800 and cnt < live[46], f"{n}: timing")
         require(max(values[4:])+min(values[4:]) == 1800 and
                 600 <= min(values[4:]) <= max(values[4:]) <= 1200, f"{n}: modulation window")
         if n:

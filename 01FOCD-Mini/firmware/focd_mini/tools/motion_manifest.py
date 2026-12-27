@@ -26,7 +26,7 @@ def symbols(text):
 def board_symbols(text, upload, report):
     sizes={'motion_installation':120,'motion_board_report':64,'motion_snapshot':8,
            'motion_music_upload':104,'motion_music_report':64,
-           'encoderless_report':64,'encoderless_matrix':72}
+           'encoderless_report':64,'encoderless_matrix':72,'motion_sensor_report':32}
     found={}
     for row in text.splitlines():
         fields=row.split()
@@ -60,6 +60,9 @@ def board_symbols(text, upload, report):
         result.update(music_upload=found['motion_music_upload'],music_report=found['motion_music_report'],music_abi=1)
     if electrical.issubset(found):
         result.update(encoderless_report=found['encoderless_report'],encoderless_matrix=found['encoderless_matrix'],encoderless_abi=1)
+    if 'motion_sensor_report' in found:
+        if 'motion_snapshot' not in found:raise ValueError('sensor report requires shared snapshot')
+        result.update(sensor_report=found['motion_sensor_report'],sensor_abi=1)
     return result
 
 
