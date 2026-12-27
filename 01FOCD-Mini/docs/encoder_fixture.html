@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FOCD-Mini · 编码器固定支架量规</title>
+<style>
+*{box-sizing:border-box}body{background:#edf1f3;color:#173445;margin:0;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1100px;padding:32px 24px;margin:auto}h1{font-size:clamp(22px,3vw,34px);margin:0}h2{font-size:19px;margin:0 0 14px}p{margin:6px 0 16px}small{color:#4b6977}
+section{background:white;border:1px solid #cad8df;padding:20px;margin-top:18px;border-radius:10px}
+.cap{font:600 12px system-ui;letter-spacing:.14em;color:#066e6c;margin-bottom:10px}.cols{display:grid;grid-template-columns:1fr 1.2fr;gap:18px}
+label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}input{padding:7px 10px;width:100px;color:#173445;border:1px solid #9eb1bc;border-radius:5px;font:inherit;font-variant-numeric:tabular-nums}
+svg{width:100%;display:block}text{font:15px system-ui,"Microsoft YaHei";fill:#173445}text.t{font-weight:650;font-size:17px}
+.line{stroke:#547786;stroke-width:1.5;fill:none}.ext{stroke:#92a8b3;stroke-dasharray:4 4}
+#result{font-weight:640;font-size:16px;padding:12px;border-radius:5px;background:#e2f4ee;color:#015949}#result.bad{background:#fff0e6;color:#922d10}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;border-bottom:1px solid #d5e2e7}th{background:#f2f6f8}strong{color:#0c6268}
+@media(max-width:730px){main{padding:14px}.cols{grid-template-columns:1fr;gap:0}section{padding:12px}.scroll{overflow-x:auto}svg{min-width:720px}}
+@media print{body{background:white}main{padding:0}section{break-inside:avoid}}
+</style>
+<main>
+<div class="cap">FOCD-MINI　/　MT6701　·　MECHANICAL CHECK</div>
+<h1>主板保持原位，传感器向磁铁前移</h1>
+<p>固定式载板剖面示意。示例尺寸用于试装估算，开孔前须测量真实干涉边界。</p>
+<section class="scroll">
+<svg viewBox="0 0 990 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="左侧转子磁铁与右侧固定传感器载板的轴向距离和接线">
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto-start-reverse"><path fill="#547786" d="M0 0L6 3L0 6Z"/></marker></defs>
+<rect x="22" y="75" width="159" height="184" rx="10" fill="#d7e1e6" stroke="#99adb9"/>
+<rect x="181" y="132" width="71" height="72" fill="#6c8793"/>
+<rect x="252" y="107" width="52" height="61" fill="#e39c75"/><rect x="252" y="168" width="52" height="61" fill="#75a6c6"/>
+<text class="t" x="102" y="155" text-anchor="middle">2804 转子</text>
+<text x="102" y="184" text-anchor="middle">旋转侧</text>
+<text x="278" y="143" text-anchor="middle">N</text><text x="278" y="204" text-anchor="middle">S</text>
+<text x="278" y="259" text-anchor="middle">两极径向充磁</text>
+<rect x="765" y="60" width="20" height="220" rx="3" fill="#7992a0"/>
+<rect x="710" y="126" width="55" height="82" fill="#edf2f4" stroke="#6f8995" stroke-dasharray="5 4"/>
+<text x="800" y="90" class="t">主板固定侧</text>
+<text x="802" y="144">原 U4 封装面</text><text x="802" y="191">旧芯片移除</text>
+<text x="802" y="217">保留 U5 缓冲</text>
+<path d="M304 99V26 M710 119V26" class="ext"/>
+<path d="M306 36H708" class="line" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="508" y="24" id="lblG" text-anchor="middle">原间距 G</text>
+<g id="sensor">
+<rect x="0" y="124" width="46" height="87" rx="3" fill="#c6e8de" stroke="#167462"/>
+<rect x="46" y="92" width="18" height="152" rx="3" fill="#18857b"/>
+<text x="23" y="168" text-anchor="middle" transform="rotate(-90 23 168)">U4</text>
+<path d="M55 244V288H170" class="line"/>
+<text x="179" y="294">非磁可调支架 · 静止侧</text>
+<path d="M0 119V61" class="ext"/>
+</g>
+<path id="lead" class="line" stroke-dasharray="6 3"/>
+<path id="gap" class="line" marker-start="url(#a)" marker-end="url(#a)"/>
+<path id="travel" class="line" marker-start="url(#a)" marker-end="url(#a)"/>
+<path d="M15 168H785" stroke="#5a7482" stroke-dasharray="10 6" opacity=".5"/>
+<text id="lblg" x="307" y="94">目标</text><text id="lblS" x="542" y="62" text-anchor="middle">前移量</text>
+<text x="28" y="311" fill="#405e72">示意图 · 非加工比例</text>
+</svg></section>
+<div class="cols">
+<section><h2>尺寸输入　<small>单位 mm</small></h2>
+<label>原磁铁面至 U4 顶面 G<input type="number" id="G" step=".1" value="7.5" min=".1" max="30"></label>
+<label>目标气隙 g<input type="number" id="g" step=".05" value="1.0" min=".5" max="2"></label>
+<label>单侧轴向最大偏差 ±a<input type="number" id="a0" step=".01" value=".2" min="0" max="10"></label>
+<label>最坏偏心 e<input type="number" id="e" step=".01" value=".2" min="0" max="10"></label>
+<label>新封装面到组件背面 T<input type="number" id="T" step=".1" value="2" min=".1" max="20"></label>
+<small>默认值是假设。T 应计入小板、焊点和线束。a 包含轴向窜动、安装及测量误差。</small></section>
+<section><h2>试装结果</h2><p id="result" role="status"></p>
+<table><tr><td>感测面前移 G − g</td><td id="shift"></td></tr>
+<tr><td>全周气隙 g ± a</td><td id="range"></td></tr>
+<tr><td>原封装面前的剩余空间 G − g − T</td><td id="back"></td></tr></table>
+<p>原厂气隙 0.5–2.0 mm，偏心上限 0.3 mm。还需检查侧向干涉、旋转扫掠空间和表面磁场 200–1000 G。</p></section>
+</div>
+<section><h2>五线转接 · 先断电核对</h2>
+<table><tr><th>传感器</th><th>板端</th><th>连接要求</th></tr>
+<tr><td>13 / 16</td><td>3V3 / GND</td><td>就近 100 nF 去耦，14 脚 MODE 接 VDD</td></tr>
+<tr><td>6 · DO</td><td>ENC_DO → U5 A</td><td><strong>U5 第 2 脚接信号，第 3 脚为地</strong>，只保留一个数据驱动源</td></tr>
+<tr><td>7 · CLK</td><td>SPI_SCK / PB3</td><td>短线并带地回流，避开功率输出</td></tr>
+<tr><td>8 · CSN</td><td>ENC_CS / PA4</td><td>保留上拉及 U5 的片选门控</td></tr></table>
+<p>拔下三相线后再给主板限流供电。使用演奏控制台菜单 16 做独立手转检测。检测期间和结束后，本次启动保持功率关断。</p>
+<small>数据依据　MagnTek MT6701 Rev.1.8 第 4、9、24、26 页　·　TI SN74LVC1G125 第 3 页</small></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function update(){
+  const [G,g,a,e,T]=['G','g','a0','e','T'].map(id=>$(id).valueAsNumber);
+  const input=[G,g,a,e,T].every(Number.isFinite)&&G>0&&g>=0&&a>=0&&e>=0&&T>0;
+  const good=input&&g-a>=.5&&g+a<=2&&e<=.3&&G-g-T>0;
+  $('result').className=good?'':'bad';
+  $('result').textContent=good?'输入值满足轴向和偏心初筛，仍需全周实测。':input?'尺寸越界或背侧无余量，调整后再试装。':'请填写有效数值。';
+  $('shift').textContent=input?(G-g).toFixed(2)+' mm':'—';
+  $('range').textContent=input?(g-a).toFixed(2)+' – '+(g+a).toFixed(2)+' mm':'—';
+  $('back').textContent=input?(G-g-T).toFixed(2)+' mm':'—';
+  const x=input?Math.min(625,Math.max(350,304+406*g/G)):360;
+  $('sensor').setAttribute('transform','translate('+x+' 0)');
+  $('gap').setAttribute('d','M306 74H'+(x-2));
+  $('travel').setAttribute('d','M'+(x+2)+' 74H708');
+  $('lead').setAttribute('d','M'+(x+64)+' 108 H765');
+  $('lblg').textContent=input?'g '+g.toFixed(2):'g';
+  $('lblS').setAttribute('x',(710+x)/2);
+  $('lblS').textContent=input?'前移 '+(G-g).toFixed(2):'前移';
+  $('lblG').textContent=input?'原间距 G = '+G.toFixed(2)+' mm':'原间距 G';
+}
+document.querySelectorAll('input').forEach(x=>x.addEventListener('input',update));update();
+</script></html>
