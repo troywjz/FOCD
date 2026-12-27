@@ -1,6 +1,6 @@
 #include "mini_spi.h"
 #include "bench_safety.h"
-#ifdef FOCD_SYNC_CHECK
+#if defined(FOCD_SYNC_CHECK) || defined(FOCD_MOTION)
 #include "current_sync.h"
 #endif
 #ifdef FOCD_BOARD_CHECK
@@ -123,9 +123,71 @@ static MiniSpiResult finish(MiniSpiResult rc)
   return rc;
 }
 
-#ifdef FOCD_SYNC_CHECK
-/* This lab build never exposes an arbitrary register writer. All SPI traffic
- * occurs with DRVOFF high, before/after the high-impedance sample window. */
+#if defined(FOCD_MUSIC_CHECK) || defined(FOCD_MOTION)
+static volatile bool streaming;
+static volatile MiniSpiResult stream_error;
+
+MiniSpiResult MiniSpi_StreamBegin(void)
+{
+  MiniSpiResult rc = acquire();
+  if (rc != MINI_SPI_OK) return rc;
+  rc = configure(ENC_CS_Pin);
+  if (rc != MINI_SPI_OK) return finish(rc);
+  stream_error = MINI_SPI_OK;
+  streaming = true;
+  return MINI_SPI_OK;
+}
+
+/* 4.5 MHz, three 8-bit transfers. Keep both time and polling bounded even
+ * if clocks stop. CS high before returning, including a stalled peripheral. */
+MiniSpiResult MiniSpi_StreamRead(uint8_t rx[3])
+{
+  if (!streaming || bus != ACTIVE || !rx) return MINI_SPI_UNSAFE;
+  if (stream_error != MINI_SPI_OK) return stream_error;
+  if (!pins_match(CS_BOTH) || !idle() || (SPI1->CR1 & (SPI_CR1_DFF | SPI_CR1_CPOL)) ||
+      !(SPI1->CR1 & SPI_CR1_SPE)) return stream_error = MINI_SPI_CONFIG;
+#ifdef FOCD_MOTION
+  /* Both slaves have been deselected since the preceding 50 us frame.
+   * R4 pulls the shared MISO high; a low bus cannot qualify a zero angle. */
+  if(!(GPIOB->IDR&GPIO_PIN_4))return stream_error=MINI_SPI_IO;
+#endif
+  GPIOA->BRR = ENC_CS_Pin;
+  __DSB();
+  if (!pins_match(DRV_CS_Pin)) stream_error = MINI_SPI_SELECT;
+  unsigned budget = 160;
+  for (unsigned j = 0; j < 3 && stream_error == MINI_SPI_OK; ++j)
+  {
+    if (!(SPI1->SR & SPI_SR_TXE)) { stream_error = MINI_SPI_IO; break; }
+    SPI1->DR = 0xffU;
+    while (!(SPI1->SR & SPI_SR_RXNE) && --budget) {}
+    if (!budget) { stream_error = MINI_SPI_TIMEOUT; break; }
+    rx[j] = (uint8_t)SPI1->DR;
+  }
+  if (stream_error == MINI_SPI_OK)
+  {
+    while ((SPI1->SR & SPI_SR_BSY) && --budget) {}
+    if (!budget) stream_error = MINI_SPI_TIMEOUT;
+    else if (!idle() || !pins_match(DRV_CS_Pin)) stream_error = MINI_SPI_IO;
+  }
+  GPIOA->BSRR = ENC_CS_Pin;
+  __DSB();
+  if (!pins_match(CS_BOTH)) stream_error = MINI_SPI_SELECT;
+  return stream_error;
+}
+
+MiniSpiResult MiniSpi_StreamEnd(void)
+{
+  if (!streaming || bus != ACTIVE) return MINI_SPI_UNSAFE;
+  streaming = false;
+  MiniSpiResult rc = stream_error;
+  if (rc == MINI_SPI_OK && !idle()) rc = MINI_SPI_BUSY;
+  if (rc == MINI_SPI_OK) rc = configure(DRV_CS_Pin);
+  return finish(rc);
+}
+#endif
+
+#if defined(FOCD_SYNC_CHECK) || defined(FOCD_MOTION)
+/* DRV traffic occurs with DRVOFF high, before/after the isolated window. */
 static MiniSpiResult drv_word(uint16_t cmd, uint32_t *response)
 {
   uint16_t rx = 0;

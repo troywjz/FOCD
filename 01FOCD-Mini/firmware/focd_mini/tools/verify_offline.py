@@ -37,22 +37,98 @@ def tool_paths(host_gcc):
     paths.append(str(native.parent))
     # Only subprocesses from this invocation see the temporary tool paths.
     env = dict(os.environ, PATH=os.pathsep.join([*paths, os.environ["PATH"]]))
-    for name in ["cmake", "ctest", "ninja", "arm-none-eabi-gcc", "arm-none-eabi-nm", "arm-none-eabi-size"]:
+    for name in ["cmake", "ctest", "ninja", "arm-none-eabi-gcc", "arm-none-eabi-nm", "arm-none-eabi-size", "arm-none-eabi-objcopy"]:
         if not shutil.which(name, path=env["PATH"]):
             raise ValueError(f"missing installed tool: {name}")
     return env, native
 
 
-def verify_symbols(text, shadow, mode):
+def verify_symbols(text, variant, mode):
     names = {line.split()[-1] for line in text.splitlines() if line.strip()}
+    if variant == "motion":
+        required = {"Drive_ForceOff", "HAL_IWDG_Refresh", "BenchSafety_Poll",
+                    "HAL_GPIO_EXTI_Callback", "ADC1_2_IRQHandler", "TIM2_IRQHandler",
+                    "MotionBoard_Init", "MotionBoard_Poll", "MotionBoard_AdcIRQ",
+                    "MotionBoard_FaultIRQ", "MotionBoard_TimerIRQ", "MotionEndpoint_Step",
+                    "MotionPwm_SetDeadline", "MotionGuard_Poll", "motion_upload", "motion_report",
+                    "motion_installation", "motion_board_report", "MiniSpi_StreamRead",
+                    "MiniSpi_SyncDriver", "HAL_ADCEx_Calibration_Start", "motion_snapshot",
+                    "MotionEndpoint_Publish", "motion_music_upload", "motion_music_report", "MotionMusic_Next"}
+        forbidden = names & {"CurrentSync_Poll", "BenchJog_Poll", "MotorPlayer_Poll",
+                             "BoardCheck_Poll", "Shadow_Poll", "HAL_TIM_PWM_Start",
+                             "HAL_FLASH_Program", "HAL_FLASHEx_Erase"}
+        if forbidden or required - names:
+            raise ValueError(f"motion symbol boundary: missing={required-names}, forbidden={forbidden}")
+        return
     required = {"Drive_ForceOff", "HAL_IWDG_Refresh", "BenchSafety_Poll", "HAL_GPIO_EXTI_Callback"}
     replay = {"MiniPlayback_Step", "MiniFoc_Step", "MiniScore_Next"}
     boundary = {"Shadow_Poll", "shadow_report", "frames", "stimulus"}
     forbidden = {n for n in names if re.search(
-        r"^HAL_((TIM|ADC).*_Start|CAN_Start|FLASH(Ex)?_(Program|Erase)|SPI_(Transmit|Receive))", n)}
+        r"^HAL_(TIM.*Start|ADC_Start|ADCEx_InjectedStart|CAN_Start|FLASH(Ex)?_(Program|Erase))", n)}
+    forbidden |= names & {"MotionBoard_Init", "MotionEndpoint_Step", "motion_installation",
+                          "motion_upload", "motion_report", "motion_snapshot", "motion_music_upload", "motion_music_report"}
+    if variant in ("sync", "live", "music", "brake", "jog", "field", "step", "sweep", "player"):
+        required |= {"CurrentSync_Poll", "sync_report", "TIM2_IRQHandler", "HAL_SPI_TransmitReceive",
+                     "HAL_ADCEx_Calibration_Start"}
+        forbidden |= names & {"MiniSpi_ReadDriver", "BoardCheck_ClearPor"}
+        if variant != "player":
+            forbidden |= names & {"MiniSpi_ReadEncoder"}
+    else:
+        forbidden |= names & {"CurrentSync_Poll", "sync_report"}
+        forbidden |= {n for n in names if re.match("HAL_SPI_(Transmit|Receive)", n)}
+    live = {"live_metrics", "live_frames"}
+    brake = {"brake_report", "CurrentSync_FaultSnapshot"}
+    jog = {"jog_once", "jog_preview", "jog_series", "jog_segments", "BenchJog_Poll"}
+    player = {"player_report", "player_last", "player_input", "player_hw", "MotorPlayer_Poll",
+              "MotorSong_Check", "MotorSong_Response", "MotorSong_Build"}
+    if variant == "player":
+        required |= player | {"BenchJog_Poll", "MiniSpi_ReadEncoder", "EncoderAudit_Poll", "encoder_audit"}
+        forbidden |= names & (jog - {"BenchJog_Poll"})
+    elif variant == "jog":
+        required |= jog
+    elif variant in ("field", "step", "sweep"):
+        required |= {"jog_once", "jog_preview", "BenchJog_Poll"}
+        forbidden |= names & {"jog_series", "jog_segments"}
+    else:
+        forbidden |= names & jog
+    if variant != "player":
+        forbidden |= names & player
+    if variant in ("step", "sweep"):
+        required |= {"step_report", "step_capture", "step_trace"}
+    else:
+        forbidden |= names & {"step_report", "step_capture", "step_trace"}
+    if variant in ("brake", "jog", "field", "step", "sweep", "player"):
+        required |= brake
+    else:
+        forbidden |= names & brake
+    pulse = {"pulse_report", "PulseCheck_Poll", "StatorPulse_Next"}
+    if variant == "pulse":
+        required |= pulse | {"MiniScore_Next"}
+        forbidden |= names & {"MiniFoc_Step", "MiniPlayback_Step", "MiniSpi_SyncDriver"}
+    else:
+        forbidden |= names & pulse
+    music = {"music_report", "MiniSpi_StreamBegin", "MiniSpi_StreamRead", "MiniSpi_StreamEnd"}
+    if variant == "music":
+        required |= music
+    else:
+        forbidden |= names & music
+    if variant in ("live", "music"):
+        required.add("live_window")
+    elif "live_window" in names:
+        forbidden.add("live_window")
+    if variant == "live":
+        required |= live
+    else:
+        forbidden |= names & live
     forbidden |= names & {"BoardCheck_Poll", "BoardCheck_ClearPor", "board_check"}
-    if not shadow:
-        forbidden |= names & (replay | boundary)
+    if variant != "shadow":
+        forbidden |= names & boundary
+        if variant == "pulse":
+            forbidden |= names & (replay - {"MiniScore_Next"})
+        elif variant != "music":
+            forbidden |= names & (replay if variant != "live" else replay - {"MiniFoc_Step"})
+        elif mode == "Debug":
+            required |= replay | {"Recital_Start", "MusicCheck_Qualify", "RecitalModel_Tick"}
     else:
         required |= boundary
         # Release LTO may inline the entire controller into Shadow_Poll.
@@ -92,18 +168,49 @@ def main():
         "-DCMAKE_BUILD_TYPE=Release", f"-DPython3_EXECUTABLE={sys.executable}")
     run("cmake", "--build", host)
     tests = run("ctest", "--test-dir", host, "-V", "--no-tests=error", log="host.log")
-    if not all(name in tests for name in ("replay_pipeline", "midi_events", "playback", "shadow")):
+    if not all(name in tests for name in ("replay_pipeline", "midi_events", "playback", "shadow",
+                                          "current_stats", "live_foc", "recital", "recording", "music_check",
+                                          "stator_pulse", "jog_timing", "field_probe", "step_check", "sweep_check",
+                                          "step_log", "motor_song", "motor_player", "motor_score",
+                                          "diagnose_step", "player_menu", "motor_lab", "player_board",
+                                          "encoder_audit", "alignment", "musicxml_events", "start_profile",
+                                          "start_motion", "motor_motion", "motion_mailbox", "motion_runtime",
+                                          "motion_command", "motion_service", "runtime_motion",
+                                          "motion_client_native", "motion_console", "motion_stlink", "motion_manifest",
+                                          "motion_endpoint", "motion_commission", "motion_cadence", "motion_pwm", "motion_guard",
+                                          "motion_board", "motion_profile", "motion_panel", "motion_prepare",
+                                          "encoder_stream", "motion_music", "music_runtime", "motion_music_host", "motion_snapshot_native")):
         raise ValueError("required playback tests missing")
     print("\n".join(tests.strip().splitlines()[-3:]))
     digest = {}
-    for shadow in (False, True):
+    for variant in ("play", "shadow", "sync", "live", "music", "pulse", "brake", "jog", "field", "step", "sweep", "player", "motion"):
         for mode in ("Debug", "Release"):
-            build = BUILD / (("shadow_" if shadow else "play_") + mode.lower())
-            elf = build / ("focd_mini_shadow.elf" if shadow else "focd_mini.elf")
-            run("cmake", "--preset", mode, "-B", build, "-DFOCD_SHADOW=" + ("ON" if shadow else "OFF"),
+            build = BUILD / (variant + "_" + mode.lower())
+            elf = build / ("focd_mini.elf" if variant == "play" else f"focd_mini_{variant}.elf")
+            opts = {"shadow": "FOCD_SHADOW", "live": "FOCD_LIVE_CHECK", "sync": "FOCD_SYNC_CHECK",
+                    "music": "FOCD_MUSIC_CHECK", "pulse": "FOCD_PULSE_CHECK",
+                    "brake": "FOCD_BRAKE_CHECK", "jog": "FOCD_JOG_CHECK",
+                    "field": "FOCD_FIELD_CHECK", "step": "FOCD_STEP_CHECK", "sweep": "FOCD_SWEEP_CHECK",
+                    "player": "FOCD_PLAYER", "motion": "FOCD_MOTION"}
+            flags = [f"-D{flag}={'ON' if name == variant else 'OFF'}" for name, flag in opts.items()]
+            run("cmake", "--preset", mode, "-B", build, *flags,
                 "-DFOCD_BOARD_CHECK=OFF", "-DFOCD_POR_CHECK=OFF")
             run("cmake", "--build", build)
-            verify_symbols(run("arm-none-eabi-nm", "--defined-only", elf, log="symbols.log"), shadow, mode)
+            if variant == "play":
+                run("cmake", "--build", build, "--target", "focd_motion_stm32")
+            verify_symbols(run("arm-none-eabi-nm", "--defined-only", elf, log="symbols.log"), variant, mode)
+            if variant == "motion":
+                candidate=out/('motion_'+mode.lower())
+                candidate.mkdir()
+                image=candidate/'focd_mini_motion.bin'
+                listing=candidate/'symbols.txt'
+                listing.write_text(run('arm-none-eabi-nm','-S','--defined-only',elf),encoding='utf-8')
+                run('arm-none-eabi-objcopy','-O','binary',elf,image)
+                manifest=candidate/'manifest.json'
+                run(sys.executable,'-B','tools/motion_manifest.py',image,listing,'--output',manifest)
+                run(sys.executable,'-B','tools/motion_stlink.py',manifest,'status','--check-files')
+                template=run(sys.executable,'-B','tools/motion_profile.py','--template')
+                (candidate/'installation_template.json').write_text(template,encoding='utf-8')
             digest[elf.relative_to(ROOT).as_posix()] = hashlib.sha256(elf.read_bytes()).hexdigest()
             print(run("arm-none-eabi-size", elf).strip().splitlines()[-1], flush=True)
     (out/"hashes.json").write_text(json.dumps(digest, indent=2), encoding="utf-8")

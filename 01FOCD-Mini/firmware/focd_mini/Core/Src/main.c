@@ -22,6 +22,12 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "bench_safety.h"
+#ifdef FOCD_MOTION
+#include "motion_board.h"
+#endif
+#ifdef FOCD_PULSE_CHECK
+#include "pulse_check.h"
+#endif
 #ifdef FOCD_SYNC_CHECK
 #include "current_sync.h"
 #endif
@@ -133,6 +139,9 @@ int main(void)
   /* USER CODE BEGIN 2 */
   BenchSafety_Begin(HAL_GetTick());
   BenchSafety_LogBoot(&huart1);
+#ifdef FOCD_MOTION
+  MotionBoard_Init();
+#endif
 
   /* USER CODE END 2 */
 
@@ -143,7 +152,15 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+#ifdef FOCD_MOTION
+    MotionBoard_Poll(&hiwdg, HAL_GetTick());
+    if(!MotionBoard_OwnsControl())BenchSafety_Poll(&hiwdg, HAL_GetTick());
+#else
     BenchSafety_Poll(&hiwdg, HAL_GetTick());
+#endif
+#ifdef FOCD_PULSE_CHECK
+    PulseCheck_Poll();
+#endif
 #ifdef FOCD_SYNC_CHECK
     CurrentSync_Poll();
 #endif
@@ -571,7 +588,14 @@ void HAL_GPIO_EXTI_Callback(uint16_t pin)
 {
   if (pin == DRV_FAULT_Pin)
   {
+#ifdef FOCD_MOTION
+    MotionBoard_FaultIRQ();
+#else
+#ifdef FOCD_BRAKE_CHECK
+    CurrentSync_FaultSnapshot();
+#endif
     BenchSafety_DriverFault();
+#endif
   }
 }
 

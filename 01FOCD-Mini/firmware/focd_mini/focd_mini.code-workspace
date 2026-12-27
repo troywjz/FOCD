@@ -28,6 +28,28 @@
                 "args": ["--build", "build/bench"],
                 "group": { "kind": "build", "isDefault": true },
                 "problemMatcher": "$gcc"
+            },
+            {
+                "label": "Mini: configure motion offline",
+                "type": "process",
+                "command": "${env:LOCALAPPDATA}/stm32cube/bundles/cmake/4.3.1+st.1/bin/cmake.exe",
+                "args": ["--preset", "Release", "-B", "build/motion_release", "-DFOCD_MOTION=ON"],
+                "problemMatcher": "$gcc"
+            },
+            {
+                "label": "Mini: build motion offline",
+                "type": "process",
+                "dependsOn": "Mini: configure motion offline",
+                "command": "${env:LOCALAPPDATA}/stm32cube/bundles/cmake/4.3.1+st.1/bin/cmake.exe",
+                "args": ["--build", "build/motion_release"],
+                "problemMatcher": "$gcc"
+            },
+            {
+                "label": "Mini: verify all offline",
+                "type": "process",
+                "command": "python",
+                "args": ["-B", "tools/verify_offline.py"],
+                "problemMatcher": "$gcc"
             }
         ]
     },

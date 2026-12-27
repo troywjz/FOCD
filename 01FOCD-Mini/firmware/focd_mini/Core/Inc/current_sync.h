@@ -5,18 +5,23 @@
 #include "mini_adc.h"
 #include <stdbool.h>
 
-/* No-motor diagnostic only. Timings assume the 72/12 MHz Mini clocks. */
+/* High-impedance diagnostics. Timings assume the 72/12 MHz Mini clocks. */
 enum {
   SYNC_DISCARD = 16, SYNC_CAL = 256, SYNC_CHECK = 128,
   SYNC_COUNT = SYNC_DISCARD + SYNC_CAL + SYNC_CHECK,
   SYNC_SPAN = 48, SYNC_DRIFT = 8, SYNC_TIMEOUT_US = 30000,
-  SYNC_GAIN_MV_A = 300
+  SYNC_GAIN_MV_A = 300,
+  /* This narrower range applies to fixtures capable of real output.
+   * It is checked both before arming and at each divider refresh. */
+  BENCH_BUS_MIN_MV = 6900, BENCH_BUS_MAX_MV = 8400,
+  BENCH_BUS_STEP_CODES = 20
 };
 
 typedef enum {
   SYNC_WAIT, SYNC_PREP, SYNC_ARMED, SYNC_RUNNING, SYNC_ANALYZE, SYNC_PASS,
   SYNC_POWER, SYNC_GPIO, SYNC_SPI, SYNC_TRIGGER, SYNC_DRIVER_FAULT,
-  SYNC_TIMEOUT, SYNC_CADENCE, SYNC_CLIPPED, SYNC_UNSTABLE, SYNC_BIAS
+  SYNC_TIMEOUT, SYNC_CADENCE, SYNC_CLIPPED, SYNC_UNSTABLE, SYNC_BIAS, SYNC_FOC_ERROR,
+  SYNC_ENCODER
 } SyncState;
 
 typedef struct {
@@ -47,5 +52,14 @@ MiniSpiResult MiniSpi_SyncDriver(uint32_t before[9], uint32_t after[9]);
 MiniSpiResult MiniSpi_SyncRead(uint32_t snapshot[9]);
 void CurrentSync_Poll(void);
 void CurrentSync_AdcIRQ(void);
+#ifdef FOCD_BRAKE_CHECK
+typedef struct {
+  uint32_t state, before, high_z, remap, enabled, request_us;
+  uint32_t irq_bdtr, irq_sr, irq_pa, irq_ccer, irq_us, edges;
+  uint32_t after, final_bdtr, final_ccer, final_cr1;
+} BrakeReport;
+extern volatile BrakeReport brake_report;
+void CurrentSync_FaultSnapshot(void);
+#endif
 
 #endif

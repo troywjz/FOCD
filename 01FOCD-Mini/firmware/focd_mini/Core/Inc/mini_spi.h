@@ -2,8 +2,10 @@
 #define MINI_SPI_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
-/* M2 bench diagnostics only. No write commands, no drive-enable decisions. */
+/* Shared bus decoders and explicit bench/motion transactions. Driver setup
+ * and streaming are opt-in build APIs; power-enable decisions stay outside. */
 typedef enum {
   MINI_SPI_OK,
   MINI_SPI_INVALID,
@@ -35,6 +37,11 @@ typedef struct {
 /* Pure decoders. Only complete frame sets may be passed in. */
 MiniSpiResult Drv8316_Decode(const uint16_t words[3], Drv8316Status *out);
 MiniSpiResult Mt6701_Decode(const uint8_t bytes[3], Mt6701Sample *out);
+/* Accept the otherwise ambiguous all-zero frame only after a qualified prior
+ * sample, with SSI physically idle-high and circular motion within max_delta. */
+MiniSpiResult Mt6701_DecodeContinuous(const uint8_t bytes[3], Mt6701Sample *out,
+                                      bool qualified, uint16_t previous_raw,
+                                      uint16_t max_delta, bool bus_idle_high);
 
 /* Main loop only, after power and wake-up are stable. Never called at boot.
  * HAL/CS failures lock the bus; no automatic retry. Check return codes first.
@@ -42,5 +49,12 @@ MiniSpiResult Mt6701_Decode(const uint8_t bytes[3], Mt6701Sample *out);
  */
 MiniSpiResult MiniSpi_ReadDriver(Drv8316Status *out);
 MiniSpiResult MiniSpi_ReadEncoder(Mt6701Sample *out);
+
+#if defined(FOCD_MUSIC_CHECK) || defined(FOCD_MOTION)
+/* Exclusive SSI ownership between Begin and End. No HAL tick waits in IRQ. */
+MiniSpiResult MiniSpi_StreamBegin(void);
+MiniSpiResult MiniSpi_StreamRead(uint8_t rx[3]);
+MiniSpiResult MiniSpi_StreamEnd(void);
+#endif
 
 #endif

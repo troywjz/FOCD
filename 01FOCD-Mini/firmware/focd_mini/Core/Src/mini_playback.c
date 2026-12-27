@@ -108,7 +108,7 @@ static MiniPlayState step(MiniPlayback *p, const MiniFeedback *in, MiniCommand *
   Mt6701Sample enc;
   p->encoder_result = Mt6701_Decode(in->ssi, &enc);
   if (p->encoder_result != MINI_SPI_OK) return finish(p, PLAY_ENCODER);
-  if (!p->tick) p->start_count = enc.angle;
+  if (!p->tick && !p->anchor_set) p->start_count = enc.angle;
   unsigned delta = ((unsigned)enc.angle - p->start_count) & 0x3FFFU;
   if (delta > 8192U) delta = 16384U - delta;
   if (delta > c->max_motion_counts) return finish(p, PLAY_MOTION);
