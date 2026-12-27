@@ -13,10 +13,19 @@ const MotionActuator *MotionPwm_Bind(bool commissioned);
  * off() is hard shutdown: DRV_OFF high pulls nFAULT low; restarting after
  * off() requires a new explicit preparation, never a direct SampleBegin. */
 bool MotionPwm_SampleBegin(void);
+/* Use the JEOC-entry timestamp/window captured before board bookkeeping.
+ * Later structure validation must not reinterpret the moving counter as the
+ * sampling instant. The independent TIM3 budget still bounds this call. */
+bool MotionPwm_SampleBeginAt(uint16_t entry,uint16_t sample_count,
+                             bool downcount,bool update_pending);
+extern volatile uint32_t motion_pwm_sample_fault;
+extern volatile uint32_t motion_pwm_callback_fault;
 
 /* Install this frame's independently measured TIM3 deadline after Begin.
  * apply checks it immediately before the three preload stores. */
 bool MotionPwm_SetDeadline(uint16_t entry,uint16_t budget);
+/* A current-frame, deadline-checked preload commit or verified Hi-Z. */
+bool MotionPwm_FrameComplete(void);
 
 /* EXTI/BKIN software fault path. Sticky until MCU reset; never auto-retried. */
 void MotionPwm_Fault(void);

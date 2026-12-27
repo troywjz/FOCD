@@ -1,24 +1,29 @@
+#include "motion_export.h"
 #include "motion_endpoint.h"
 #include <stddef.h>
 #include <stdatomic.h>
 
-volatile MotionUpload motion_upload;
-volatile MotionReport motion_report={.magic=MOTION_REPORT_MAGIC,.abi=MOTION_ABI};
-volatile MotionEndpointReport motion_endpoint_report;
-volatile MotionSnapshot motion_snapshot;
+MOTION_SWDEXPORT volatile MotionUpload motion_upload;
+MOTION_SWDEXPORT volatile MotionReport motion_report={.magic=MOTION_REPORT_MAGIC,.abi=MOTION_ABI};
+MOTION_SWDEXPORT volatile MotionEndpointReport motion_endpoint_report;
+MOTION_SWDEXPORT volatile MotionSnapshot motion_snapshot;
+MOTION_SWDEXPORT volatile MotionSensorReport motion_sensor_report;
+_Static_assert(sizeof(MotionSensorReport)==32,"sensor snapshot ABI");
 static MotionService service={.report={.magic=MOTION_REPORT_MAGIC,.abi=MOTION_ABI}};
 static MotionActuator board;
 static bool active;
 static volatile bool revoked;
 
-static void snapshot(void)
+/* Main-loop telemetry copies can be interrupted by the 20 kHz control ISR.
+ * An even value marks a quiescent control frame; every Step/Stop brackets all
+ * shared-state writes with odd/even epoch increments. */
+static volatile uint32_t control_epoch;
+static uint32_t batch_request, batch_generation;
+static uint8_t batch_group;
+static bool batch_pending;
+
+static void copy_motion_fields(void)
 {
-  const uint32_t request=motion_snapshot.request;
-  if(request==motion_snapshot.ack)return;
-  uint32_t generation=motion_report.generation;
-  motion_report.generation=generation+1U;
-  __asm volatile("" ::: "memory");
-  /* Do not copy the source generation over a write-in-progress marker. */
   motion_report.magic=service.report.magic; motion_report.abi=service.report.abi;
   motion_report.mode=service.report.mode;motion_report.motion_fault=service.report.motion_fault;
   motion_report.runtime_fault=service.report.runtime_fault;motion_report.position=service.report.position;
@@ -27,16 +32,109 @@ static void snapshot(void)
   motion_report.seq=service.report.seq;motion_report.accepted=service.report.accepted;
   motion_report.rejected=service.report.rejected;motion_report.elapsed_ms=service.report.elapsed_ms;
   motion_report.capabilities=motion_endpoint_report.state==ENDPOINT_FAULT ? 0 : service.report.capabilities;
-  __asm volatile("" ::: "memory");
-  motion_report.generation=generation+2U;
-  motion_music_report.generation=generation;
-  MotionMusic_Publish(&service.runtime.music,&motion_music_report);
-  encoderless_report.generation=generation;
-  Encoderless_Publish(&service.runtime.electrical,&encoderless_report,encoderless_matrix);
-  atomic_thread_fence(memory_order_release);
-  motion_snapshot.ack=request;
 }
-void MotionEndpoint_Publish(void){snapshot();}
+
+static void begin_batch(uint32_t request)
+{
+  batch_request=request;
+  batch_group=0;
+  batch_generation=(motion_report.generation&~1U)+2U;
+  batch_pending=true;
+  motion_report.generation=batch_generation-1U;
+  __asm volatile("" ::: "memory");
+}
+
+static bool group_stable(uint32_t epoch)
+{
+  __asm volatile("" ::: "memory");
+  uint32_t after=control_epoch;
+  return !(after&1U) && after==epoch;
+}
+
+/* One bounded group per main-loop call. The host ACK remains unchanged until
+ * all four groups are stable and their shared generation is made visible. */
+void MotionEndpoint_Publish(void)
+{
+  uint32_t request=motion_snapshot.request;
+  if(request==motion_snapshot.ack)
+  {
+    batch_pending=false;
+    batch_group=0;
+    return;
+  }
+  if(!batch_pending || request!=batch_request)begin_batch(request);
+  uint32_t epoch=control_epoch;
+  if(epoch&1U)return;
+
+  switch(batch_group)
+  {
+    case 0:
+      motion_sensor_report.generation=batch_generation-1U;
+      MotionService_Publish(&service);
+      copy_motion_fields();
+      motion_sensor_report.magic=0x31534e45U;
+      motion_sensor_report.abi=1U;
+      motion_sensor_report.raw_angle=service.runtime.previous_raw_angle;
+      motion_sensor_report.mg=service.runtime.last_sensor_mg;
+      motion_sensor_report.status=service.runtime.sensor_fault;
+      motion_sensor_report.phase16=service.runtime.foc.last_phase;
+      motion_sensor_report.frame_seq=service.runtime.previous_seq;
+      if(!group_stable(epoch))return;
+      motion_sensor_report.generation=batch_generation;
+      break;
+    case 1:
+      motion_music_report.generation=batch_generation-1U;
+      MotionMusic_Publish(&service.runtime.music,&motion_music_report);
+      if(!group_stable(epoch))
+      { motion_music_report.generation=batch_generation-1U; return; }
+      motion_music_report.generation=batch_generation;
+      break;
+    case 2:
+      encoderless_report.generation=batch_generation-1U;
+      Encoderless_PublishReport(&service.runtime.electrical,&encoderless_report);
+      if(!group_stable(epoch))
+      { encoderless_report.generation=batch_generation-1U; return; }
+      encoderless_report.generation=batch_generation;
+      break;
+    case 3:
+      for(unsigned i=0;i<ENCODERLESS_MATRIX_WORDS;i++)
+        encoderless_matrix[i]=service.runtime.electrical.matrix[i];
+      if(!group_stable(epoch))return;
+      break;
+    default:
+      begin_batch(request);
+      return;
+  }
+
+  if(motion_snapshot.request!=batch_request)
+  {
+    begin_batch(motion_snapshot.request);
+    return;
+  }
+  if(batch_group<3U)
+  {
+    ++batch_group;
+    return;
+  }
+
+  /* Group 3's matrix is now stable. Publish every matching generation, then
+   * release the ACK last so SWD readers see one complete frozen batch. */
+  uint32_t final_epoch=control_epoch;
+  if((final_epoch&1U) || final_epoch!=epoch || motion_snapshot.request!=batch_request)
+  {
+    if(motion_snapshot.request!=batch_request)begin_batch(motion_snapshot.request);
+    return;
+  }
+  motion_report.generation=batch_generation;
+  motion_sensor_report.generation=batch_generation;
+  motion_music_report.generation=batch_generation;
+  encoderless_report.generation=batch_generation;
+  atomic_thread_fence(memory_order_release);
+  motion_snapshot.ack=batch_request;
+  batch_pending=false;
+  batch_group=0;
+}
+
 static void off(void)
 {
   if(board.off)board.off();
@@ -48,9 +146,8 @@ static void fail(void)
   revoked=true;
   off();
   if(!service.runtime.fault)service.runtime.fault=RUN_ACTUATOR;
-  MotionService_Stop(&service);
+  MotionService_StopDeferred(&service);
   motion_endpoint_report.state=ENDPOINT_FAULT;
-  snapshot();
 }
 bool MotionEndpoint_Init(const RuntimeConfig *config,const MotionActuator *actuator,bool commissioned)
 {
@@ -61,22 +158,22 @@ bool MotionEndpoint_Init(const RuntimeConfig *config,const MotionActuator *actua
   motion_endpoint_report=(MotionEndpointReport){0};
   off();
   revoked=false;
+  batch_pending=false;batch_group=0;
   bool bound=board.arm && board.ready && board.apply && board.off && board.quiesce && commissioned;
   RuntimeFault r=MotionService_Init(&service,config,bound,false);
   service.runtime.music_upload=&motion_music_upload;
   motion_music_upload=(MotionMusicUpload){0};
   motion_endpoint_report.state=bound && !r ? ENDPOINT_READY : ENDPOINT_UNBOUND;
-  snapshot();
   return motion_endpoint_report.state==ENDPOINT_READY;
 }
-void MotionEndpoint_Step(const RuntimeInput *input)
+static void step_body(const RuntimeInput *input)
 {
   if(revoked){fail();return;}
   if(motion_endpoint_report.state==ENDPOINT_FAULT || motion_endpoint_report.state==ENDPOINT_UNBOUND)
-  { off();snapshot();return; }
+  { off();return; }
   RuntimeOutput output;
   ++motion_endpoint_report.frames;
-  if(MotionService_StepMailbox(&service,input,&motion_upload,&output)!=RUN_OK)
+  if(MotionService_StepMailboxDeferred(&service,input,&motion_upload,&output)!=RUN_OK)
   { fail();return; }
   if(!output.valid)
   {
@@ -86,28 +183,48 @@ void MotionEndpoint_Step(const RuntimeInput *input)
       active=false;
     }
     motion_endpoint_report.state=ENDPOINT_READY;
-    snapshot();return;
+    return;
+  }
+  if(output.prime)
+  {
+    /* arm() establishes equal-duty neutral preloads and validates its
+     * postconditions. Numerical compare stores start on the next sample. */
+    if(active || !board.arm() || revoked){fail();return;}
+    active=true;motion_endpoint_report.state=ENDPOINT_ACTIVE;
+    return;
   }
   if(!active)
   {
     if(!board.arm() || revoked){fail();return;}
-    active=true;
+    /* Every Hi-Z to active transition gets a neutral arm-only frame,
+     * including later vectors of the six-direction qualification probe. */
+    active=true;motion_endpoint_report.state=ENDPOINT_ACTIVE;
+    return;
   }
-  if(!board.ready() || revoked){fail();return;}
-  for(unsigned i=0;i<3;i++)
-    if(output.foc.ccr[i]<600U || output.foc.ccr[i]>1200U){fail();return;}
+  /* The actuator apply operation performs the authoritative readiness,
+   * bounds and deadline checks immediately before hardware stores. */
   if(!board.apply(output.foc.ccr) || revoked){fail();return;}
   ++motion_endpoint_report.writes;
   motion_endpoint_report.state=ENDPOINT_ACTIVE;
-  snapshot();
+}
+void MotionEndpoint_Step(const RuntimeInput *input)
+{
+  ++control_epoch;
+  __asm volatile("" ::: "memory");
+  step_body(input);
+  __asm volatile("" ::: "memory");
+  ++control_epoch;
 }
 void MotionEndpoint_Stop(void)
 {
   /* Called from the board fault/stop path. Remains latched until a fresh
    * commissioning cycle explicitly initializes the endpoint again. */
+  ++control_epoch;
+  __asm volatile("" ::: "memory");
   revoked=true;
   off();
   motion_endpoint_report.state=ENDPOINT_FAULT;
-  /* ISR-safe shutdown first. Full runtime/telemetry mutation is serialized
-   * in the next control step, avoiding nested seqlock writers. */
+  __asm volatile("" ::: "memory");
+  ++control_epoch;
+  /* Runtime mutation is deferred to Step; no telemetry work runs in IRQ. */
 }

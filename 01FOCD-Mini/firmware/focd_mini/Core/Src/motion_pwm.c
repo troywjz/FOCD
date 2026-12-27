@@ -1,3 +1,4 @@
+#include "motion_export.h"
 #include "main.h"
 #include "mini_foc.h"
 #include "motion_pwm.h"
@@ -5,8 +6,8 @@
 #define MOTION_PHASE_CCER (TIM_CCER_CC1E | TIM_CCER_CC2E | TIM_CCER_CC3E)
 #define MOTION_ALL_LOW (PWM_UL_Pin | PWM_VL_Pin | PWM_WL_Pin)
 #define MOTION_HIGH_PINS (PWM_UH_Pin | PWM_VH_Pin | PWM_WH_Pin)
-#define MOTION_CCR_MIN 600U
-#define MOTION_CCR_MAX 1200U
+#define MOTION_CCR_MAX MINI_FOC_COMPARE_MAX
+#define MOTION_CCR_MIN (MINI_FOC_ARR - MOTION_CCR_MAX)
 #define MOTION_SAMPLE_MIN 1050U
 #define MOTION_SAMPLE_MAX (MINI_FOC_CC4 - MINI_FOC_ADC_TICKS)
 
@@ -22,7 +23,10 @@ static volatile bool commissioned;
 static volatile bool fault_latched;
 static volatile bool sample_permit;
 static bool deadline_set;
+static volatile bool preload_committed;
 static uint16_t deadline_entry,deadline_budget;
+MOTION_SWDEXPORT volatile uint32_t motion_pwm_sample_fault;
+MOTION_SWDEXPORT volatile uint32_t motion_pwm_callback_fault;
 
 static bool fault_input_ok(void)
 {
@@ -64,18 +68,19 @@ static bool timer_structure_ok(void)
 
 static bool pins_safe_active(void)
 {
-  return (GPIOA->ODR & DRV_OFF_Pin) == 0U &&
-         (GPIOA->IDR & DRV_OFF_Pin) == 0U &&
-         (GPIOA->IDR & DRV_FAULT_Pin) != 0U &&
-         (GPIOA->ODR & PWM_UL_Pin) != 0U && (GPIOA->IDR & PWM_UL_Pin) != 0U &&
-         (GPIOB->ODR & (PWM_VL_Pin | PWM_WL_Pin)) == (PWM_VL_Pin | PWM_WL_Pin) &&
-         (GPIOB->IDR & (PWM_VL_Pin | PWM_WL_Pin)) == (PWM_VL_Pin | PWM_WL_Pin);
+  const uint32_t ao=GPIOA->ODR,ai=GPIOA->IDR,bo=GPIOB->ODR,bi=GPIOB->IDR;
+  const uint32_t low=PWM_VL_Pin | PWM_WL_Pin;
+  return (ao & (DRV_OFF_Pin | PWM_UL_Pin)) == PWM_UL_Pin &&
+         (ai & (DRV_OFF_Pin | PWM_UL_Pin | DRV_FAULT_Pin)) ==
+           (PWM_UL_Pin | DRV_FAULT_Pin) &&
+         (bo & low) == low && (bi & low) == low;
 }
 
 static void pwm_off(void)
 {
   sample_permit = false;
   deadline_set = false;
+  preload_committed = false;
   if (__HAL_RCC_GPIOA_IS_CLK_ENABLED())
   {
     MOTION_GPIO_SET(GPIOA, DRV_OFF_Pin);
@@ -98,31 +103,37 @@ void MotionPwm_Fault(void)
   pwm_off();
 }
 
+static void reject_callback(uint32_t reason)
+{
+  if(!motion_pwm_callback_fault)
+    motion_pwm_callback_fault=(reason<<16)|(uint16_t)((uint16_t)TIM3->CNT-deadline_entry);
+  MotionPwm_Fault();
+}
+
 static bool trip_if_fault(void)
 {
   if (fault_latched || !fault_input_ok())
   {
-    MotionPwm_Fault();
+    reject_callback(8U);
     return true;
   }
   return false;
 }
 
-static bool active_structure_ok(void)
+static bool active_levels_ok(void)
 {
-  return timer_structure_ok() && gpio_structure_ok() && pins_safe_active() &&
+  return pins_safe_active() &&
          TIM1->CCR1 >= MOTION_CCR_MIN && TIM1->CCR1 <= MOTION_CCR_MAX &&
          TIM1->CCR2 >= MOTION_CCR_MIN && TIM1->CCR2 <= MOTION_CCR_MAX &&
          TIM1->CCR3 >= MOTION_CCR_MIN && TIM1->CCR3 <= MOTION_CCR_MAX &&
          TIM1->CCER == MOTION_PHASE_CCER &&
-         (TIM1->BDTR & TIM_BDTR_MOE) != 0U &&
          (TIM1->BDTR & (TIM_BDTR_MOE | TIM_BDTR_BKE)) ==
-           (TIM_BDTR_MOE | TIM_BDTR_BKE) && fault_input_ok();
+           (TIM_BDTR_MOE | TIM_BDTR_BKE);
 }
 
-static bool highz_structure_ok(void)
+static bool highz_levels_ok(void)
 {
-  return timer_structure_ok() && gpio_structure_ok() &&
+  return
          (GPIOA->ODR & DRV_OFF_Pin) == 0U && (GPIOA->IDR & DRV_OFF_Pin) == 0U &&
          (GPIOA->IDR & DRV_FAULT_Pin) != 0U &&
          (GPIOA->ODR & PWM_UL_Pin) == 0U && (GPIOA->IDR & PWM_UL_Pin) == 0U &&
@@ -132,7 +143,7 @@ static bool highz_structure_ok(void)
          TIM1->CCR1 == 0U && TIM1->CCR2 == 0U && TIM1->CCR3 == 0U;
 }
 
-static bool pwm_arm(void)
+static MOTION_FASTCODE bool pwm_arm(void)
 {
   if (!commissioned || fault_latched)
   {
@@ -149,15 +160,20 @@ static bool pwm_arm(void)
       TIM1->CCER != 0U || (TIM1->BDTR & TIM_BDTR_MOE) != 0U ||
       (TIM1->BDTR & TIM_BDTR_BKE) == 0U)
   {
-    MotionPwm_Fault();
+    reject_callback(2U);
     return false;
   }
 
   /* Neutral values are preloaded while all outputs remain inhibited. No UG,
    * counter reset or direction change is allowed in this callback. */
+  if(!deadline_set || !__HAL_RCC_TIM3_IS_CLK_ENABLED() ||
+      (uint16_t)((uint16_t)TIM3->CNT-deadline_entry)>deadline_budget ||
+      (TIM1->SR&TIM_SR_UIF))
+  {reject_callback(7U);return false;}
   TIM1->CCR1 = 900U;
   TIM1->CCR2 = 900U;
   TIM1->CCR3 = 900U;
+  if(TIM1->SR&TIM_SR_UIF){reject_callback(6U);return false;}
   if (trip_if_fault()) return false;
 
   TIM1->CCER = MOTION_PHASE_CCER;
@@ -171,15 +187,16 @@ static bool pwm_arm(void)
   if (trip_if_fault()) return false;
   MOTION_GPIO_SET(GPIOB, PWM_WL_Pin);
   if (trip_if_fault()) return false;
-  if(!active_structure_ok())
+  if(!active_levels_ok())
   {
-    MotionPwm_Fault();
+    reject_callback(3U);
     return false;
   }
+  preload_committed=true;
   return true;
 }
 
-static bool pwm_ready(void)
+static MOTION_FASTCODE bool pwm_ready(void)
 {
   if(!commissioned)
   {
@@ -187,23 +204,32 @@ static bool pwm_ready(void)
     return false;
   }
   if (trip_if_fault()) return false;
-  if (!active_structure_ok())
+  /* Full configuration is checked at sample entry. This intermediate gate
+   * checks live enable/fault levels; apply also enforces the frame deadline. */
+  if (!pins_safe_active() || TIM1->CCER!=MOTION_PHASE_CCER ||
+      (TIM1->BDTR&(TIM_BDTR_MOE|TIM_BDTR_BKE|TIM_BDTR_BKP|TIM_BDTR_AOE))!=
+        (TIM_BDTR_MOE|TIM_BDTR_BKE))
   {
-    MotionPwm_Fault();
+    reject_callback(3U);
     return false;
   }
   return true;
 }
 
-static bool pwm_apply(const uint16_t compare[3])
+static MOTION_FASTCODE bool pwm_apply(const uint16_t compare[3])
 {
   if (compare == NULL || !sample_permit || !deadline_set || !pwm_ready() ||
+      /* The sample permit certifies the mux and complete timer setup for
+       * this ISR. Recheck live clock/enable/deadline state before stores. */
+      TIM1->ARR!=MINI_FOC_ARR || TIM1->PSC!=0U ||
+      (TIM1->CR1&(TIM_CR1_CEN|TIM_CR1_CMS|TIM_CR1_ARPE|TIM_CR1_OPM|TIM_CR1_UDIS))!=
+        (TIM_CR1_CEN|TIM_CR1_CMS_0|TIM_CR1_ARPE) ||
       (TIM1->SR & TIM_SR_UIF) != 0U ||
       compare[0] < MOTION_CCR_MIN || compare[0] > MOTION_CCR_MAX ||
       compare[1] < MOTION_CCR_MIN || compare[1] > MOTION_CCR_MAX ||
       compare[2] < MOTION_CCR_MIN || compare[2] > MOTION_CCR_MAX)
   {
-    MotionPwm_Fault();
+    reject_callback(4U);
     return false;
   }
   /* The structure validation above also consumes CPU cycles. Check the
@@ -212,7 +238,7 @@ static bool pwm_apply(const uint16_t compare[3])
      (uint16_t)((uint16_t)TIM3->CNT-deadline_entry)>deadline_budget ||
      (TIM1->SR & TIM_SR_UIF))
   {
-    MotionPwm_Fault();
+    reject_callback(5U);
     return false;
   }
   sample_permit = false;
@@ -222,10 +248,11 @@ static bool pwm_apply(const uint16_t compare[3])
   TIM1->CCR3 = compare[2];
   if ((TIM1->SR & TIM_SR_UIF) != 0U)
   {
-    MotionPwm_Fault();
+    reject_callback(6U);
     return false;
   }
   if (trip_if_fault()) return false;
+  preload_committed=true;
   return true;
 }
 
@@ -245,7 +272,8 @@ static bool pwm_quiesce(void)
   TIM1->CCR1 = TIM1->CCR2 = TIM1->CCR3 = 0U;
   sample_permit=false;
   deadline_set=false;
-  if(trip_if_fault() || !highz_structure_ok())
+  preload_committed=false;
+  if(trip_if_fault() || !highz_levels_ok())
   {
     MotionPwm_Fault();
     return false;
@@ -265,22 +293,44 @@ const MotionActuator *MotionPwm_Bind(bool is_commissioned)
 {
   commissioned = is_commissioned;
   sample_permit = false;
+  deadline_set=false;preload_committed=false;
   if(!commissioned)pwm_off();
   return &callbacks;
 }
 
 bool MotionPwm_SampleBegin(void)
 {
+  const uint16_t entry=(uint16_t)TIM3->CNT;
+  const uint16_t count=(uint16_t)TIM1->CNT;
+  const bool down=(TIM1->CR1&TIM_CR1_DIR)!=0U;
+  const bool update=(TIM1->SR&TIM_SR_UIF)!=0U;
+  return MotionPwm_SampleBeginAt(entry,count,down,update);
+}
+
+MOTION_FASTCODE bool MotionPwm_SampleBeginAt(uint16_t entry,uint16_t count,bool down,bool update)
+{
   deadline_set=false;
-  if (trip_if_fault() || (!highz_structure_ok() && !active_structure_ok()))
+  preload_committed=false;
+  if(!down || !update || count<MOTION_SAMPLE_MIN || count>MOTION_SAMPLE_MAX)
   {
+    motion_pwm_sample_fault=0x01000000U|count;
+    MotionPwm_Fault();return false;
+  }
+  if (trip_if_fault() || !timer_structure_ok() || !gpio_structure_ok() ||
+      /* CCER selects the expected state. Active frames need no speculative
+       * Hi-Z GPIO reads; both branches still validate their complete levels. */
+      !(TIM1->CCER == 0U ? highz_levels_ok() : active_levels_ok()))
+  {
+    motion_pwm_sample_fault=0x02000000U|((TIM1->SR&255U)<<16)|(TIM1->CNT&65535U);
     MotionPwm_Fault();
     return false;
   }
-  const uint32_t cnt = TIM1->CNT;
-  if ((TIM1->CR1 & TIM_CR1_DIR) == 0U || cnt < MOTION_SAMPLE_MIN ||
-      cnt > MOTION_SAMPLE_MAX || (TIM1->SR & TIM_SR_UIF) == 0U)
+  uint32_t budget=(uint32_t)count+MINI_FOC_ARR-100U;
+  if(budget>MINI_FOC_PRELOAD_MAX_CYCLES)budget=MINI_FOC_PRELOAD_MAX_CYCLES;
+  if (!__HAL_RCC_TIM3_IS_CLK_ENABLED() || (TIM1->SR&TIM_SR_UIF)==0U ||
+      (uint16_t)((uint16_t)TIM3->CNT-entry)>budget)
   {
+    motion_pwm_sample_fault=0x03000000U|((TIM1->SR&255U)<<16)|(TIM1->CNT&65535U);
     MotionPwm_Fault();
     return false;
   }
@@ -291,13 +341,19 @@ bool MotionPwm_SampleBegin(void)
   return true;
 }
 
-bool MotionPwm_SetDeadline(uint16_t entry,uint16_t budget)
+MOTION_FASTCODE bool MotionPwm_SetDeadline(uint16_t entry,uint16_t budget)
 {
-  if(!sample_permit || deadline_set || budget<500U || budget>2900U || fault_latched)
+  if(!sample_permit || deadline_set || budget<500U || budget>MINI_FOC_PRELOAD_MAX_CYCLES || fault_latched)
   {
     MotionPwm_Fault();
     return false;
   }
   deadline_entry=entry;deadline_budget=budget;deadline_set=true;
   return true;
+}
+
+bool MotionPwm_FrameComplete(void)
+{
+  if(!commissioned || fault_latched || !fault_input_ok())return false;
+  return preload_committed || highz_levels_ok();
 }

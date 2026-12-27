@@ -17,6 +17,7 @@ typedef struct {
   MotionConfig motion;
   bool calibration_valid;
   bool encoderless; /* Commanded electrical frame; mechanical feedback unavailable. */
+  bool sensor_tracking; /* Validate and report SSI while retaining electrical-frame control. */
 } RuntimeConfig;
 typedef struct {
   uint32_t seq, time_us;
@@ -28,10 +29,11 @@ typedef struct {
 typedef struct {
   MiniFocOutput foc;
   int32_t position, speed, iq_ref_ma;
-  bool valid;
+  bool valid, prime; /* Prime requests a neutral arm-only slot, no compare apply. */
 } RuntimeOutput;
 typedef struct {
   RuntimeConfig cfg;
+  MiniAdcPrepared adc_prepared;
   MotorMotion motor;
   MotionMailbox mailbox;
   MiniFoc foc;
@@ -46,7 +48,8 @@ typedef struct {
   uint32_t previous_us, previous_seq, elapsed_ms, frames;
   int32_t speed_q8;
   uint16_t previous_angle, speed_angle, previous_raw_angle, music_anchor, music_saturated;
-  bool seen, foc_active, music_started, electrical_started;
+  uint8_t last_sensor_mg;
+  bool seen, foc_active, music_started, electrical_started, prime_pending, slow_started;
 } MotionRuntime;
 RuntimeFault MotionRuntime_Init(MotionRuntime *r, const RuntimeConfig *cfg);
 RuntimeFault MotionRuntime_Step(MotionRuntime *r, const RuntimeInput *in,

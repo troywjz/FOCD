@@ -2,8 +2,9 @@
 #include <stddef.h>
 _Static_assert(sizeof(MotionReport)==64,"motion telemetry ABI");
 
-static void publish(MotionService *s)
+void MotionService_Publish(MotionService *s)
 {
+  if(!s)return;
   volatile MotionReport *p=&s->report;
   ++p->generation;
   __asm volatile ("" ::: "memory");
@@ -21,12 +22,12 @@ RuntimeFault MotionService_Init(MotionService *s,const RuntimeConfig *cfg,bool p
   if(!s)return RUN_CONFIG;
   RuntimeConfig c=cfg ? *cfg : (RuntimeConfig){0};
   *s=(MotionService){.report={.magic=MOTION_REPORT_MAGIC,.abi=MOTION_ABI}};
-  s->capability=power && !compute ? (c.encoderless?MOTION_CAP_ENCODERLESS:MOTION_CAP_POWER) :
+  s->capability=power && !compute ? (c.encoderless?(MOTION_CAP_ENCODERLESS|(c.sensor_tracking?MOTION_CAP_SENSOR_TRACK:0U)):MOTION_CAP_POWER) :
                 compute && !power ? MOTION_CAP_COMPUTE : 0;
   RuntimeFault fault=MotionRuntime_Init(&s->runtime,&c);
   if(!s->capability){s->runtime.fault=fault=RUN_CONFIG;}
   s->initialized=fault==RUN_OK;
-  publish(s);
+  MotionService_Publish(s);
   return fault;
 }
 RuntimeFault MotionService_Step(MotionService *s,const RuntimeInput *in,RuntimeOutput *out)
@@ -37,15 +38,21 @@ RuntimeFault MotionService_StepMailbox(MotionService *s,const RuntimeInput *in,
                                       volatile MotionUpload *upload,RuntimeOutput *out)
 {
   if(!out)return RUN_CONFIG;
-  *out=(RuntimeOutput){0};
-  if(!s)return RUN_CONFIG;
-  if(!s->initialized){publish(s);return s->runtime.fault;}
+  RuntimeFault fault=MotionService_StepMailboxDeferred(s,in,upload,out);
+  MotionService_Publish(s);
+  return fault;
+}
+RuntimeFault MotionService_StepMailboxDeferred(MotionService *s,const RuntimeInput *in,
+                                      volatile MotionUpload *upload,RuntimeOutput *out)
+{
+  if(!out)return RUN_CONFIG;
+  if(!s){*out=(RuntimeOutput){0};return RUN_CONFIG;}
+  if(!s->initialized){*out=(RuntimeOutput){0};return s->runtime.fault;}
   RuntimeFault rc=MotionRuntime_Step(&s->runtime,in,upload,out);
-  publish(s);
-  if(s->capability!=MOTION_CAP_POWER && s->capability!=MOTION_CAP_ENCODERLESS)out->valid=false;
+  if(!(s->capability&MOTION_CAP_POWER) && !(s->capability&MOTION_CAP_ENCODERLESS))out->valid=false;
   return rc;
 }
-void MotionService_Stop(MotionService *s)
+void MotionService_StopDeferred(MotionService *s)
 {
   if(!s)return;
   MotorMotion_Stop(&s->runtime.motor);
@@ -53,5 +60,10 @@ void MotionService_Stop(MotionService *s)
   Encoderless_Stop(&s->runtime.electrical);s->runtime.electrical_started=false;
   s->runtime.foc.integral_q12[0]=s->runtime.foc.integral_q12[1]=0;
   s->runtime.foc_active=false;s->upload.commit=0;
-  publish(s);
+}
+void MotionService_Stop(MotionService *s)
+{
+  if(!s)return;
+  MotionService_StopDeferred(s);
+  MotionService_Publish(s);
 }
