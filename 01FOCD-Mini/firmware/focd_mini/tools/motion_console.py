@@ -27,12 +27,13 @@ class MotionError(RuntimeError):
 class MotionClient:
     """Uses an injected read/write transport; never discovers devices itself."""
     def __init__(self, transport, upload_addr, state_addr, *, clock=time.monotonic,
-                 sleep=time.sleep, calibrated=False, demo=False, snapshot_addr=None):
+                 sleep=time.sleep, calibrated=False, demo=False, snapshot_addr=None,encoderless=False):
         self.transport, self.upload_addr, self.state_addr = transport, upload_addr, state_addr
         self.clock, self.sleep, self.calibrated, self.demo = clock, sleep, calibrated, demo
         self.snapshot_addr = snapshot_addr
         self._last_seq = None
         self._heartbeat_value = 0
+        self.encoderless=encoderless
 
     def report(self):
         if self.snapshot_addr is not None:
@@ -126,7 +127,10 @@ class MotionClient:
                 raise MotionError("target sequence mismatch")
             caps = before["capabilities"]
             if drive:
-                if not (caps & CAP_REAL) or not self.calibrated:
+                if mode in ('openloop','stator_music','current_probe'):
+                    if not caps&4 or not self.encoderless:
+                        raise MotionError('commanded-frame output requires encoderless capability')
+                elif not (caps & CAP_REAL) or not self.calibrated:
                     raise MotionError("real output requires capability bit0 and calibrated configuration")
             elif not (caps & CAP_SIM):
                 raise MotionError("non-drive command requires capability bit1")

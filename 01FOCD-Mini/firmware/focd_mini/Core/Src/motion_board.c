@@ -152,6 +152,18 @@ static bool copy_installation(void)
   installation=a;
   return MotionCommission_Config(&installation,&runtime_config);
 }
+static void encoderless_defaults(void)
+{
+  /* Explicit experimental path: limits are design parameters, ADC offsets
+   * are measured below. No sensor/electrical-zero commissioning bits are set. */
+  installation=(MotionCommission){.vdda_mv=3300,.bus_min_mv=6900,.bus_max_mv=8400};
+  runtime_config=(RuntimeConfig){.encoderless=true,
+    .adc={3300,300,{2048,2048,2048},1},
+    .foc={.pole_pairs=1,.direction=1,.max_delta_count=128,
+          .min_bus_mv=6900,.max_bus_mv=8400,.max_current_ma=150,.max_residual_ma=30,
+          .max_voltage_mv=400,.guard_ticks=90,.kp_q12=2458,.ki_step_q12=512},
+    .motion={100,3000,10000,12000,10000,-100000,100000,100,3000,4096,512,4}};
+}
 static void configure_timers(void)
 {
   HAL_NVIC_DisableIRQ(TIM2_IRQn);
@@ -211,8 +223,12 @@ static bool configure_sampling(void)
 static bool start_stream(MotionBoardState next)
 {
   configure_timers();
-  if(!configure_sampling() || MiniSpi_StreamBegin()!=MINI_SPI_OK)return false;
-  stream_open=true;
+  if(!configure_sampling())return false;
+  if(!runtime_config.encoderless)
+  {
+    if(MiniSpi_StreamBegin()!=MINI_SPI_OK)return false;
+    stream_open=true;
+  }
   const uint32_t start=timer_us();
   MOTION_BOARD_GPIO_CLEAR(GPIOA,DRV_OFF_Pin);
   unsigned budget=100000;
@@ -253,6 +269,7 @@ static bool validate_calibration(void)
   }
   /* VREFINT is a nominal estimate; the commissioned gain remains explicit. */
   runtime_config.adc.vdda_mv=(uint16_t)motion_board_report.vdda_mv;
+  runtime_config.calibration_valid=true;
   return true;
 }
 static bool sampling_health(uint32_t state)
@@ -288,7 +305,8 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
   if(!owns_control)
   {
     MotionEndpoint_Publish();
-    if(motion_board_report.request!=MOTION_BOARD_REQUEST)return;
+    uint32_t request=motion_board_report.request;
+    if(request!=MOTION_BOARD_REQUEST && request!=MOTION_BOARD_ENCODERLESS_REQUEST)return;
     motion_board_report.request=0;
     owns_control=true;startup_tick=now_ms;
     motion_board_report.state=MOTION_BOARD_PRECHECK;
@@ -298,7 +316,8 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
        __get_PRIMASK() || __get_BASEPRI() || __get_FAULTMASK())
     {set_fault(1);return;}
     if(!watchdog_ok(watchdog)){set_fault(2);return;}
-    if(!copy_installation()){set_fault(3);return;}
+    if(request==MOTION_BOARD_ENCODERLESS_REQUEST)encoderless_defaults();
+    else if(!copy_installation()){set_fault(3);return;}
     if(!read_supply()){set_fault(4);return;}
     uint32_t before[9],after[9];
     MiniSpiResult spi=MiniSpi_SyncDriver(before,after);
@@ -418,9 +437,12 @@ void MotionBoard_AdcIRQ(void)
   {set_fault(18);return;}
   if(!MotionPwm_SampleBegin() ||
      !MotionPwm_SetDeadline(entry,(uint16_t)cadence.budget)){set_fault(11);return;}
-  uint8_t ssi[3];
-  MiniSpiResult spi=MiniSpi_StreamRead(ssi);
-  if(spi!=MINI_SPI_OK){motion_board_report.spi_result=spi;set_fault(12);return;}
+  uint8_t ssi[3]={0};
+  if(!runtime_config.encoderless)
+  {
+    MiniSpiResult spi=MiniSpi_StreamRead(ssi);
+    if(spi!=MINI_SPI_OK){motion_board_report.spi_result=spi;set_fault(12);return;}
+  }
   ++active_seq;
   RuntimeInput input={.seq=active_seq,.time_us=active_seq*50U,
     .adc={raw[0],raw[1],raw[2],(uint16_t)motion_board_report.vbat_raw},

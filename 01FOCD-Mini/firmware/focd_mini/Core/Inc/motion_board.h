@@ -6,7 +6,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { MOTION_BOARD_REQUEST = 0x31544f4dU };
+enum { MOTION_BOARD_REQUEST = 0x31544f4dU, MOTION_BOARD_ENCODERLESS_REQUEST=0x314c4f4dU };
 
 typedef enum {
   MOTION_BOARD_IDLE = 0,

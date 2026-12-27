@@ -139,7 +139,7 @@ def load_score(path, reduce=False):
 class MotionMusicClient:
     """Serializes music queue writes and motion heartbeats over one transport."""
     def __init__(self, transport, layout: dict, *, motion=None,
-                 clock=time.monotonic, sleep=time.sleep):
+                 clock=time.monotonic, sleep=time.sleep,mode_name='music'):
         self.transport, self.layout = transport, layout
         self.motion = motion if motion is not None else transport.client()
         self.clock, self.sleep = clock, sleep
@@ -149,6 +149,9 @@ class MotionMusicClient:
         if not getattr(transport, "verified", False):
             raise MusicError("verified transport is required")
         self.active = False
+        if mode_name not in ('music','stator_music'):raise MusicError('invalid music frame')
+        self.mode_name=mode_name
+        self.mode_id=motion_command.MODES[mode_name]
         self._music_state = None
 
     def _heartbeat(self):
@@ -215,7 +218,7 @@ class MotionMusicClient:
             raise MusicError("compiled score is empty")
         if type(peak_ma) is not int or not 1 <= peak_ma <= 120:
             raise MusicError("peak current must be in 1..120 mA")
-        if not getattr(self.transport, "layout", {}).get("commissioned") is True:
+        if self.mode_name=='music' and not getattr(self.transport, "layout", {}).get("commissioned") is True:
             raise MusicError("manifest must be commissioned")
         events = [tuple(row) for row in compiled["events"]]
         # Revalidate data handed across the compile/live API boundary.
@@ -228,7 +231,8 @@ class MotionMusicClient:
             motion, music = self._read_report()
             if motion["mode"] or motion["motion_fault"] or motion["runtime_fault"]:
                 raise MusicError("motion target must be idle and fault-free")
-            if not (motion["capabilities"] & CAP_REAL):
+            required=4 if self.mode_name=='stator_music' else CAP_REAL
+            if not (motion["capabilities"] & required):
                 raise MusicError("target lacks real-output capability")
             if motion["session"] and music["session"] and motion["session"] != music["session"]:
                 raise MusicError("motion and music sessions differ")
@@ -261,7 +265,7 @@ class MotionMusicClient:
 
             def pump(report):
                 nonlocal music
-                if report["mode"] != MOTION_MUSIC_MODE:
+                if report["mode"] != self.mode_id:
                     if on_report is not None:
                         on_report(report, music)
                     return
@@ -274,7 +278,7 @@ class MotionMusicClient:
                     on_report(motion_now, music)
 
             execute_started = True
-            result = self.motion.execute("music", peak_ma, compiled["duration_ms"],
+            result = self.motion.execute(self.mode_name, peak_ma, compiled["duration_ms"],
                                          session=chosen_session, seq=command_seq, drive=True,
                                          cancelled=check_cancelled if cancelled is not None else None,
                                          on_report=pump)
