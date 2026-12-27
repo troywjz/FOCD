@@ -59,3 +59,37 @@ MiniSpiResult Mt6701_Decode(const uint8_t bytes[3], Mt6701Sample *out)
   out->angle = (uint16_t)(frame >> 10);
   return MINI_SPI_OK;
 }
+
+MiniSpiResult Mt6701_DecodeContinuous(const uint8_t bytes[3], Mt6701Sample *out,
+                                      bool qualified, uint16_t previous_raw,
+                                      uint16_t max_delta, bool bus_idle_high)
+{
+  if (!out) return MINI_SPI_INVALID;
+  *out = (Mt6701Sample){0};
+  if (!bytes) return MINI_SPI_INVALID;
+
+  const uint32_t frame = ((uint32_t)bytes[0] << 16) |
+                         ((uint32_t)bytes[1] << 8) | bytes[2];
+  if (frame != 0U)
+  {
+    /* Preserve the established CRC, field and stuck-high diagnostics. */
+    return Mt6701_Decode(bytes, out);
+  }
+
+  /* Zero is accepted only as a continuous, near-wrap sample. A valid held
+   * zero and a sensor electrically stuck at zero remain indistinguishable. */
+  if (!qualified || !bus_idle_high || previous_raw >= 16384U ||
+      max_delta == 0U || max_delta > 128U)
+  {
+    return MINI_SPI_AMBIGUOUS;
+  }
+  const uint16_t to_zero = previous_raw;
+  const uint16_t from_zero = (uint16_t)(16384U - previous_raw);
+  if (to_zero > max_delta && from_zero > max_delta)
+  {
+    return MINI_SPI_AMBIGUOUS;
+  }
+  out->angle = 0U;
+  out->mg = 0U;
+  return MINI_SPI_OK;
+}

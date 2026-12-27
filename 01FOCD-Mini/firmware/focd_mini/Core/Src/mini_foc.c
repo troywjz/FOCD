@@ -94,6 +94,20 @@ static MiniFocResult validate(const MiniFoc *ctl, const MiniFocInput *in)
 /* Only used on saturation. Round magnitude up to keep the vector inside the circle. */
 static int32_t norm_ceil(uint64_t squared)
 {
+  /* Common saturation path: start above sqrt(x), descend to floor with
+   * hardware 32-bit division. Preserve the exact ceiling for small vectors. */
+  if (squared <= UINT32_MAX)
+  {
+    uint32_t x = (uint32_t)squared;
+    if (!x) return 0;
+    uint32_t root = 1U << ((33U - (unsigned)__builtin_clz(x)) / 2U);
+    for (;;)
+    {
+      uint32_t next = (root + x / root) / 2U;
+      if (next >= root) return (int32_t)(root + (root * root != x));
+      root = next;
+    }
+  }
   uint32_t lo = 0, hi = 1U << 19;
   while (hi - lo > 1U)
   {

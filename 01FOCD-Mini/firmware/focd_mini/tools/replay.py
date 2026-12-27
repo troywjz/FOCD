@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 from midi_events import CLOCK_HZ, CSV_HEADER, MAX_END_TICK, MAX_EVENTS, load_midi
+from musicxml_events import EXTENSIONS, read_piano
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_EXE = ROOT / "build/play_host" / ("mini_replay.exe" if sys.platform == "win32" else "mini_replay")
@@ -23,10 +24,12 @@ DEMO = [(0, 7200, 440000, 110), (9000, 8800, 440000, 85),
 
 
 def read_events(path):
+    if path.suffix.lower() in EXTENSIONS:
+        return read_piano(path).events
     if path.suffix.lower() in (".mid", ".midi"):
         return load_midi(path)
     if path.suffix.lower() != ".csv" or path.stat().st_size > 1024 * 1024:
-        raise ValueError("expected a .mid/.midi or a CSV up to 1 MiB")
+        raise ValueError("expected uncompressed MusicXML, .mid/.midi or a CSV up to 1 MiB")
     with path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.reader(source, strict=True)
         if tuple(next(reader, ())) != CSV_HEADER:

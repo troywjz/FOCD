@@ -35,7 +35,7 @@ typedef struct {
   MiniAdcResult adc_result;
   int32_t preview_ma[2];
   int32_t pending_id_ma, pending_ff_mv;
-  bool prepared;
+  bool prepared, anchor_set;
   uint64_t phase_msq[3];
   uint32_t tick;
   uint16_t start_count, saturated_ticks;

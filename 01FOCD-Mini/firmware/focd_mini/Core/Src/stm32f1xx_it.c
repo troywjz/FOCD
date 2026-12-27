@@ -23,6 +23,9 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "bench_safety.h"
+#ifdef FOCD_MOTION
+#include "motion_board.h"
+#endif
 #ifdef FOCD_SYNC_CHECK
 #include "current_sync.h"
 #endif
@@ -213,6 +216,10 @@ void SysTick_Handler(void)
 void ADC1_2_IRQHandler(void)
 {
   /* USER CODE BEGIN ADC1_2_IRQn 0 */
+#ifdef FOCD_MOTION
+  MotionBoard_AdcIRQ();
+  return;
+#endif
 #ifdef FOCD_SYNC_CHECK
   CurrentSync_AdcIRQ();
   return;
@@ -240,5 +247,11 @@ void EXTI9_5_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
+#ifdef FOCD_MOTION
+void TIM2_IRQHandler(void)
+{
+  MotionBoard_TimerIRQ();
+}
+#endif
 
 /* USER CODE END 1 */
