@@ -48,7 +48,7 @@ static void faults(void)
   MiniFocConfig cfg = model_config;
   cfg.pole_pairs = 0;
   assert(MiniFoc_Init(&ctl, &cfg) == MINI_FOC_CONFIG);
-  cfg = model_config; cfg.guard_ticks = 390;
+  cfg = model_config; cfg.guard_ticks = MINI_FOC_CC4-MINI_FOC_ADC_TICKS-MINI_FOC_ARR/2U-1U;
   assert(MiniFoc_Init(&ctl, &cfg) == MINI_FOC_CONFIG);
   cfg = model_config; cfg.direction = 0;
   assert(MiniFoc_Init(&ctl, &cfg) == MINI_FOC_CONFIG);

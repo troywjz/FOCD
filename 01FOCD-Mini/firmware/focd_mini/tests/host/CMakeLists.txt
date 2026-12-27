@@ -26,6 +26,7 @@ target_compile_definitions(test_mini_spi PRIVATE FOCD_BOARD_CHECK=1 FOCD_POR_CHE
 mini_host_test(current_stats ../../Core/Src/current_stats.c ../../Core/Src/mini_adc.c)
 mini_host_test(live_foc ../../Core/Src/live_foc.c ../../Core/Src/mini_foc.c ../../Core/Src/mini_adc.c)
 mini_host_test(mini_adc ../../Core/Src/mini_adc.c)
+mini_host_test(mini_memory)
 mini_host_test(mini_tone ../../Core/Src/mini_tone.c ../../Core/Src/mini_foc.c)
 mini_host_test(mini_foc ../../Core/Src/mini_foc.c)
 mini_host_test(electrical_phase ../../Core/Src/mini_foc.c)

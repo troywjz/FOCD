@@ -8,7 +8,9 @@
 /* Offline current controller. No hardware handles or drive-enable path. */
 #define MINI_FOC_HZ 20000U
 #define MINI_FOC_ARR 1800U
-#define MINI_FOC_CC4 1650U
+#define MINI_FOC_CC4 1790U
+#define MINI_FOC_COMPARE_MAX 1200U
+#define MINI_FOC_PRELOAD_MAX_CYCLES 3100U
 /* 3 ranks × (7.5 sample + 12.5 conversion) × (72/12) timer ticks. */
 #define MINI_FOC_ADC_TICKS 360U
 
@@ -65,6 +67,8 @@ typedef struct {
 
 int32_t MiniFoc_SinQ15(uint16_t phase);
 MiniFocResult MiniFoc_Init(MiniFoc *ctl, const MiniFocConfig *cfg);
+/* New normal output window; preserve validated immutable config and faults. */
+bool MiniFoc_ResetWindow(MiniFoc *ctl);
 /* Faults latch until explicit reinitialization. Discard output unless OK. */
 MiniFocResult MiniFoc_Step(MiniFoc *ctl, const MiniFocInput *in, MiniFocOutput *out);
 /* Commanded electrical phase; shares current protection, PI and SVPWM math.

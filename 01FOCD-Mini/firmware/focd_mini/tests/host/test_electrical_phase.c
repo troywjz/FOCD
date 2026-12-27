@@ -143,6 +143,17 @@ static void protected_inputs_and_modes(void)
 
 int main(void)
 {
+  MiniFoc reset;
+  init(&reset);
+  reset.started=true;reset.input_mode=MINI_FOC_INPUT_ELECTRICAL;
+  reset.integral_q12[0]=123;reset.integral_q12[1]=-456;
+  const uint16_t bus_limit=reset.cfg.max_bus_mv;
+  assert(MiniFoc_ResetWindow(&reset));
+  assert(!reset.started && reset.input_mode==MINI_FOC_INPUT_NONE);
+  assert(!reset.integral_q12[0] && !reset.integral_q12[1] && reset.cfg.max_bus_mv==bus_limit);
+  reset.state=MINI_FOC_CURRENT;
+  assert(!MiniFoc_ResetWindow(&reset) && reset.state==MINI_FOC_CURRENT);
+  assert(!MiniFoc_ResetWindow(NULL));
   mechanical_equivalence();
   commanded_phase();
   signed_currents();

@@ -1,4 +1,5 @@
 #include "mini_score.h"
+#include "mini_memory.h"
 #include <stddef.h>
 
 static bool valid_event(MiniEvent e, uint32_t end)
@@ -11,7 +12,8 @@ static bool valid_event(MiniEvent e, uint32_t end)
 bool MiniQueue_Init(MiniEventQueue *q, uint32_t count, uint32_t end, uint16_t budget)
 {
   if (!q) return false;
-  *q = (MiniEventQueue){.invalid = true};
+  MiniMemory_Clear(q, sizeof(*q));
+  q->invalid = true;
   if (!count || count > MINI_EVENT_LIMIT || end < 2U || end > MINI_SCORE_TICKS ||
       budget < 127U || budget > MINI_VOICES * 127U) return false;
   q->count = count;
@@ -47,7 +49,8 @@ bool MiniQueue_Push(MiniEventQueue *q, uint32_t index, MiniEvent e)
 MiniScoreState MiniScore_StartQueue(MiniScore *s, MiniEventQueue *q, uint16_t peak_ma)
 {
   if (!s) return SCORE_INVALID;
-  *s = (MiniScore){.state = SCORE_INVALID};
+  MiniMemory_Clear(s, sizeof(*s));
+  s->state = SCORE_INVALID;
   if (!q || q->invalid || !q->loaded || q->consumed || !peak_ma) return s->state;
   s->queue = q;
   s->count = q->count;
@@ -60,14 +63,15 @@ MiniScoreState MiniScore_StartQueue(MiniScore *s, MiniEventQueue *q, uint16_t pe
 
 void MiniScore_Stop(MiniScore *s)
 {
-  if (s) *s = (MiniScore){0};
+  if (s) MiniMemory_Clear(s, sizeof(*s));
 }
 
 MiniScoreState MiniScore_Start(MiniScore *s, const MiniEvent *events,
                                uint32_t count, uint16_t peak_ma)
 {
   if (!s) return SCORE_INVALID;
-  *s = (MiniScore){.state = SCORE_INVALID};
+  MiniMemory_Clear(s, sizeof(*s));
+  s->state = SCORE_INVALID;
   if (!events || !count || count > MINI_EVENT_LIMIT || !peak_ma) return s->state;
 
   /* 全曲统一归一化，音符结束时不突然放大仍在持续的声音。 */

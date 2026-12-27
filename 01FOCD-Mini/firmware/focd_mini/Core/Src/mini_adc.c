@@ -1,4 +1,5 @@
 #include "mini_adc.h"
+#include "mini_memory.h"
 
 #define MINI_ADC_MAX_COUNT 4095U
 #define VBAT_DIVIDER 13U
@@ -48,7 +49,7 @@ MiniAdcResult MiniAdc_Convert(const MiniAdcConfig *config,
                               const uint16_t counts[4], MiniAdcSample *out)
 {
   if (!out) return MINI_ADC_INVALID;
-  *out = (MiniAdcSample){0};
+  MiniMemory_Clear(out,sizeof(*out));
   if (!config || !counts) return MINI_ADC_INVALID;
 
   if (config->vdda_mv < 2400U || config->vdda_mv > 3600U ||
@@ -81,5 +82,49 @@ MiniAdcResult MiniAdc_Convert(const MiniAdcConfig *config,
   /* Divider ratio is 13:1 per board schematic; use nearest millivolt. */
   const uint32_t bus_num = (uint32_t)counts[3] * config->vdda_mv * VBAT_DIVIDER;
   out->bus_mv = (bus_num + MINI_ADC_MAX_COUNT / 2U) / MINI_ADC_MAX_COUNT;
+  return MINI_ADC_OK;
+}
+
+MiniAdcResult MiniAdc_Prepare(const MiniAdcConfig *config,MiniAdcPrepared *prepared)
+{
+  if(!prepared)return MINI_ADC_INVALID;
+  MiniMemory_Clear(prepared,sizeof(*prepared));
+  if(!config)return MINI_ADC_INVALID;
+  if(config->vdda_mv<2400U||config->vdda_mv>3600U||
+     !gain_is_supported(config->gain_mv_per_a)||
+     (config->polarity!=1&&config->polarity!=-1))return MINI_ADC_CONFIG;
+  for(unsigned i=0;i<3U;i++)if(!zero_plausible(config->zero[i]))return MINI_ADC_CONFIG;
+  prepared->zero[0]=config->zero[0];prepared->zero[1]=config->zero[1];prepared->zero[2]=config->zero[2];
+  prepared->polarity=config->polarity;
+  const uint32_t numerator_scale=config->gain_mv_per_a==150U?20U:
+      config->gain_mv_per_a==300U?10U:5U;
+  prepared->current_mult=(uint32_t)config->vdda_mv*numerator_scale;
+  prepared->current_den=config->gain_mv_per_a==1200U?24570U:12285U;
+  prepared->bus_mult=(uint32_t)config->vdda_mv*VBAT_DIVIDER;
+  prepared->valid=1U;
+  return MINI_ADC_OK;
+}
+
+MiniAdcResult MiniAdc_ConvertPrepared(const MiniAdcPrepared *prepared,
+                                      const uint16_t counts[4],MiniAdcSample *out)
+{
+  if(!out)return MINI_ADC_INVALID;
+  if(!prepared||!counts){MiniMemory_Clear(out,sizeof(*out));return MINI_ADC_INVALID;}
+  if(prepared->valid!=1U){MiniMemory_Clear(out,sizeof(*out));return MINI_ADC_CONFIG;}
+  for(unsigned i=0;i<4U;i++)
+  {
+    if(counts[i]>MINI_ADC_MAX_COUNT){MiniMemory_Clear(out,sizeof(*out));return MINI_ADC_COUNT_RANGE;}
+    if(counts[i]==0U||counts[i]==MINI_ADC_MAX_COUNT){MiniMemory_Clear(out,sizeof(*out));return MINI_ADC_CLIPPED;}
+  }
+  for(unsigned i=0;i<3U;i++)
+  {
+    const int32_t delta=(int32_t)counts[i]-(int32_t)prepared->zero[i];
+    const int32_t numerator=delta*(int32_t)prepared->current_mult;
+    const int32_t bias=numerator<0?-(int32_t)(prepared->current_den/2U):
+                                      (int32_t)(prepared->current_den/2U);
+    out->ma[i]=((numerator+bias)/(int32_t)prepared->current_den)*prepared->polarity;
+  }
+  const uint32_t bus_num=(uint32_t)counts[3]*prepared->bus_mult;
+  out->bus_mv=(bus_num+MINI_ADC_MAX_COUNT/2U)/MINI_ADC_MAX_COUNT;
   return MINI_ADC_OK;
 }

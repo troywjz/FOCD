@@ -50,6 +50,8 @@ enable_language(C ASM)
 
 # Create an executable object type
 add_executable(${CMAKE_PROJECT_NAME})
+set_property(TARGET ${CMAKE_PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/STM32F103xx_FLASH.ld")
 
 # Add STM32CubeMX generated sources
 add_subdirectory(cmake/stm32cubemx)
@@ -95,6 +97,14 @@ if(FOCD_MOTION)
     target_sources(${CMAKE_PROJECT_NAME} PRIVATE Core/Src/motion_board.c Core/Src/current_stats.c)
     target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE FOCD_MOTION=1)
     target_link_libraries(${CMAKE_PROJECT_NAME} focd_motion_stm32)
+    # Cross-module ISR validation is on the real 50 us path. Match the
+    # established live/music fixtures' Release LTO; retain hardware deadlines.
+    set_property(TARGET focd_motion_core focd_motion_stm32 PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+    foreach(motion_target focd_motion_core focd_motion_stm32 ${CMAKE_PROJECT_NAME})
+        target_compile_definitions(${motion_target} PRIVATE "$<$<CONFIG:Release>:FOCD_MOTION_RAM=1>")
+    endforeach()
+    target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE "$<$<CONFIG:Release>:-O3;-flto>")
+    target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "$<$<CONFIG:Release>:-O3;-flto>")
     # The music ISR shares these units with the app target. Use speed-oriented
     # code generation for Release; the real frame deadline is still enforced.
     set_source_files_properties(Core/Src/motion_board.c Core/Src/mini_foc.c Core/Src/mini_adc.c
