@@ -10,12 +10,15 @@
 static GPIO_TypeDef gpio_a,gpio_b;
 static TIM_TypeDef timer1,timer2,timer3;
 static ADC_TypeDef adc1;
+static DMA_TypeDef dma1;
+static DMA_Channel_TypeDef dma1_channel1;
 static RCC_TypeDef rcc;
 static AFIO_TypeDef afio;
 static IWDG_TypeDef iwdg;
 static DBGMCU_TypeDef debug_regs;
 static uint32_t ticks,total_us,feeds,closes,timer_resets;
-static bool irq_context,release_fault,encoder_fault,bus_stalled;
+static bool irq_context,release_fault,encoder_fault,bus_stalled,bus_delay;
+static volatile uint32_t dma_bus_raw;
 uint32_t SystemCoreClock=72000000;
 ADC_HandleTypeDef hadc1;
 
@@ -25,6 +28,8 @@ ADC_HandleTypeDef hadc1;
 #undef TIM2
 #undef TIM3
 #undef ADC1
+#undef DMA1
+#undef DMA1_Channel1
 #undef RCC
 #undef AFIO
 #undef IWDG
@@ -35,6 +40,8 @@ ADC_HandleTypeDef hadc1;
 #define TIM2 (&timer2)
 #define TIM3 (&timer3)
 #define ADC1 (&adc1)
+#define DMA1 (&dma1)
+#define DMA1_Channel1 (&dma1_channel1)
 #define RCC (&rcc)
 #define AFIO (&afio)
 #define IWDG (&iwdg)
@@ -80,8 +87,16 @@ static void complete_regular(void)
 {
   if((ADC1->CR2&ADC_CR2_SWSTART) && !bus_stalled)
   {
-    ADC1->DR=ADC1->SQR3==17U?1489U:726U;
+    uint16_t value=ADC1->SQR3==17U?1489U:726U;
+    ADC1->DR=bus_delay?1512U:value;
     ADC1->SR|=ADC_SR_EOC;
+    if((DMA1_Channel1->CCR&DMA_CCR_EN) && !bus_delay)
+    {
+      dma_bus_raw=700U;
+      DMA1->ISR|=DMA_ISR_TCIF1;
+      DMA1_Channel1->CNDTR=0U;
+      ADC1->CR2&=~ADC_CR2_SWSTART;
+    }
   }
 }
 static void spin(void)
@@ -113,6 +128,12 @@ static void reset_tim1(void)
 #define MOTION_BOARD_READ_ADC() read_adc()
 #define MOTION_BOARD_ADC_CLEAR(flags) (ADC1->SR&=~(flags))
 #define MOTION_BOARD_TIM_CLEAR(timer,flags) ((timer)->SR&=~(flags))
+#define MOTION_BOARD_DMA_CLEAR(flags) do { \
+  DMA1->IFCR=(flags); \
+  if((flags)&DMA_IFCR_CGIF1)DMA1->ISR&=~(DMA_ISR_GIF1|DMA_ISR_TCIF1|DMA_ISR_HTIF1|DMA_ISR_TEIF1); \
+  else DMA1->ISR&=~(flags); \
+} while(0)
+#define MOTION_BOARD_BUS_DMA_RAW dma_bus_raw
 #define MOTION_BOARD_RESET_TIM1() reset_tim1()
 #include "../../Core/Src/motion_pwm.c"
 #include "../../Core/Src/motion_board.c"
@@ -171,7 +192,8 @@ static void fixture(void)
   rcc=(RCC_TypeDef){.APB2ENR=RCC_APB2ENR_IOPAEN|RCC_APB2ENR_IOPBEN|RCC_APB2ENR_AFIOEN|RCC_APB2ENR_TIM1EN,
                     .CSR=RCC_CSR_LSIRDY};
   iwdg=(IWDG_TypeDef){.PR=4,.RLR=624};
-  ticks=total_us=feeds=closes=timer_resets=0;irq_context=release_fault=encoder_fault=bus_stalled=false;
+  ticks=total_us=feeds=closes=timer_resets=0;irq_context=release_fault=encoder_fault=bus_stalled=bus_delay=false;
+  dma1=(DMA_TypeDef){0};dma1_channel1=(DMA_Channel_TypeDef){0};dma_bus_raw=0;
   /* Simulate a new MCU reset between independent test cases. */
   commissioned=fault_latched=sample_permit=deadline_set=false;
   motion_report=(MotionReport){.magic=MOTION_REPORT_MAGIC,.abi=1};
@@ -185,8 +207,12 @@ static void frame(uint32_t gap)
   advance(gap);
   complete_regular();
   TIM1->CR1|=TIM_CR1_DIR;TIM1->CNT=1221;TIM1->SR|=TIM_SR_UIF;
+  if(bus_pending){ADC1->DR=1512U;ADC1->SR|=ADC_SR_EOC;}
   ADC1->JDR1=ADC1->JDR2=ADC1->JDR3=2048;ADC1->SR|=ADC_SR_JEOC;
   irq_context=true;MotionBoard_AdcIRQ();irq_context=false;
+  /* Simulate the main-context telemetry pump separately from supervision.
+   * These copies do not refresh last_main_us or feed the watchdog. */
+  for(unsigned group=0;group<4;group++)MotionEndpoint_Publish();
 }
 static void prepare(void)
 {
@@ -195,6 +221,7 @@ static void prepare(void)
   assert(motion_board_report.state==MOTION_BOARD_ZERO_CAPTURE && running_highz());
   for(unsigned i=0;i<SYNC_COUNT;i++)frame(50);
   assert(motion_board_report.state==MOTION_BOARD_ZERO_ANALYZE && isolated());
+  assert(!bus_pending&&!(DMA1_Channel1->CCR&DMA_CCR_EN));
   assert(timer_resets==1 && (TIM1->CR1&TIM_CR1_DIR));
   MotionBoard_Poll(&watchdog,ticks);
   assert(motion_board_report.state==MOTION_BOARD_ACTIVE && running_highz());
@@ -213,8 +240,61 @@ static void prepare_encoderless(void)
   assert(motion_board_report.state==MOTION_BOARD_ACTIVE && running_highz());
   assert(motion_report.capabilities==MOTION_CAP_ENCODERLESS && !motion_report.runtime_fault);
 }
+static void test_bus_dma_freshness(void)
+{
+  fixture();
+  const uint32_t other_dma_flags=DMA_ISR_GIF2|DMA_ISR_TCIF2|DMA_ISR_GIF3|DMA_ISR_TEIF3;
+  DMA1->ISR=other_dma_flags;
+  prepare();
+  assert(__HAL_RCC_DMA1_IS_CLK_ENABLED());
+  assert(ADC1->CR2&ADC_CR2_DMA);
+  assert(DMA1_Channel1->CPAR==(uint32_t)(uintptr_t)&ADC1->DR);
+  assert(!(DMA1_Channel1->CCR&DMA_CCR_EN)&&!bus_pending);
+  assert((DMA1->ISR&other_dma_flags)==other_dma_flags);
+  for(unsigned i=0;i<19;i++)frame(50);
+  frame(50); /* Start channel 1 immediately after injected completion 20. */
+  assert(bus_pending&&(DMA1_Channel1->CCR&DMA_CCR_EN));
+  uint32_t previous_raw=motion_board_report.vbat_raw;
+  uint32_t previous_mv=motion_board_report.vbat_mv;
+  bus_delay=true;
+  frame(50); /* Shared EOC with stale DR=1512 has no DMA TC provenance. */
+  assert(bus_pending&&motion_board_report.vbat_raw==previous_raw);
+  assert(motion_board_report.vbat_mv==previous_mv);
+  bus_delay=false;
+  frame(50); /* A completed DMA transfer publishes its captured 700 sample. */
+  assert(!bus_pending&&motion_board_report.vbat_raw==700U);
+  assert(!(DMA1_Channel1->CCR&DMA_CCR_EN)&&DMA1_Channel1->CNDTR==0U);
+  assert(motion_board_report.vbat_mv==(700U*runtime_config.adc.vdda_mv*13U+2047U)/4095U);
+  assert((DMA1->ISR&other_dma_flags)==other_dma_flags);
+  for(unsigned i=0;i<40&&!bus_pending;i++)frame(50);
+  assert(bus_pending&&(DMA1_Channel1->CCR&DMA_CCR_EN)&&DMA1_Channel1->CNDTR==1U);
+  frame(50);
+  assert(!bus_pending&&DMA1_Channel1->CNDTR==0U&&!(DMA1_Channel1->CCR&DMA_CCR_EN));
+  for(unsigned i=0;i<40&&!bus_pending;i++)frame(50);
+  assert(bus_pending&&(DMA1_Channel1->CCR&DMA_CCR_EN)&&DMA1_Channel1->CNDTR==1U);
+  frame(50);
+  assert(!bus_pending&&DMA1_Channel1->CNDTR==0U&&!(DMA1_Channel1->CCR&DMA_CCR_EN));
+  assert((DMA1->ISR&other_dma_flags)==other_dma_flags);
+}
+static void test_dma_channel1_collision(void)
+{
+  fixture();
+  __HAL_RCC_DMA1_CLK_ENABLE();
+  DMA1_Channel1->CCR=DMA_CCR_EN|DMA_CCR_MINC|DMA_CCR_TCIE;
+  DMA1_Channel1->CNDTR=3U;DMA1_Channel1->CPAR=0x4001244cU;DMA1_Channel1->CMAR=0x20000100U;
+  const DMA_Channel_TypeDef prior=*DMA1_Channel1;
+  const uint32_t other_dma_flags=DMA_ISR_GIF2|DMA_ISR_TCIF2|DMA_ISR_GIF3|DMA_ISR_TEIF3;
+  DMA1->ISR=other_dma_flags;
+  motion_installation=proof();motion_board_report.request=MOTION_BOARD_REQUEST;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==22U&&isolated());
+  assert(!memcmp(DMA1_Channel1,&prior,sizeof prior));
+  assert((DMA1->ISR&other_dma_flags)==other_dma_flags);
+}
 int main(void)
 {
+  test_bus_dma_freshness();
+  test_dma_channel1_collision();
   fixture();prepare_encoderless();
   MotionUpload denied={MOTION_COMMIT,91,1,MOT_OPENLOOP,(80<<16)|500,1000,1,0};
   denied.check=MotionMailbox_Check(&denied);motion_upload=denied;
@@ -249,7 +329,14 @@ int main(void)
   bus_stalled=true;
   for(unsigned i=0;i<65 && motion_board_report.state!=MOTION_BOARD_FAULT;i++)frame(50);
   assert(motion_board_report.state==MOTION_BOARD_FAULT && motion_board_report.fault==18 && isolated());
+  assert(!bus_pending&&!(DMA1_Channel1->CCR&DMA_CCR_EN)&&!(DMA1->ISR&DMA_ISR_GIF1));
   MotionBoard_Poll(&watchdog,ticks);assert(!motion_report.capabilities);
+  fixture();prepare();
+  for(unsigned i=0;i<19;i++)frame(50);
+  frame(50);assert(bus_pending&&(DMA1_Channel1->CCR&DMA_CCR_EN));
+  bus_stalled=true;DMA1->ISR|=DMA_ISR_TEIF1;frame(50);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==22U&&isolated());
+  assert(!bus_pending&&!(DMA1_Channel1->CCR&DMA_CCR_EN)&&!(DMA1->ISR&DMA_ISR_GIF1));
   fixture();prepare();frame(50);frame(100);
   assert(motion_board_report.state==MOTION_BOARD_FAULT && isolated());
   fixture();prepare();advance(200);

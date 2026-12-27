@@ -38,8 +38,8 @@ API void snapshot_model_reset(void)
     .motion={100,10000,10000,20000,10000,-100000,100000,100,3000,4096,512,4}};
   seq=0; apply_count=0; output_enabled=false;
   compare_state[0]=compare_state[1]=compare_state[2]=900;
-  /* Seed one pending publication so the initialized idle report is visible. */
-  motion_snapshot=(MotionSnapshot){.request=1,.ack=0};
+  /* Export begins only after a host request; Init performs no snapshot work. */
+  motion_snapshot=(MotionSnapshot){.request=0,.ack=0};
   (void)MotionEndpoint_Init(&config,&actuator,true);
   RlPlant_Init(&plant,2.5,280e-6,7600);
 }
@@ -64,6 +64,7 @@ API void snapshot_model_tick(unsigned ms)
     MotionEndpoint_Step(&in);
     if(output_enabled) RlPlant_Advance(&plant,compare_state);
     else { const uint16_t zero[3]={900,900,900}; RlPlant_Advance(&plant,zero); }
+    MotionEndpoint_Publish();
     ++seq;
   }
 }

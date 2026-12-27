@@ -42,7 +42,7 @@ def unpack_report(raw: bytes) -> dict:
         raise EncoderlessError("encoderless report magic or ABI mismatch")
     if r["generation"] & 1:
         raise EncoderlessError("encoderless report generation is odd")
-    if r["state"] not in range(6) or r["fault"] > 8 or r["qualified"] not in (0, 1):
+    if r["state"] not in range(7) or r["fault"] > 8 or r["qualified"] not in (0, 1):
         raise EncoderlessError("encoderless report fields are invalid")
     if r['polarity'] not in (-1,0,1) or r["order_packed"] & 0xFF000000:
         raise EncoderlessError("encoderless phase mapping is invalid")
@@ -120,7 +120,11 @@ class EncoderlessClient:
                     motion = self.motion.report()
                     if motion.get("mode") or motion.get("motion_fault") or motion.get("runtime_fault") or not (motion.get("capabilities", 0) & CAP_ENCODERLESS):
                         raise EncoderlessError("ACTIVE board lacks idle CAP_ENCODERLESS report")
-                    return self.read_report()
+                    final=self.read_report()
+                    current=final['motion']
+                    if current.get('runtime_fault') or current.get('motion_fault') or not current.get('capabilities',0)&CAP_ENCODERLESS:
+                        raise EncoderlessError('board faulted while reading preparation snapshot')
+                    return final
                 if self.clock() >= deadline:
                     break
                 self.sleep(min(.010, max(0, deadline-self.clock())))

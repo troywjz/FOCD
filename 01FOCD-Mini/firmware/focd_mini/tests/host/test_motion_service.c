@@ -25,7 +25,8 @@ int main(void)
       assert(!MotionService_Step(&s,&in,&out));
       assert(s.report.capabilities==(power ? MOTION_CAP_POWER : MOTION_CAP_COMPUTE));
       assert(s.report.generation%2==0 && s.report.magic==MOTION_REPORT_MAGIC && s.report.abi==1);
-      if(n>=39)assert(out.valid==(power!=0));
+      if(n==39)assert(!out.valid); /* New command admission precedes actuation. */
+      if(n>=40)assert(out.valid==(power!=0));
     }
     MotionService_Stop(&s);
     assert(!s.runtime.motor.running && !s.report.iq && !s.report.mode);

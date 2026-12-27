@@ -65,8 +65,9 @@ static void write_music(Fixture *f,MotionMusicUpload p)
 {
   f->music=p;
   /* Drive to the next actual 1 ms runtime mailbox poll. */
-  unsigned remain=20U-f->runtime.frames;
+  unsigned remain=(23U-f->runtime.frames)%20U;
   if(!remain)remain=20U;
+  if(!f->runtime.slow_started)remain+=20U;
   frames(f,remain,RUN_OK);
   assert(f->music.commit==0U);
 }
@@ -98,6 +99,8 @@ static void start_command(Fixture *f,uint32_t session,uint32_t seq,int32_t peak,
   if(!remain)remain=20U;
   frames(f,remain,RUN_OK);
   assert(f->motion.commit==0U && f->runtime.motor.running && f->runtime.motor.mode==MOT_MUSIC);
+  if(!f->runtime.music_started)assert(step(f)==RUN_OK);
+  assert(f->runtime.music_started);
 }
 
 static void heartbeat_if_polling(Fixture *f)
@@ -164,6 +167,7 @@ static void missing_score_is_rejected(void)
   unsigned remain=20U-f.runtime.frames;
   assert(remain==20U);
   frames(&f,remain-1U,RUN_OK);
+  assert(step(&f)==RUN_OK && !f.output.valid); /* Admission slot stays Hi-Z. */
   assert(step(&f)==RUN_MUSIC);
   assert(!f.runtime.motor.running && !f.output.valid);
 }
@@ -179,7 +183,9 @@ static void corrupt_append_faults_running_music(void)
   MotionMusicUpload bad=append_music(session,3U,2U,1U,2U,end,ev);
   bad.check^=1U;
   f.music=bad;
-  unsigned remain=20U-f.runtime.frames;
+  unsigned remain=(23U-f.runtime.frames)%20U;
+  if(!remain)remain=20U;
+  if(!f.runtime.slow_started)remain+=20U;
   frames(&f,remain-1U,RUN_OK);
   assert(step(&f)==RUN_MUSIC);
   assert(!f.output.valid && !f.runtime.motor.running && f.runtime.music.fault==MOTION_MUSIC_FAULT_PACKET);

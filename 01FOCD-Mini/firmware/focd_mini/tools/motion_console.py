@@ -127,7 +127,7 @@ class MotionClient:
                 raise MotionError("target sequence mismatch")
             caps = before["capabilities"]
             if drive:
-                if mode in ('openloop','stator_music','current_probe'):
+                if mode in ('openloop','stator_music','current_probe','align'):
                     if not caps&4 or not self.encoderless:
                         raise MotionError('commanded-frame output requires encoderless capability')
                 elif not (caps & CAP_REAL) or not self.calibrated:
