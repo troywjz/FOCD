@@ -1,8 +1,10 @@
+#include "motion_export.h"
 #include "motion_music.h"
+#include "mini_memory.h"
 #include <stddef.h>
 
-volatile MotionMusicUpload motion_music_upload;
-volatile MotionMusicReport motion_music_report;
+MOTION_SWDEXPORT volatile MotionMusicUpload motion_music_upload;
+MOTION_SWDEXPORT volatile MotionMusicReport motion_music_report;
 
 uint32_t MotionMusic_Check(const MotionMusicUpload *p)
 {
@@ -25,7 +27,11 @@ uint32_t MotionMusic_Check(const MotionMusicUpload *p)
 
 void MotionMusic_Init(MotionMusic *m)
 {
-  if (m) *m=(MotionMusic){.state=MOTION_MUSIC_IDLE};
+  if (m)
+  {
+    MiniMemory_Clear(m,sizeof(*m));
+    m->state=MOTION_MUSIC_IDLE;
+  }
 }
 
 static bool fail(MotionMusic *m, MotionMusicFault fault)
@@ -43,7 +49,7 @@ static bool event_valid(MotionMusicEventWord w,uint32_t end)
     w.freq_mhz<MINI_FOC_HZ*500U && w.velocity>=1U && w.velocity<=127U;
 }
 
-bool MotionMusic_Poll(MotionMusic *m,volatile MotionMusicUpload *u,bool idle)
+MOTION_OUTLINE bool MotionMusic_Poll(MotionMusic *m,volatile MotionMusicUpload *u,bool idle)
 {
   if (!m || !u || m->state==MOTION_MUSIC_FAULT) return false;
   uint32_t key=u->commit;
@@ -120,7 +126,7 @@ bool MotionMusic_Start(MotionMusic *m,uint32_t session,uint16_t peak_ma)
   return true;
 }
 
-int32_t MotionMusic_Next(MotionMusic *m)
+MOTION_OUTLINE int32_t MotionMusic_Next(MotionMusic *m)
 {
   if (!m) return 0;
   if (m->state==MOTION_MUSIC_DONE) {

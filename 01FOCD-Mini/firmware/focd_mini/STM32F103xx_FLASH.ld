@@ -158,9 +158,15 @@ SECTIONS
     _sdata = .;        /* create a global symbol at data start */
     *(.data)           /* .data sections */
     *(.data*)          /* .data* sections */
-    *(.RamFunc)        /* .RamFunc sections */
-    *(.RamFunc*)       /* .RamFunc* sections */
+    . = ALIGN(4);
+  } >RAM AT> FLASH
 
+  /* Keep RAM instructions separate so ELF data-symbol classes remain DATA.
+     Startup still copies the contiguous _sdata.._edata load image. */
+  .RamFunc : ALIGN(4)
+  {
+    *(.RamFunc)
+    *(.RamFunc*)
     . = ALIGN(4);
   } >RAM AT> FLASH
 

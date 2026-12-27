@@ -104,12 +104,85 @@ static void invalid_clears_output(void)
   assert(s.ma[0] == 0 && s.ma[1] == 0 && s.ma[2] == 0 && s.bus_mv == 0U);
 }
 
+static MiniAdcSample reference(const MiniAdcConfig *c,const uint16_t x[4])
+{
+  MiniAdcSample out={0};
+  for(unsigned i=0;i<3;i++)
+  {
+    int32_t delta=(int32_t)x[i]-(int32_t)c->zero[i];
+    uint64_t mag=(uint64_t)(delta<0?-delta:delta);
+    uint64_t den=819ULL*c->gain_mv_per_a;
+    int32_t ma=(int32_t)((mag*c->vdda_mv*200ULL+den/2U)/den);
+    out.ma[i]=(delta<0?-ma:ma)*c->polarity;
+  }
+  uint64_t bus=(uint64_t)x[3]*c->vdda_mv*13ULL;
+  out.bus_mv=(uint32_t)((bus+2047U)/4095U);
+  return out;
+}
+static void prepared_matches_reference_exhaustively(void)
+{
+  const uint16_t gains[]={150,300,600,1200},vddas[]={2400,3600};
+  const int8_t polarities[]={-1,1};
+  for(unsigned gi=0;gi<4;gi++)for(unsigned vi=0;vi<2;vi++)
+    for(unsigned pi=0;pi<2;pi++)
+    {
+      MiniAdcConfig c={.vdda_mv=vddas[vi],.gain_mv_per_a=gains[gi],
+        .zero={1024,2048,3072},.polarity=polarities[pi]};
+      MiniAdcPrepared p;assert(MiniAdc_Prepare(&c,&p)==MINI_ADC_OK);
+      assert(p.valid==1U);
+      for(unsigned channel=0;channel<4;channel++)for(uint16_t value=1;value<4095;value++)
+      {
+        uint16_t x[4]={2048,2048,2048,2048};
+        x[0]=c.zero[0];x[1]=c.zero[1];x[2]=c.zero[2];x[channel]=value;
+        MiniAdcSample got={0};assert(MiniAdc_ConvertPrepared(&p,x,&got)==MINI_ADC_OK);
+        MiniAdcSample expected=reference(&c,x);
+        assert(got.ma[0]==expected.ma[0]&&got.ma[1]==expected.ma[1]&&
+               got.ma[2]==expected.ma[2]&&got.bus_mv==expected.bus_mv);
+      }
+    }
+}
+static void prepared_rejects_bad_config_and_counts(void)
+{
+  MiniAdcConfig c=config();MiniAdcPrepared p;uint16_t x[4]={2048,2048,2048,2048};
+  assert(MiniAdc_Prepare(NULL,&p)==MINI_ADC_INVALID&&!p.valid);
+  assert(MiniAdc_Prepare(&c,NULL)==MINI_ADC_INVALID);
+  const MiniAdcConfig bad[]={
+    {.vdda_mv=2399,.gain_mv_per_a=150,.zero={2048,2048,2048},.polarity=1},
+    {.vdda_mv=3601,.gain_mv_per_a=150,.zero={2048,2048,2048},.polarity=1},
+    {.vdda_mv=3300,.gain_mv_per_a=151,.zero={2048,2048,2048},.polarity=1},
+    {.vdda_mv=3300,.gain_mv_per_a=150,.zero={2048,2048,2048},.polarity=0},
+    {.vdda_mv=3300,.gain_mv_per_a=150,.zero={1023,2048,2048},.polarity=1},
+    {.vdda_mv=3300,.gain_mv_per_a=150,.zero={2048,3073,2048},.polarity=1},
+  };
+  for(unsigned i=0;i<sizeof(bad)/sizeof(bad[0]);i++)
+  {p=(MiniAdcPrepared){.valid=1};assert(MiniAdc_Prepare(&bad[i],&p)==MINI_ADC_CONFIG);
+   assert(!p.valid&&!p.current_mult&&!p.current_den&&!p.bus_mult);}
+  assert(MiniAdc_Prepare(&c,&p)==MINI_ADC_OK);
+  MiniAdcSample out={.ma={1,2,3},.bus_mv=4};
+  assert(MiniAdc_ConvertPrepared(NULL,x,&out)==MINI_ADC_INVALID);
+  assert(out.ma[0]==0&&out.ma[1]==0&&out.ma[2]==0&&!out.bus_mv);
+  assert(MiniAdc_ConvertPrepared(&p,NULL,&out)==MINI_ADC_INVALID);
+  assert(out.ma[0]==0&&out.ma[1]==0&&out.ma[2]==0&&!out.bus_mv);
+  for(unsigned channel=0;channel<4;channel++)
+  {
+    x[0]=x[1]=x[2]=x[3]=2048;x[channel]=0;out=(MiniAdcSample){.ma={1,2,3},.bus_mv=4};
+    assert(MiniAdc_ConvertPrepared(&p,x,&out)==MINI_ADC_CLIPPED);
+    assert(out.ma[0]==0&&out.ma[1]==0&&out.ma[2]==0&&!out.bus_mv);
+    x[channel]=4095;assert(MiniAdc_ConvertPrepared(&p,x,&out)==MINI_ADC_CLIPPED);
+    x[channel]=4096;assert(MiniAdc_ConvertPrepared(&p,x,&out)==MINI_ADC_COUNT_RANGE);
+    assert(out.ma[0]==0&&out.ma[1]==0&&out.ma[2]==0&&!out.bus_mv);
+  }
+  p.valid=0;assert(MiniAdc_ConvertPrepared(&p,x,&out)==MINI_ADC_CONFIG);
+}
+
 int main(void)
 {
   nominal_and_polarity();
   gain_and_boundary();
   calibrate();
   invalid_clears_output();
+  prepared_matches_reference_exhaustively();
+  prepared_rejects_bad_config_and_counts();
   puts("mini_adc tests passed");
   return 0;
 }

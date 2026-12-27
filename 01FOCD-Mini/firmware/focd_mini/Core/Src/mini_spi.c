@@ -66,12 +66,12 @@ static MiniSpiResult configure_mode(uint16_t cs, bool idle_high)
   hspi1.Init.CLKPolarity = idle_high ? SPI_POLARITY_HIGH : SPI_POLARITY_LOW;
   hspi1.Init.CLKPhase = idle_high ? SPI_PHASE_1EDGE : SPI_PHASE_2EDGE;
   hspi1.Init.DataSize = enc ? SPI_DATASIZE_8BIT : SPI_DATASIZE_16BIT;
-  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16;
+  hspi1.Init.BaudRatePrescaler = enc ? SPI_BAUDRATEPRESCALER_8 : SPI_BAUDRATEPRESCALER_16;
   if (HAL_SPI_Init(&hspi1) != HAL_OK) return MINI_SPI_CONFIG;
   __HAL_SPI_ENABLE(&hspi1);
   guard_time();
   const uint32_t expected = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI | SPI_CR1_SPE |
-                            SPI_BAUDRATEPRESCALER_16 |
+                            (enc ? SPI_BAUDRATEPRESCALER_8 : SPI_BAUDRATEPRESCALER_16) |
                             (idle_high ? SPI_CR1_CPOL : SPI_CR1_CPHA) |
                             (enc ? 0U : SPI_CR1_DFF);
   if (SPI1->CR1 != expected || ((GPIOB->IDR & GPIO_PIN_3) != 0U) != idle_high)
@@ -138,14 +138,17 @@ MiniSpiResult MiniSpi_StreamBegin(void)
   return MINI_SPI_OK;
 }
 
-/* 4.5 MHz, three 8-bit transfers. Keep both time and polling bounded even
+/* Encoder-only 9 MHz (MT6701 minimum period 64 ns), three 8-bit transfers.
+ * Driver accesses retain 4.5 MHz. Keep time and polling bounded even
  * if clocks stop. CS high before returning, including a stalled peripheral. */
 MiniSpiResult MiniSpi_StreamRead(uint8_t rx[3])
 {
   if (!streaming || bus != ACTIVE || !rx) return MINI_SPI_UNSAFE;
   if (stream_error != MINI_SPI_OK) return stream_error;
-  if (!pins_match(CS_BOTH) || !idle() || (SPI1->CR1 & (SPI_CR1_DFF | SPI_CR1_CPOL)) ||
-      !(SPI1->CR1 & SPI_CR1_SPE)) return stream_error = MINI_SPI_CONFIG;
+  const uint32_t mask=SPI_CR1_DFF|SPI_CR1_CPOL|SPI_CR1_CPHA|SPI_CR1_SPE|SPI_CR1_LSBFIRST|SPI_CR1_BR;
+  const uint32_t expected=SPI_CR1_CPHA|SPI_CR1_SPE|SPI_BAUDRATEPRESCALER_8;
+  if (!pins_match(CS_BOTH) || !idle() || (SPI1->CR1&mask)!=expected)
+    return stream_error = MINI_SPI_CONFIG;
 #ifdef FOCD_MOTION
   /* Both slaves have been deselected since the preceding 50 us frame.
    * R4 pulls the shared MISO high; a low bus cannot qualify a zero angle. */

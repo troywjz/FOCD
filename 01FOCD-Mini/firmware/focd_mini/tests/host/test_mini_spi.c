@@ -23,11 +23,13 @@ static struct {
 #undef GPIOB
 #undef SPI1
 #undef __NOP
+#undef __DSB
 #undef __HAL_RCC_SPI1_IS_CLK_ENABLED
 #define GPIOA (&a)
 #define GPIOB (&b)
 #define SPI1 (&spi)
 #define __NOP() (++sim.cycles)
+#define __DSB() ((void)0)
 #define __get_IPSR() sim.isr
 #define __get_PRIMASK() sim.masked
 #define __get_BASEPRI() 0U
@@ -68,7 +70,8 @@ HAL_StatusTypeDef HAL_SPI_Init(SPI_HandleTypeDef *h)
   assert(h == &hspi1 && a.IDR == CS_BOTH && a.ODR == CS_BOTH);
   assert(sim.cycles - sim.last_edge >= 72U);
   if (++sim.configs == sim.init_fail) return HAL_ERROR;
-  assert(h->Init.BaudRatePrescaler == SPI_BAUDRATEPRESCALER_16);
+  assert(h->Init.BaudRatePrescaler == (h->Init.DataSize==SPI_DATASIZE_8BIT ?
+       SPI_BAUDRATEPRESCALER_8 : SPI_BAUDRATEPRESCALER_16));
   spi.CR1 = h->Init.Mode | h->Init.NSS | h->Init.DataSize | h->Init.CLKPhase |
             h->Init.CLKPolarity | h->Init.BaudRatePrescaler | h->Init.FirstBit;
   b.IDR = (h->Init.CLKPolarity == SPI_POLARITY_HIGH) ^ sim.bad_clock ? GPIO_PIN_3 : 0U;
@@ -291,6 +294,17 @@ static void test_sync_driver(void)
 
 int main(void)
 {
+  fixture();
+  assert(MiniSpi_StreamBegin()==MINI_SPI_OK);
+  assert((SPI1->CR1&SPI_CR1_BR)==SPI_BAUDRATEPRESCALER_8);
+  assert(MiniSpi_StreamEnd()==MINI_SPI_OK);
+  assert((SPI1->CR1&SPI_CR1_BR)==SPI_BAUDRATEPRESCALER_16);
+  fixture();
+  assert(MiniSpi_StreamBegin()==MINI_SPI_OK);
+  SPI1->CR1=(SPI1->CR1&~SPI_CR1_BR)|SPI_BAUDRATEPRESCALER_16;
+  uint8_t rx[3];
+  assert(MiniSpi_StreamRead(rx)==MINI_SPI_CONFIG);
+  assert(MiniSpi_StreamEnd()==MINI_SPI_CONFIG);
   test_sync_driver();
   test_por_gate();
   test_normal();

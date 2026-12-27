@@ -1,4 +1,5 @@
 #include "mini_foc.h"
+#include "motion_export.h"
 
 /* Quarter-wave table: round(32767 * sin(i*pi/128)), with 8-bit interpolation. */
 static const int16_t sine[65] = {
@@ -13,7 +14,7 @@ static const int16_t sine[65] = {
   32767,
 };
 
-int32_t MiniFoc_SinQ15(uint16_t phase)
+MOTION_FASTCODE int32_t MiniFoc_SinQ15(uint16_t phase)
 {
   unsigned x = phase & 0x3FFFU;
   if (phase & 0x4000U) x = 16384U - x;
@@ -59,6 +60,14 @@ MiniFocResult MiniFoc_Init(MiniFoc *ctl, const MiniFocConfig *cfg)
   ctl->cfg = c;
   ctl->state = MINI_FOC_OK;
   return MINI_FOC_OK;
+}
+
+bool MiniFoc_ResetWindow(MiniFoc *ctl)
+{
+  if(!ctl || ctl->state!=MINI_FOC_OK)return false;
+  ctl->integral_q12[0]=ctl->integral_q12[1]=0;
+  ctl->started=false;ctl->input_mode=MINI_FOC_INPUT_NONE;
+  return true;
 }
 
 static MiniFocResult validate(const MiniFoc *ctl, const MiniFocInput *in,
@@ -189,7 +198,7 @@ static MiniFocResult mode_check(MiniFoc *ctl, MiniFocInputMode mode)
   return MINI_FOC_OK;
 }
 
-static MiniFocResult calculate(MiniFoc *ctl, const MiniFocInput *in,
+static MOTION_FASTCODE MiniFocResult calculate(MiniFoc *ctl, const MiniFocInput *in,
                                MiniFocOutput *out, uint16_t phase,
                                bool mechanical, bool voltage, int32_t vd, int32_t vq)
 {
@@ -200,7 +209,8 @@ static MiniFocResult calculate(MiniFoc *ctl, const MiniFocInput *in,
   if (result != MINI_FOC_OK) return trip(ctl, result);
 
   const MiniFocConfig *c = &ctl->cfg;
-  MiniFocOutput next={0};
+  MiniFocOutput next;
+  next.saturated=false; /* Every other field is assigned before publication. */
   if (mechanical)
   {
     const int32_t angle = ((int32_t)in->angle_count - c->zero_count) * c->direction;
@@ -218,7 +228,8 @@ static MiniFocResult calculate(MiniFoc *ctl, const MiniFocInput *in,
 
   /* 假定 CC4 在下数时触发，保留三通道采样、转换及额外保护时间。 */
   const int32_t bus = (int32_t)in->adc.bus_mv;
-  const int32_t top = MINI_FOC_CC4 - MINI_FOC_ADC_TICKS - c->guard_ticks;
+  int32_t top = MINI_FOC_CC4 - MINI_FOC_ADC_TICKS - c->guard_ticks;
+  if(top>(int32_t)MINI_FOC_COMPARE_MAX)top=MINI_FOC_COMPARE_MAX;
   const int32_t span = 2*top - (int32_t)MINI_FOC_ARR - 2;
   const int32_t linear_mv = (bus * span / (int32_t)MINI_FOC_ARR) * 18918 / 32768;
   const int32_t limit = linear_mv < c->max_voltage_mv ? linear_mv : c->max_voltage_mv;
