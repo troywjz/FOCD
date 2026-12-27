@@ -1,3 +1,4 @@
+#include "motion_export.h"
 #include "motion_board.h"
 #include "bench_safety.h"
 #include "current_sync.h"
@@ -8,8 +9,8 @@
 #include <string.h>
 
 extern ADC_HandleTypeDef hadc1;
-volatile MotionCommission motion_installation;
-volatile MotionBoardReport motion_board_report={.version=1};
+MOTION_SWDEXPORT volatile MotionCommission motion_installation;
+MOTION_SWDEXPORT volatile MotionBoardReport motion_board_report={.version=1};
 _Static_assert(sizeof(MotionCommission)==120,"installation ABI");
 _Static_assert(sizeof(MotionBoardReport)==64,"board telemetry ABI");
 
@@ -38,7 +39,19 @@ static volatile uint32_t tim2_high;
 static volatile uint32_t last_main_us;
 static uint32_t zero_count,active_seq,last_bus_us,last_capture_us,startup_tick;
 static bool owns_control,stream_open,stream_close_pending,runtime_ready,guard_initialized;
-static bool bus_pending,guard_fatal;
+static bool bus_pending,bus_dma_claimed,guard_fatal;
+static volatile uint32_t bus_dma_raw;
+
+#ifndef MOTION_BOARD_BUS_DMA_RAW
+#define MOTION_BOARD_BUS_DMA_RAW bus_dma_raw
+#endif
+#ifndef MOTION_BOARD_DMA_CLEAR
+#define MOTION_BOARD_DMA_CLEAR(flags) (DMA1->IFCR=(flags))
+#endif
+
+enum { DMA_BUS_FLAGS=DMA_IFCR_CGIF1, DMA_BUS_ERROR=DMA_ISR_TEIF1,
+       DMA_BUS_DONE=DMA_ISR_TCIF1 };
+#define MOTION_BUS_DMA_CCR (DMA_CCR_MSIZE_1|DMA_CCR_PSIZE_1|DMA_CCR_PL_1)
 
 static uint32_t timer_us(void)
 {
@@ -69,6 +82,13 @@ static bool running_highz(void)
   return bridge_highz() && !(GPIOA->ODR&DRV_OFF_Pin) &&
          !(GPIOA->IDR&DRV_OFF_Pin);
 }
+static bool dma_channel1_available(void)
+{
+  if(bus_dma_claimed)return true;
+  __HAL_RCC_DMA1_CLK_ENABLE();
+  return !DMA1_Channel1->CCR && !DMA1_Channel1->CNDTR &&
+         !DMA1_Channel1->CPAR && !DMA1_Channel1->CMAR;
+}
 static bool watchdog_ok(const IWDG_HandleTypeDef *w)
 {
   return w && w->Instance==IWDG && w->Init.Prescaler==IWDG_PRESCALER_64 &&
@@ -79,7 +99,17 @@ static bool watchdog_ok(const IWDG_HandleTypeDef *w)
 static void stop_sampling(void)
 {
   CLEAR_BIT(ADC1->CR1,ADC_CR1_JEOCIE);
-  CLEAR_BIT(ADC1->CR2,ADC_CR2_JEXTTRIG);
+  CLEAR_BIT(ADC1->CR2,ADC_CR2_JEXTTRIG|ADC_CR2_DMA);
+  if(bus_dma_claimed)
+  {
+    DMA1_Channel1->CCR=0U;
+    DMA1_Channel1->CNDTR=0U;
+    DMA1_Channel1->CPAR=0U;
+    DMA1_Channel1->CMAR=0U;
+    MOTION_BOARD_DMA_CLEAR(DMA_BUS_FLAGS);
+    bus_dma_claimed=false;
+  }
+  bus_pending=false;
   if(__HAL_RCC_TIM2_IS_CLK_ENABLED())CLEAR_BIT(TIM2->DIER,TIM_DIER_CC1IE);
   /* Establish the off predicate before DRV_OFF creates an EXTI falling edge. */
   MOTION_BOARD_GPIO_CLEAR(GPIOA,PWM_UL_Pin);
@@ -182,6 +212,20 @@ static void configure_timers(void)
 static bool configure_sampling(void)
 {
   if(!isolated())return false;
+  /* ADC1 regular conversions own DMA1 channel 1 in this board configuration.
+   * One halfword transfer per bus sample carries freshness independently of
+   * ADC_SR_EOC, which is shared by regular and injected conversions. */
+  __HAL_RCC_DMA1_CLK_ENABLE();
+  if(!bus_dma_claimed &&
+     (DMA1_Channel1->CCR || DMA1_Channel1->CNDTR ||
+      DMA1_Channel1->CPAR || DMA1_Channel1->CMAR))return false;
+  DMA1_Channel1->CCR=0U;
+  MOTION_BOARD_DMA_CLEAR(DMA_BUS_FLAGS);
+  DMA1_Channel1->CPAR=(uint32_t)(uintptr_t)&ADC1->DR;
+  DMA1_Channel1->CMAR=(uint32_t)(uintptr_t)&MOTION_BOARD_BUS_DMA_RAW;
+  DMA1_Channel1->CNDTR=1U;
+  DMA1_Channel1->CCR=MOTION_BUS_DMA_CCR;
+  bus_dma_claimed=true;
   /* UM1850 TIM initialization note: DIR is read-only in center alignment.
    * Calibration stops while counting down. Reset only the inhibited TIM1
    * peripheral before rebuilding its configuration and repetition phase. */
@@ -212,7 +256,7 @@ static bool configure_sampling(void)
   ADC1->JSQR=(2U<<ADC_JSQR_JL_Pos)|(1U<<ADC_JSQR_JSQ3_Pos)|(2U<<ADC_JSQR_JSQ4_Pos);
   ADC1->SQR1=0;ADC1->SQR2=0;ADC1->SQR3=3;
   ADC1->CR2=ADC_CR2_ADON|ADC_CR2_TSVREFE|ADC_CR2_EXTSEL|ADC_CR2_EXTTRIG |
-              ADC_EXTERNALTRIGINJECCONV_T1_TRGO|ADC_CR2_JEXTTRIG;
+              ADC_EXTERNALTRIGINJECCONV_T1_TRGO|ADC_CR2_JEXTTRIG|ADC_CR2_DMA;
   HAL_Delay(1);
   ADC1->SR=0;
   HAL_NVIC_ClearPendingIRQ(ADC1_2_IRQn);
@@ -224,7 +268,7 @@ static bool start_stream(MotionBoardState next)
 {
   configure_timers();
   if(!configure_sampling())return false;
-  if(!runtime_config.encoderless)
+  if(!runtime_config.encoderless || runtime_config.sensor_tracking)
   {
     if(MiniSpi_StreamBegin()!=MINI_SPI_OK)return false;
     stream_open=true;
@@ -280,6 +324,7 @@ static bool sampling_health(uint32_t state)
      !(TIM3->CR1&TIM_CR1_CEN) || TIM2->PSC!=71U || TIM2->ARR!=65535U ||
      !(TIM2->CR1&TIM_CR1_CEN) || !(TIM2->DIER&TIM_DIER_CC1IE) ||
      !(ADC1->CR1&ADC_CR1_JEOCIE) || !(ADC1->CR2&ADC_CR2_JEXTTRIG) ||
+     !(ADC1->CR2&ADC_CR2_DMA) || !__HAL_RCC_DMA1_IS_CLK_ENABLED() ||
      (ADC1->CR2&ADC_CR2_JEXTSEL)!=ADC_EXTERNALTRIGINJECCONV_T1_TRGO ||
      ADC1->JSQR!=((2U<<ADC_JSQR_JL_Pos)|(1U<<ADC_JSQR_JSQ3_Pos)|(2U<<ADC_JSQR_JSQ4_Pos)) ||
      (GPIOA->ODR&DRV_OFF_Pin) || (GPIOA->IDR&DRV_OFF_Pin) ||
@@ -295,6 +340,7 @@ static bool sampling_health(uint32_t state)
 void MotionBoard_Init(void)
 {
   Drive_ForceOff();
+  bus_pending=bus_dma_claimed=false;bus_dma_raw=0U;
   owns_control=stream_open=stream_close_pending=runtime_ready=guard_initialized=guard_fatal=false;
   motion_installation=(MotionCommission){0};
   motion_board_report=(MotionBoardReport){.version=1,.state=MOTION_BOARD_IDLE};
@@ -302,11 +348,12 @@ void MotionBoard_Init(void)
 bool MotionBoard_OwnsControl(void){return owns_control;}
 void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
 {
+  MotionEndpoint_Publish(); /* One bounded telemetry group, never in ADC IRQ. */
   if(!owns_control)
   {
-    MotionEndpoint_Publish();
     uint32_t request=motion_board_report.request;
-    if(request!=MOTION_BOARD_REQUEST && request!=MOTION_BOARD_ENCODERLESS_REQUEST)return;
+    if(request!=MOTION_BOARD_REQUEST && request!=MOTION_BOARD_ENCODERLESS_REQUEST &&
+       request!=MOTION_BOARD_SENSOR_CAL_REQUEST)return;
     motion_board_report.request=0;
     owns_control=true;startup_tick=now_ms;
     motion_board_report.state=MOTION_BOARD_PRECHECK;
@@ -315,9 +362,12 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
        HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_ADC)!=12000000U ||
        __get_PRIMASK() || __get_BASEPRI() || __get_FAULTMASK())
     {set_fault(1);return;}
+    if(!dma_channel1_available()){set_fault(22);return;}
     if(!watchdog_ok(watchdog)){set_fault(2);return;}
-    if(request==MOTION_BOARD_ENCODERLESS_REQUEST)encoderless_defaults();
+    if(request==MOTION_BOARD_ENCODERLESS_REQUEST || request==MOTION_BOARD_SENSOR_CAL_REQUEST)
+      encoderless_defaults();
     else if(!copy_installation()){set_fault(3);return;}
+    if(request==MOTION_BOARD_SENSOR_CAL_REQUEST)runtime_config.sensor_tracking=true;
     if(!read_supply()){set_fault(4);return;}
     uint32_t before[9],after[9];
     MiniSpiResult spi=MiniSpi_SyncDriver(before,after);
@@ -354,7 +404,6 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
       stream_open=stream_close_pending=false;
     }
     if(runtime_ready){MotionEndpoint_Step(NULL);runtime_ready=false;}
-    MotionEndpoint_Publish();
     /* If startup failed before TIM2 existed, M1 continues inhibited supervision. */
     if(!guard_initialized)
     {
@@ -388,6 +437,51 @@ static bool refresh_deadline(uint32_t now)
   TIM2->CCR1=(uint16_t)(TIM2->CNT+200U);
   return true;
 }
+static void service_bus_dma(uint32_t now)
+{
+  if(!bus_pending)return;
+  const uint32_t flags=DMA1->ISR;
+  if(flags&DMA_BUS_ERROR)
+  {
+    set_fault(22U);
+    return;
+  }
+  if(flags&DMA_BUS_DONE)
+  {
+    if(DMA1_Channel1->CNDTR!=0U ||
+       (DMA1_Channel1->CCR&~DMA_CCR_EN)!=MOTION_BUS_DMA_CCR ||
+       DMA1_Channel1->CPAR!=(uint32_t)(uintptr_t)&ADC1->DR ||
+       DMA1_Channel1->CMAR!=(uint32_t)(uintptr_t)&MOTION_BOARD_BUS_DMA_RAW)
+    {
+      set_fault(22U);
+      return;
+    }
+    CLEAR_BIT(DMA1_Channel1->CCR,DMA_CCR_EN);
+    const uint32_t value=MOTION_BOARD_BUS_DMA_RAW;
+    if(value>4095U)
+    {
+      set_fault(22U);
+      return;
+    }
+    motion_board_report.vbat_raw=value;
+    last_bus_us=now;
+    motion_board_report.vbat_mv=(value*runtime_config.adc.vdda_mv*13U+2047U)/4095U;
+    bus_pending=false;
+    MOTION_BOARD_DMA_CLEAR(DMA_BUS_FLAGS);
+  }
+}
+static void start_bus_dma(void)
+{
+  /* Clearing EOC discards any earlier conversion status. DMA TC below is the
+   * only event that publishes a new bus reading. */
+  MOTION_BOARD_ADC_CLEAR(ADC_SR_EOC);
+  MOTION_BOARD_DMA_CLEAR(DMA_BUS_FLAGS);
+  ADC1->SQR3=3U;
+  DMA1_Channel1->CNDTR=1U;
+  DMA1_Channel1->CCR|=DMA_CCR_EN;
+  bus_pending=true;
+  SET_BIT(ADC1->CR2,ADC_CR2_SWSTART);
+}
 void MotionBoard_AdcIRQ(void)
 {
   if(!(ADC1->SR&ADC_SR_JEOC))return;
@@ -396,17 +490,15 @@ void MotionBoard_AdcIRQ(void)
   const bool down=(TIM1->CR1&TIM_CR1_DIR)!=0,update=(TIM1->SR&TIM_SR_UIF)!=0;
   const uint16_t raw[3]={(uint16_t)ADC1->JDR1,(uint16_t)ADC1->JDR2,(uint16_t)ADC1->JDR3};
   const uint32_t state=motion_board_report.state;
-  if(ADC1->SR&ADC_SR_EOC)
-  {
-    uint32_t value=MOTION_BOARD_READ_ADC();
-    if(bus_pending)
-    {
-      motion_board_report.vbat_raw=value;last_bus_us=now;bus_pending=false;
-      motion_board_report.vbat_mv=(value*runtime_config.adc.vdda_mv*13U+2047U)/4095U;
-    }
-  }
   MOTION_BOARD_ADC_CLEAR(ADC_SR_JEOC);
+  service_bus_dma(now);
+  if(motion_board_report.state==MOTION_BOARD_FAULT)return;
   if(state!=MOTION_BOARD_ZERO_CAPTURE && state!=MOTION_BOARD_ACTIVE)return;
+  /* Start immediately after clearing this injected completion. This leaves
+   * the regular conversion most of the 50 us frame to finish before the next
+   * injected sequence can share ADC_SR_EOC. */
+  if(state==MOTION_BOARD_ACTIVE && !bus_pending && ((active_seq+1U)%BUS_REFRESH_FRAMES)==0U)
+    start_bus_dma();
   const bool previous=cadence.seen;
   if(!MotionCadence_Begin(&cadence,entry,true,down,update,phase) ||
      (previous && (now-last_capture_us<48U || now-last_capture_us>52U)))
@@ -435,10 +527,10 @@ void MotionBoard_AdcIRQ(void)
      motion_board_report.vbat_mv<runtime_config.foc.min_bus_mv ||
      motion_board_report.vbat_mv>runtime_config.foc.max_bus_mv)
   {set_fault(18);return;}
-  if(!MotionPwm_SampleBegin() ||
+  if(!MotionPwm_SampleBeginAt(entry,(uint16_t)phase,down,update) ||
      !MotionPwm_SetDeadline(entry,(uint16_t)cadence.budget)){set_fault(11);return;}
   uint8_t ssi[3]={0};
-  if(!runtime_config.encoderless)
+  if(!runtime_config.encoderless || runtime_config.sensor_tracking)
   {
     MiniSpiResult spi=MiniSpi_StreamRead(ssi);
     if(spi!=MINI_SPI_OK){motion_board_report.spi_result=spi;set_fault(12);return;}
@@ -449,16 +541,12 @@ void MotionBoard_AdcIRQ(void)
     .ssi={ssi[0],ssi[1],ssi[2]},.fresh=true,.driver_ok=true,.calibration_valid=true,
     .ssi_idle_high=true}; /* MiniSpi_StreamRead verified the deselected bus. */
   MotionEndpoint_Step(&input);
+  const bool frame_complete=MotionPwm_FrameComplete();
+  const uint16_t finish=(uint16_t)TIM3->CNT;
   if(motion_endpoint_report.state==ENDPOINT_FAULT ||
-     !MotionCadence_End(&cadence,(uint16_t)TIM3->CNT,
-          (TIM1->SR&TIM_SR_UIF)!=0,(ADC1->SR&ADC_SR_JEOC)!=0))
-  {set_fault(13);return;}
-  if((active_seq%BUS_REFRESH_FRAMES)==0 && !bus_pending)
-  {
-    ADC1->SQR3=3;
-    SET_BIT(ADC1->CR2,ADC_CR2_SWSTART);
-    bus_pending=true;
-  }
+     !MotionCadence_EndCommitted(&cadence,finish,
+          (TIM1->SR&TIM_SR_UIF)!=0,(ADC1->SR&ADC_SR_JEOC)!=0,frame_complete))
+  {motion_board_report.max_cycles=cadence.max_body;set_fault(13);return;}
   ++motion_board_report.frames;
   motion_board_report.max_cycles=cadence.max_body;
   motion_board_report.cadence_min=cadence.min_period;
