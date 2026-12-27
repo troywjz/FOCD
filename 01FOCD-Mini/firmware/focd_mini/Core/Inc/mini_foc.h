@@ -30,12 +30,19 @@ typedef enum {
   MINI_FOC_RESIDUAL, MINI_FOC_REFERENCE, MINI_FOC_WINDOW
 } MiniFocResult;
 
+typedef enum {
+  MINI_FOC_INPUT_NONE, MINI_FOC_INPUT_MECHANICAL,
+  MINI_FOC_INPUT_ELECTRICAL, MINI_FOC_INPUT_VOLTAGE
+} MiniFocInputMode;
+
 typedef struct {
   MiniFocConfig cfg;
   MiniFocResult state;
   int32_t integral_q12[2];
   uint32_t last_seq;
   uint16_t last_count;
+  uint16_t last_phase;
+  MiniFocInputMode input_mode;
   bool started;
 } MiniFoc;
 
@@ -60,5 +67,14 @@ int32_t MiniFoc_SinQ15(uint16_t phase);
 MiniFocResult MiniFoc_Init(MiniFoc *ctl, const MiniFocConfig *cfg);
 /* Faults latch until explicit reinitialization. Discard output unless OK. */
 MiniFocResult MiniFoc_Step(MiniFoc *ctl, const MiniFocInput *in, MiniFocOutput *out);
+/* Commanded electrical phase; shares current protection, PI and SVPWM math.
+ * This is a software command frame and does not report mechanical feedback. */
+MiniFocResult MiniFoc_StepElectrical(MiniFoc *ctl, const MiniFocInput *in,
+                                     uint16_t commanded_phase, MiniFocOutput *out);
+/* Direct bounded voltage vector for offline phase probes. Current trips and
+ * sampling-window checks remain active; call Init before changing control mode. */
+MiniFocResult MiniFoc_VoltageElectrical(MiniFoc *ctl, const MiniFocInput *in,
+                                        uint16_t phase, int32_t vd_mv, int32_t vq_mv,
+                                        MiniFocOutput *out);
 
 #endif

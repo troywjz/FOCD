@@ -1,0 +1,119 @@
+#include "encoderless.h"
+#include <limits.h>
+#include <string.h>
+
+volatile EncoderlessReport encoderless_report;
+volatile int32_t encoderless_matrix[ENCODERLESS_MATRIX_WORDS];
+static const uint16_t phases[6] = {0U,32768U,21845U,54613U,43690U,10922U};
+static void clear_command(EncoderlessCommand *o) { if (o) *o=(EncoderlessCommand){0}; }
+static void trip(Encoderless *e, EncoderlessFault f) {
+  if (e->fault == ENCODERLESS_FAULT_NONE) e->fault=f;
+  e->state=ENCODERLESS_FAULT; e->qualified=false;
+}
+void Encoderless_Init(Encoderless *e) { if(e) memset(e,0,sizeof(*e)); }
+bool Encoderless_StartProbe(Encoderless *e,uint16_t mv) {
+  if(!e || e->fault!=ENCODERLESS_FAULT_NONE || mv<100U || mv>200U) { if(e && e->fault==ENCODERLESS_FAULT_NONE) trip(e,ENCODERLESS_FAULT_CONFIG); return false; }
+  e->state=ENCODERLESS_PROBING; e->qualified=false; e->counter=0; e->probe_stage=0; e->probe_voltage_mv=mv;
+  memset(e->probe_sum,0,sizeof(e->probe_sum)); memset(e->matrix,0,sizeof(e->matrix)); e->peak_ma=0; e->primary_min_ma=0; e->primary_max_ma=0; e->common_sign=0; return true;
+}
+static bool evaluate(Encoderless *e) {
+  int32_t delta[3][3]; int32_t magnitude[3][3]; int primary[3]; int common=0;
+  int32_t maxp=0,minp=INT_MAX;
+  for(unsigned row=0;row<6;row++) for(unsigned ph=0;ph<3;ph++) e->matrix[row*3U+ph]=(int32_t)(e->probe_sum[row][ph]/20);
+  for(unsigned l=0;l<3;l++) {
+    int best=0,bestidx=-1; int32_t vals[3];
+    for(unsigned p=0;p<3;p++) {
+      int64_t d=((int64_t)e->matrix[(2*l)*3+p]-e->matrix[(2*l+1)*3+p])/2;
+      if(d>INT32_MAX || d<INT32_MIN) { trip(e,ENCODERLESS_FAULT_BALANCE); return false; }
+      delta[l][p]=(int32_t)d; magnitude[l][p]=(int32_t)(d<0?-d:d); vals[p]=(int32_t)d;
+      if(magnitude[l][p]>best) {best=magnitude[l][p];bestidx=(int)p;}
+    }
+    if(best<12) {trip(e,ENCODERLESS_FAULT_LOW_SIGNAL);return false;}
+    for(unsigned p=0;p<3;p++) if((int)p!=bestidx) {
+      int32_t lo=best/5,hi=(best*4)/5;
+      if((int64_t)vals[p]*delta[l][bestidx]>=0) {trip(e,ENCODERLESS_FAULT_SIGN);return false;}
+      if(magnitude[l][p]<lo || magnitude[l][p]>hi) {trip(e,ENCODERLESS_FAULT_BALANCE);return false;}
+    }
+    primary[l]=bestidx; int s=delta[l][bestidx]>0?1:-1;
+    if(common && common!=s) {trip(e,ENCODERLESS_FAULT_SIGN);return false;} common=s;
+    if(best>maxp) maxp=best;
+    if(best<minp) minp=best;
+  }
+  if(primary[0]==primary[1]||primary[0]==primary[2]||primary[1]==primary[2]) {trip(e,ENCODERLESS_FAULT_DUPLICATE);return false;}
+  for(unsigned l=0;l<3;l++) {
+    int64_t residual=(int64_t)delta[l][0]+delta[l][1]+delta[l][2];
+    if(residual<0) residual=-residual;
+    if(residual>30) {trip(e,ENCODERLESS_FAULT_BALANCE);return false;}
+  }
+  if((int64_t)maxp>2LL*minp) {trip(e,ENCODERLESS_FAULT_GAIN_SKEW);return false;}
+  for(unsigned l=0;l<3;l++) {e->order[l]=(uint8_t)primary[l];e->polarity[l]=(int8_t)common;}
+  e->common_sign=(int8_t)common; e->primary_min_ma=minp;e->primary_max_ma=maxp;e->qualified=true;e->state=ENCODERLESS_QUALIFIED;return true;
+}
+bool Encoderless_ProbeStep(Encoderless *e,const int32_t raw[3],EncoderlessCommand *o) {
+  clear_command(o); if(!e||!raw||!o||e->state!=ENCODERLESS_PROBING)return false;
+  int64_t residual=0;
+  for(unsigned p=0;p<3;p++) {
+    int64_t a=raw[p],mag=a<0?-a:a;
+    if(mag>e->peak_ma)e->peak_ma=(int32_t)mag;
+    if(mag>150){trip(e,ENCODERLESS_FAULT_CURRENT);return false;}
+    residual+=a;
+  }
+  if(residual<0) residual=-residual;
+  if(residual>30){trip(e,ENCODERLESS_FAULT_CURRENT);return false;}
+  uint32_t local=e->counter%240U; unsigned st=e->counter/240U; e->probe_stage=(uint8_t)st;
+  o->phase=phases[st];o->voltage_mode=true;
+  if(local<40U){o->active=true;o->vd_mv=e->probe_voltage_mv;if(local>=20U)for(unsigned p=0;p<3;p++)e->probe_sum[st][p]+=raw[p];}
+  e->counter++;
+  if(e->counter>=ENCODERLESS_PROBE_TICKS){e->probe_stage=6U;o->active=false;o->done=true;return evaluate(e);}
+  return true;
+}
+bool Encoderless_StartRotate(Encoderless *e,int32_t mhz,uint16_t ma,uint32_t ms) {
+  if(!e||e->fault!=ENCODERLESS_FAULT_NONE||!e->qualified||mhz==0||mhz>ENCODERLESS_MAX_ELECTRICAL_MHZ||mhz<-ENCODERLESS_MAX_ELECTRICAL_MHZ||ma==0||ma>ENCODERLESS_MAX_DRIVE_MA||ms<500U||ms>ENCODERLESS_MAX_DURATION_MS){if(e&&e->fault==ENCODERLESS_FAULT_NONE)trip(e,ENCODERLESS_FAULT_CONFIG);return false;}
+  e->state=ENCODERLESS_ROTATING;e->counter=0;e->electrical_mhz=mhz;e->target_ma=ma;e->duration_ticks=ms*20U;e->align_ticks=5000U;e->ramp_ticks=5000U;e->stop_ticks=2000U;e->phase_accum=0;e->phase_remainder=0;return true;
+}
+bool Encoderless_RotateStep(Encoderless *e,EncoderlessCommand *o) {
+  clear_command(o);if(!e||!o||e->state!=ENCODERLESS_ROTATING)return false;
+  uint32_t t=e->counter++, total=e->duration_ticks;
+  o->voltage_mode=false;
+  if(t>=total-1U){e->state=ENCODERLESS_DONE;o->done=true;return true;}
+  uint32_t runend=total-e->stop_ticks;
+  if(t<e->align_ticks){o->phase=0;o->id_ref_ma=(int32_t)((uint64_t)e->target_ma*t/e->align_ticks);o->active=true;return true;}
+  uint32_t elapsed=t-e->align_ticks;
+  if(t<runend) {
+    uint32_t factor2=(elapsed<e->ramp_ticks)?(2U*elapsed+1U):(2U*e->ramp_ticks);
+    int64_t mag=e->electrical_mhz<0?-(int64_t)e->electrical_mhz:e->electrical_mhz;
+    uint64_t denominator=40000000ULL*e->ramp_ticks;
+    uint64_t numerator=(uint64_t)mag*4294967296ULL*factor2+e->phase_remainder;
+    uint32_t delta=(uint32_t)(numerator/denominator);
+    e->phase_remainder=numerator%denominator;
+    e->phase_accum += e->electrical_mhz<0?0U-delta:delta;
+  }
+  o->phase=(uint16_t)(e->phase_accum>>16);
+  o->id_ref_ma=(int32_t)e->target_ma;
+  if(t>=runend){uint32_t rem=total-t;o->id_ref_ma=(int32_t)((uint64_t)e->target_ma*rem/e->stop_ticks);}
+  o->active=true;return true;
+}
+void Encoderless_Map(const Encoderless *e,const MiniAdcSample *in,MiniAdcSample *out) {
+  if(!out) return;
+  if(!in) {*out=(MiniAdcSample){0};return;}
+  MiniAdcSample source=*in;
+  *out=source;
+  if(!e||!e->qualified)return;
+  for(unsigned l=0;l<3;l++) out->ma[l]=e->polarity[l]*source.ma[e->order[l]];
+}
+void Encoderless_Stop(Encoderless *e) { if(!e)return;if(e->fault!=ENCODERLESS_FAULT_NONE){e->state=ENCODERLESS_FAULT;return;} if(e->state==ENCODERLESS_ROTATING){e->state=e->qualified?ENCODERLESS_QUALIFIED:ENCODERLESS_IDLE;}else if(e->state==ENCODERLESS_PROBING){e->state=ENCODERLESS_IDLE;e->qualified=false;} }
+void Encoderless_Publish(const Encoderless *e,volatile EncoderlessReport *r,volatile int32_t m[18]) {
+  if(!e||!r||!m)return;
+  uint32_t g=r->generation+1U;if(!(g&1U))g++;r->generation=g;
+  r->magic=ENCODERLESS_REPORT_MAGIC;r->abi=ENCODERLESS_REPORT_ABI;r->state=e->state;r->fault=e->fault;r->qualified=e->qualified;
+  r->polarity=e->common_sign;
+  r->order_packed=(uint32_t)e->order[0]|((uint32_t)e->order[1]<<8)|((uint32_t)e->order[2]<<16);
+  r->counter=e->counter;r->phase=(int32_t)(e->phase_accum>>16);r->electrical_mhz=e->electrical_mhz;r->target_ma=e->target_ma;r->probe_stage=e->probe_stage;r->peak_ma=(uint32_t)e->peak_ma;r->primary_min_ma=e->primary_min_ma;r->primary_max_ma=e->primary_max_ma;
+  for(unsigned i=0;i<18;i++){m[i]=e->matrix[i];}
+  r->generation=g+1U;
+}
+
+
+
+
+
