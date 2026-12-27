@@ -53,7 +53,8 @@ def verify_symbols(text, variant, mode):
                     "MotionPwm_SetDeadline", "MotionGuard_Poll", "motion_upload", "motion_report",
                     "motion_installation", "motion_board_report", "MiniSpi_StreamRead",
                     "MiniSpi_SyncDriver", "HAL_ADCEx_Calibration_Start", "motion_snapshot",
-                    "MotionEndpoint_Publish", "motion_music_upload", "motion_music_report", "MotionMusic_Next"}
+                    "MotionEndpoint_Publish", "motion_music_upload", "motion_music_report", "MotionMusic_Next",
+                    "encoderless_report", "encoderless_matrix", "MiniFoc_StepElectrical", "MiniFoc_VoltageElectrical"}
         forbidden = names & {"CurrentSync_Poll", "BenchJog_Poll", "MotorPlayer_Poll",
                              "BoardCheck_Poll", "Shadow_Poll", "HAL_TIM_PWM_Start",
                              "HAL_FLASH_Program", "HAL_FLASHEx_Erase"}
@@ -66,7 +67,8 @@ def verify_symbols(text, variant, mode):
     forbidden = {n for n in names if re.search(
         r"^HAL_(TIM.*Start|ADC_Start|ADCEx_InjectedStart|CAN_Start|FLASH(Ex)?_(Program|Erase))", n)}
     forbidden |= names & {"MotionBoard_Init", "MotionEndpoint_Step", "motion_installation",
-                          "motion_upload", "motion_report", "motion_snapshot", "motion_music_upload", "motion_music_report"}
+                          "motion_upload", "motion_report", "motion_snapshot", "motion_music_upload", "motion_music_report",
+                          "encoderless_report", "encoderless_matrix"}
     if variant in ("sync", "live", "music", "brake", "jog", "field", "step", "sweep", "player"):
         required |= {"CurrentSync_Poll", "sync_report", "TIM2_IRQHandler", "HAL_SPI_TransmitReceive",
                      "HAL_ADCEx_Calibration_Start"}
@@ -179,7 +181,8 @@ def main():
                                           "motion_client_native", "motion_console", "motion_stlink", "motion_manifest",
                                           "motion_endpoint", "motion_commission", "motion_cadence", "motion_pwm", "motion_guard",
                                           "motion_board", "motion_profile", "motion_panel", "motion_prepare",
-                                          "encoder_stream", "motion_music", "music_runtime", "motion_music_host", "motion_snapshot_native")):
+                                          "encoder_stream", "motion_music", "music_runtime", "motion_music_host", "motion_snapshot_native", "motion_launcher",
+                                          "electrical_phase", "encoderless", "encoderless_control")):
         raise ValueError("required playback tests missing")
     print("\n".join(tests.strip().splitlines()[-3:]))
     digest = {}

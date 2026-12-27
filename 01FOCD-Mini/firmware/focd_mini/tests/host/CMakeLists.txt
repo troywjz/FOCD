@@ -150,7 +150,7 @@ if(Python3_Interpreter_FOUND)
         ${CMAKE_CURRENT_SOURCE_DIR}/test_motion_command.py $<TARGET_FILE:motion_packet_check>)
     add_test(NAME motor_lab COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/test_motor_lab.py $<TARGET_FILE:player_model> $<TARGET_FILE:song_trace>)
-    foreach(name motor_score diagnose_step player_menu alignment musicxml_events motion_console motion_stlink motion_manifest motion_panel motion_prepare motion_music_host encoderless_control)
+    foreach(name motor_score diagnose_step player_menu alignment musicxml_events motion_console motion_stlink motion_manifest motion_panel motion_prepare motion_music_host motion_launcher encoderless_control)
         add_test(NAME ${name} COMMAND ${Python3_EXECUTABLE} -B
                  ${CMAKE_CURRENT_SOURCE_DIR}/test_${name}.py -v)
     endforeach()
