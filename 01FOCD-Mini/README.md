@@ -8,7 +8,7 @@ Mini 将供电、主控和驱动集成在同一块板上。默认镜像保持驱
 
 ## Status / 状态
 
-**统一运动与 FOC 音乐候选镜像已集成** `FOCD_MOTION` 共用 ADC/SSI、20 kHz FOC/SVPWM、故障关断与看门狗，支持转矩电流、速度、位置、相对点动及曲谱流。ST-LINK 桌面面板提供这些模式，状态查询采用请求锁存快照，控制环持续运行。**59 组工作树回归通过，26 个 Debug/Release 镜像构建通过。** 用户提供的 Flower Dance 经四声部缩编后，2441 个事件已通过电脑客户端至真实 C 端点与 RL 模型的整曲验证，省略 48 个超出声部限制的起音。[接口、使用流程及实物验收条件](docs/motion_control.md) · [可编辑生命周期图](docs/motion_control.drawio)。本轮未连接实板或烧录，实际声音与持续转动待验收。
+**统一运动与 FOC 音乐候选镜像已集成并烧录** `FOCD_MOTION` 共用 ADC/SSI、20 kHz FOC/SVPWM、故障关断与看门狗，支持转矩电流、速度、位置、相对点动及曲谱流。ST-LINK 桌面面板提供这些模式，状态查询采用请求锁存快照。**60 组工作树回归通过，26 个 Debug/Release 镜像构建通过。** 2026-12-27 实板下载校验、默认关断寄存器、快照通信及主循环进度通过检查；ADC 估算 VDDA 3.250 V、母线 7.807 V。编码器 16/16 帧 CRC 正确、16/16 弱磁、13/16 失跟，停止在闭环出力前，保持 DRV_OFF 高。实际转动和音乐尚未测试。用户提供的 Flower Dance 四声部 2441 事件整曲模型通过，缩编省略 48 个起音。[接口、实测记录与后续验收](docs/motion_control.md) · [可编辑生命周期图](docs/motion_control.drawio)。
 
 **本轮离线交付** 支持本地 MusicXML 钢琴谱、八小节优先分段、整曲模拟试听和菜单 15 选段。菜单 16 增加了三相线拔下时的手转验收，独占本次启动。[支架计算图](docs/encoder_fixture.html) · [接线与改装](docs/encoder_rework.md) · [SimpleFOC 参考与故障复盘](docs/simplefoc_review.md)。
 
