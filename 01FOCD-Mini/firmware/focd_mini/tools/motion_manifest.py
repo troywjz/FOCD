@@ -25,7 +25,8 @@ def symbols(text):
 
 def board_symbols(text, upload, report):
     sizes={'motion_installation':120,'motion_board_report':64,'motion_snapshot':8,
-           'motion_music_upload':104,'motion_music_report':64}
+           'motion_music_upload':104,'motion_music_report':64,
+           'encoderless_report':64,'encoderless_matrix':72}
     found={}
     for row in text.splitlines():
         fields=row.split()
@@ -42,6 +43,9 @@ def board_symbols(text, upload, report):
     music={'motion_music_upload','motion_music_report'}
     if music.intersection(found) and not (music|{'motion_snapshot'}).issubset(found):
         raise ValueError('incomplete music snapshot interface')
+    electrical={'encoderless_report','encoderless_matrix'}
+    if electrical.intersection(found) and not (electrical|{'motion_snapshot'}).issubset(found):
+        raise ValueError('incomplete encoderless interface')
     regions=[(upload,32),(report,64),*((a,sizes[name]) for name,a in found.items())]
     for i,(a,n) in enumerate(regions):
         for b,m in regions[i+1:]:
@@ -54,6 +58,8 @@ def board_symbols(text, upload, report):
         result.update(snapshot=found['motion_snapshot'],snapshot_size=8)
     if music.issubset(found):
         result.update(music_upload=found['motion_music_upload'],music_report=found['motion_music_report'],music_abi=1)
+    if electrical.issubset(found):
+        result.update(encoderless_report=found['encoderless_report'],encoderless_matrix=found['encoderless_matrix'],encoderless_abi=1)
     return result
 
 

@@ -31,6 +31,8 @@ static void snapshot(void)
   motion_report.generation=generation+2U;
   motion_music_report.generation=generation;
   MotionMusic_Publish(&service.runtime.music,&motion_music_report);
+  encoderless_report.generation=generation;
+  Encoderless_Publish(&service.runtime.electrical,&encoderless_report,encoderless_matrix);
   atomic_thread_fence(memory_order_release);
   motion_snapshot.ack=request;
 }

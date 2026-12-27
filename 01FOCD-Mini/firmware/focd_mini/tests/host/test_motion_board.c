@@ -200,8 +200,33 @@ static void prepare(void)
   assert(motion_board_report.state==MOTION_BOARD_ACTIVE && running_highz());
   assert(timer_resets==2 && !(TIM1->CR1&TIM_CR1_DIR));
 }
+static void prepare_encoderless(void)
+{
+  encoder_fault=true; /* The physical sensor may be disconnected or weak. */
+  motion_board_report.request=MOTION_BOARD_ENCODERLESS_REQUEST;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_ZERO_CAPTURE && running_highz());
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50);
+  assert(motion_board_report.state==MOTION_BOARD_ZERO_ANALYZE && isolated());
+  MotionBoard_Poll(&watchdog,ticks);
+  for(unsigned i=0;i<25;i++){frame(50);MotionBoard_Poll(&watchdog,ticks);}
+  assert(motion_board_report.state==MOTION_BOARD_ACTIVE && running_highz());
+  assert(motion_report.capabilities==MOTION_CAP_ENCODERLESS && !motion_report.runtime_fault);
+}
 int main(void)
 {
+  fixture();prepare_encoderless();
+  MotionUpload denied={MOTION_COMMIT,91,1,MOT_OPENLOOP,(80<<16)|500,1000,1,0};
+  denied.check=MotionMailbox_Check(&denied);motion_upload=denied;
+  for(unsigned i=0;i<25 && motion_board_report.state!=MOTION_BOARD_FAULT;i++)frame(50);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT && isolated());
+  assert(!motion_endpoint_report.writes); /* No phase qualification, no power. */
+  fixture();prepare_encoderless();
+  denied=(MotionUpload){MOTION_COMMIT,92,1,MOT_VELOCITY,0,100,1,0};
+  denied.check=MotionMailbox_Check(&denied);motion_upload=denied;
+  for(unsigned i=0;i<25 && motion_board_report.state!=MOTION_BOARD_FAULT;i++)frame(50);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT && isolated());
+  assert(!motion_endpoint_report.writes); /* Mechanical modes stay unavailable. */
   fixture();MotionBoard_Poll(&watchdog,ticks);
   assert(!MotionBoard_OwnsControl() && isolated() && !feeds && !timer_resets);
   motion_board_report.request=MOTION_BOARD_REQUEST;MotionBoard_Poll(&watchdog,ticks);

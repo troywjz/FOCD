@@ -5,7 +5,7 @@
 /* Stable 64-byte telemetry ABI. The reader accepts a snapshot only when
  * generation is even and unchanged before/after reading the structure. */
 enum { MOTION_REPORT_MAGIC=0x314e544dU, MOTION_ABI=1,
-       MOTION_CAP_POWER=1, MOTION_CAP_COMPUTE=2 };
+       MOTION_CAP_POWER=1, MOTION_CAP_COMPUTE=2, MOTION_CAP_ENCODERLESS=4 };
 typedef struct {
   uint32_t magic, abi, generation, mode, motion_fault, runtime_fault;
   int32_t position, speed, iq, target;

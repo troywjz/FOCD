@@ -3,13 +3,14 @@ import argparse
 from pathlib import Path
 import struct
 
-MODES = {"stop": 0, "current": 1, "velocity": 2, "position": 3, "relative": 4, "music": 5}
+MODES = {"stop": 0, "current": 1, "velocity": 2, "position": 3, "relative": 4, "music": 5,
+         "openloop":6,"stator_music":7,"current_probe":8}
 
 
 def packet(mode, target, duration, session, seq):
     if mode not in MODES or not 0 < session < 2**32 or not 0 <= seq < 2**32:
         raise ValueError("invalid mode, session or sequence")
-    if not -(2**31) <= target < 2**31 or not 1 <= duration <= (600000 if mode=='music' else 60000):
+    if not -(2**31) <= target < 2**31 or not 1 <= duration <= (600000 if mode in ('music','stator_music') else 60000):
         raise ValueError("invalid target or duration")
     if mode == "stop":
         return struct.pack("<I", 0x504f5453)

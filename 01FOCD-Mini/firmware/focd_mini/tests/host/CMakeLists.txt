@@ -34,14 +34,14 @@ mini_host_test(motor_motion ../../Core/Src/motor_motion.c)
 mini_host_test(motion_mailbox ../../Core/Src/motion_mailbox.c ../../Core/Src/motor_motion.c)
 mini_host_test(motion_runtime ../../Core/Src/motion_runtime.c ../../Core/Src/motion_mailbox.c
     ../../Core/Src/motor_motion.c ../../Core/Src/mini_adc.c ../../Core/Src/mini_frames.c
-    ../../Core/Src/mini_foc.c ../../Core/Src/motion_music.c ../../Core/Src/mini_score.c ../../Core/Src/mini_tone.c rl_plant.c)
+    ../../Core/Src/mini_foc.c ../../Core/Src/motion_music.c ../../Core/Src/mini_score.c ../../Core/Src/mini_tone.c ../../Core/Src/encoderless.c rl_plant.c)
 if(NOT MSVC)
     target_link_libraries(test_motion_runtime PRIVATE m)
 endif()
 set(motion_core ../../Core/Src/motion_runtime.c ../../Core/Src/motion_mailbox.c
     ../../Core/Src/motor_motion.c ../../Core/Src/mini_adc.c ../../Core/Src/mini_frames.c
     ../../Core/Src/mini_foc.c ../../Core/Src/motion_service.c
-    ../../Core/Src/motion_music.c ../../Core/Src/mini_score.c ../../Core/Src/mini_tone.c)
+    ../../Core/Src/motion_music.c ../../Core/Src/mini_score.c ../../Core/Src/mini_tone.c ../../Core/Src/encoderless.c)
 mini_host_test(motion_music ../../Core/Src/motion_music.c ../../Core/Src/mini_score.c
     ../../Core/Src/mini_tone.c ../../Core/Src/mini_foc.c)
 mini_host_test(motion_service ${motion_core})
@@ -150,7 +150,7 @@ if(Python3_Interpreter_FOUND)
         ${CMAKE_CURRENT_SOURCE_DIR}/test_motion_command.py $<TARGET_FILE:motion_packet_check>)
     add_test(NAME motor_lab COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/test_motor_lab.py $<TARGET_FILE:player_model> $<TARGET_FILE:song_trace>)
-    foreach(name motor_score diagnose_step player_menu alignment musicxml_events motion_console motion_stlink motion_manifest motion_panel motion_prepare motion_music_host)
+    foreach(name motor_score diagnose_step player_menu alignment musicxml_events motion_console motion_stlink motion_manifest motion_panel motion_prepare motion_music_host encoderless_control)
         add_test(NAME ${name} COMMAND ${Python3_EXECUTABLE} -B
                  ${CMAKE_CURRENT_SOURCE_DIR}/test_${name}.py -v)
     endforeach()

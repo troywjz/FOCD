@@ -21,7 +21,8 @@ RuntimeFault MotionService_Init(MotionService *s,const RuntimeConfig *cfg,bool p
   if(!s)return RUN_CONFIG;
   RuntimeConfig c=cfg ? *cfg : (RuntimeConfig){0};
   *s=(MotionService){.report={.magic=MOTION_REPORT_MAGIC,.abi=MOTION_ABI}};
-  s->capability=power && !compute ? MOTION_CAP_POWER : compute && !power ? MOTION_CAP_COMPUTE : 0;
+  s->capability=power && !compute ? (c.encoderless?MOTION_CAP_ENCODERLESS:MOTION_CAP_POWER) :
+                compute && !power ? MOTION_CAP_COMPUTE : 0;
   RuntimeFault fault=MotionRuntime_Init(&s->runtime,&c);
   if(!s->capability){s->runtime.fault=fault=RUN_CONFIG;}
   s->initialized=fault==RUN_OK;
@@ -41,7 +42,7 @@ RuntimeFault MotionService_StepMailbox(MotionService *s,const RuntimeInput *in,
   if(!s->initialized){publish(s);return s->runtime.fault;}
   RuntimeFault rc=MotionRuntime_Step(&s->runtime,in,upload,out);
   publish(s);
-  if(s->capability!=MOTION_CAP_POWER)out->valid=false;
+  if(s->capability!=MOTION_CAP_POWER && s->capability!=MOTION_CAP_ENCODERLESS)out->valid=false;
   return rc;
 }
 void MotionService_Stop(MotionService *s)
@@ -49,6 +50,7 @@ void MotionService_Stop(MotionService *s)
   if(!s)return;
   MotorMotion_Stop(&s->runtime.motor);
   MotionMusic_Stop(&s->runtime.music);s->runtime.music_started=false;
+  Encoderless_Stop(&s->runtime.electrical);s->runtime.electrical_started=false;
   s->runtime.foc.integral_q12[0]=s->runtime.foc.integral_q12[1]=0;
   s->runtime.foc_active=false;s->upload.commit=0;
   publish(s);

@@ -1,8 +1,12 @@
 #include "motor_motion.h"
 #include <stddef.h>
 
-static bool healthy(const MotionFeedback *f)
-{ return f && f->calibrated && f->encoder_ok && f->driver_ok && f->current_ok; }
+static bool healthy(const MotionFeedback *f,MotionMode mode)
+{
+  bool electrical=mode>=MOT_OPENLOOP;
+  return f && f->calibrated && f->driver_ok && f->current_ok &&
+         (electrical ? !f->encoder_ok : f->encoder_ok);
+}
 static int32_t clip(int64_t x, int32_t lo, int32_t hi)
 { return x < lo ? lo : x > hi ? hi : (int32_t)x; }
 static MotionFault trip(MotorMotion *m, MotionFault reason)
@@ -37,18 +41,28 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
   if (!m) return MOT_CONFIG;
   if (c && c->mode==MOT_DISABLED) { MotorMotion_Stop(m); return m->fault; }
   if (m->fault) return m->fault;
-  if (!c || c->mode<MOT_CURRENT || c->mode>MOT_MUSIC || (m->seen && c->seq-m->seq!=1U))
+  if (!c || c->mode<MOT_CURRENT || c->mode>MOT_CURRENT_PROBE || (m->seen && c->seq-m->seq!=1U))
     return trip(m,MOT_ORDER);
-  if (!healthy(f)) return trip(m,MOT_FEEDBACK);
-  if (m->running && (m->mode==MOT_MUSIC || c->mode==MOT_MUSIC))return trip(m,MOT_ORDER);
-  if (c->duration_ms==0 || c->duration_ms>(c->mode==MOT_MUSIC?MOTION_MUSIC_MAX_MS:m->cfg.max_duration_ms) ||
+  if (!healthy(f,c->mode)) return trip(m,MOT_FEEDBACK);
+  if (m->running && (m->mode>=MOT_MUSIC || c->mode>=MOT_MUSIC))return trip(m,MOT_ORDER);
+  bool music=c->mode==MOT_MUSIC || c->mode==MOT_STATOR_MUSIC;
+  if (c->duration_ms==0 || c->duration_ms>(music?MOTION_MUSIC_MAX_MS:m->cfg.max_duration_ms) ||
       f->position<m->cfg.min_position || f->position>m->cfg.max_position)
     return trip(m,MOT_RANGE);
   /* A command arriving after loss of lease cannot silently revive motion. */
   if (m->running && now-m->lease_at>=m->cfg.lease_ms) return trip(m,MOT_EXPIRED);
   int64_t target=c->target;
   if (c->mode==MOT_RELATIVE) target+=f->position;
-  if(c->mode==MOT_MUSIC && (target<1 || target>m->cfg.max_current))return trip(m,MOT_RANGE);
+  if(music && (target<1 || target>m->cfg.max_current))return trip(m,MOT_RANGE);
+  if(c->mode==MOT_OPENLOOP)
+  {
+    uint32_t packed=(uint32_t)(target<0?-target:target);
+    uint32_t freq=packed&65535U,current=packed>>16;
+    if(!freq || freq>2000 || !current || current>100 || current>m->cfg.max_current ||
+       c->duration_ms<500 || c->duration_ms>3000)return trip(m,MOT_RANGE);
+  }
+  if(c->mode==MOT_CURRENT_PROBE && (target<100 || target>200 || c->duration_ms<80 || c->duration_ms>500))
+    return trip(m,MOT_RANGE);
   int32_t limit=c->mode==MOT_CURRENT ? m->cfg.max_current : (int32_t)m->cfg.max_speed;
   if ((c->mode<=MOT_VELOCITY && (target>limit || target< -limit)) ||
       ((c->mode==MOT_POSITION || c->mode==MOT_RELATIVE) && (target<m->cfg.min_position || target>m->cfg.max_position)))
@@ -80,7 +94,7 @@ MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const MotionFeedback *f
   *out=(MotionOutput){0};
   if (!m) return MOT_CONFIG;
   if (m->fault || !m->running) return m->fault;
-  if (!healthy(f)) return trip(m,MOT_FEEDBACK);
+  if (!healthy(f,m->mode)) return trip(m,MOT_FEEDBACK);
   if (now-m->last_at!=1U) return trip(m,MOT_TIMING);
   m->last_at=now;
   if (now-m->lease_at>=m->cfg.lease_ms) return trip(m,MOT_EXPIRED);
@@ -88,7 +102,7 @@ MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const MotionFeedback *f
   if (f->position<m->cfg.min_position || f->position>m->cfg.max_position ||
       f->speed>(int32_t)m->cfg.max_speed || f->speed< -(int32_t)m->cfg.max_speed)
     return trip(m,MOT_RANGE);
-  if(m->mode==MOT_MUSIC)
+  if(m->mode>=MOT_MUSIC)
   {
     /* Music owns the d-axis reference in the fast loop. No speed PI or
      * intentional q-axis torque is active in this mutually exclusive mode. */
