@@ -1,11 +1,14 @@
+#include "motion_export.h"
 #include "motor_motion.h"
 #include <stddef.h>
+#include "mini_memory.h"
 
-static bool healthy(const MotionFeedback *f,MotionMode mode)
+static bool healthy(const MotionFeedback *f,MotionMode mode,bool electrical_qualified)
 {
   bool electrical=mode>=MOT_OPENLOOP;
   return f && f->calibrated && f->driver_ok && f->current_ok &&
-         (electrical ? !f->encoder_ok : f->encoder_ok);
+         (electrical ? !f->encoder_ok : f->encoder_ok) &&
+         (mode!=MOT_ALIGN || electrical_qualified);
 }
 static int32_t clip(int64_t x, int32_t lo, int32_t hi)
 { return x < lo ? lo : x > hi ? hi : (int32_t)x; }
@@ -41,9 +44,9 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
   if (!m) return MOT_CONFIG;
   if (c && c->mode==MOT_DISABLED) { MotorMotion_Stop(m); return m->fault; }
   if (m->fault) return m->fault;
-  if (!c || c->mode<MOT_CURRENT || c->mode>MOT_CURRENT_PROBE || (m->seen && c->seq-m->seq!=1U))
+  if (!c || c->mode<MOT_CURRENT || (c->mode>MOT_CURRENT_PROBE && c->mode!=MOT_ALIGN) || (m->seen && c->seq-m->seq!=1U))
     return trip(m,MOT_ORDER);
-  if (!healthy(f,c->mode)) return trip(m,MOT_FEEDBACK);
+  if (!healthy(f,c->mode,m->electrical_qualified)) return trip(m,MOT_FEEDBACK);
   if (m->running && (m->mode>=MOT_MUSIC || c->mode>=MOT_MUSIC))return trip(m,MOT_ORDER);
   bool music=c->mode==MOT_MUSIC || c->mode==MOT_STATOR_MUSIC;
   if (c->duration_ms==0 || c->duration_ms>(music?MOTION_MUSIC_MAX_MS:m->cfg.max_duration_ms) ||
@@ -63,6 +66,11 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
   }
   if(c->mode==MOT_CURRENT_PROBE && (target<100 || target>200 || c->duration_ms<80 || c->duration_ms>500))
     return trip(m,MOT_RANGE);
+  if(c->mode==MOT_ALIGN) {
+    uint32_t packed=(uint32_t)target,ma=packed>>16;
+    if(target<0 || ma==0U || ma>100U || ma>m->cfg.max_current || c->duration_ms<500U || c->duration_ms>3000U)
+      return trip(m,MOT_RANGE);
+  }
   int32_t limit=c->mode==MOT_CURRENT ? m->cfg.max_current : (int32_t)m->cfg.max_speed;
   if ((c->mode<=MOT_VELOCITY && (target>limit || target< -limit)) ||
       ((c->mode==MOT_POSITION || c->mode==MOT_RELATIVE) && (target<m->cfg.min_position || target>m->cfg.max_position)))
@@ -84,17 +92,18 @@ MotionFault MotorMotion_Heartbeat(MotorMotion *m,uint32_t now,uint32_t seq)
 }
 static int32_t slew(int32_t old,int32_t desired,uint32_t rate,int64_t *fraction)
 {
-  *fraction+=rate;
-  int32_t step=(int32_t)(*fraction/1000); *fraction%=1000;
+  /* Init bounds rate<=2,000,000; the retained remainder is always 0..999. */
+  uint32_t total=(uint32_t)*fraction+rate;
+  int32_t step=(int32_t)(total/1000U);*fraction=total%1000U;
   return old+clip((int64_t)desired-old,-step,step);
 }
-MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const MotionFeedback *f,MotionOutput *out)
+MOTION_OUTLINE MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const MotionFeedback *f,MotionOutput *out)
 {
   if (!out) return m ? trip(m,MOT_CONFIG) : MOT_CONFIG;
-  *out=(MotionOutput){0};
+  MiniMemory_Clear(out,sizeof(*out));
   if (!m) return MOT_CONFIG;
   if (m->fault || !m->running) return m->fault;
-  if (!healthy(f,m->mode)) return trip(m,MOT_FEEDBACK);
+  if (!healthy(f,m->mode,m->electrical_qualified)) return trip(m,MOT_FEEDBACK);
   if (now-m->last_at!=1U) return trip(m,MOT_TIMING);
   m->last_at=now;
   if (now-m->lease_at>=m->cfg.lease_ms) return trip(m,MOT_EXPIRED);
@@ -107,7 +116,7 @@ MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const MotionFeedback *f
     /* Music owns the d-axis reference in the fast loop. No speed PI or
      * intentional q-axis torque is active in this mutually exclusive mode. */
     m->velocity=m->iq=0;m->integral_q12=0;
-    *out=(MotionOutput){.position_target=f->position,.valid=true};
+    out->position_target=f->position;out->valid=true;
     return MOT_OK;
   }
   int32_t requested=m->target;
@@ -133,7 +142,7 @@ MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const MotionFeedback *f
   m->iq=slew(m->iq,current,m->cfg.current_slew,&m->current_fraction);
   if ((f->position==m->cfg.max_position && m->iq>0) ||
       (f->position==m->cfg.min_position && m->iq<0)) return trip(m,MOT_RANGE);
-  *out=(MotionOutput){.iq_ma=m->iq,.speed_target=m->velocity,
-                     .position_target=m->mode>=MOT_POSITION ? m->target : f->position,.valid=true};
+  out->iq_ma=m->iq;out->speed_target=m->velocity;
+  out->position_target=m->mode>=MOT_POSITION ? m->target : f->position;out->valid=true;
   return MOT_OK;
 }

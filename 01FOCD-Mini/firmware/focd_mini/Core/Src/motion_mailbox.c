@@ -1,3 +1,4 @@
+#include "motion_export.h"
 #include "motion_mailbox.h"
 #include <stddef.h>
 _Static_assert(sizeof(MotionUpload)==32,"mailbox ABI");
@@ -13,7 +14,7 @@ uint32_t MotionMailbox_Check(const MotionUpload *p)
   for(unsigned i=0;i<5;i++)for(unsigned b=0;b<4;b++)h=(h^((words[i]>>(8*b))&255U))*16777619U;
   return h;
 }
-MotionFault MotionMailbox_Poll(MotionMailbox *b,MotorMotion *m,uint32_t now,
+MOTION_OUTLINE MotionFault MotionMailbox_Poll(MotionMailbox *b,MotorMotion *m,uint32_t now,
                                volatile MotionUpload *u,const MotionFeedback *f)
 {
   if(!b || !m || !u)return MOT_CONFIG;
@@ -28,7 +29,7 @@ MotionFault MotionMailbox_Poll(MotionMailbox *b,MotorMotion *m,uint32_t now,
     if(u->commit!=key || snap.commit!=key)return MOT_ORDER;
     u->commit=0;
     if(key!=MOTION_COMMIT || !snap.session || (b->session && b->session!=snap.session) ||
-       snap.check!=MotionMailbox_Check(&snap) || snap.mode>MOT_CURRENT_PROBE)
+       snap.check!=MotionMailbox_Check(&snap) || (snap.mode>MOT_CURRENT_PROBE && snap.mode!=MOT_ALIGN))
     {
       ++b->rejected; MotorMotion_Stop(m); m->fault=MOT_ORDER; return b->fault=MOT_ORDER;
     }

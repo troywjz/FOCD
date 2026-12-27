@@ -15,7 +15,7 @@
 #define ENCODERLESS_MAX_DURATION_MS 3000U
 
 typedef enum { ENCODERLESS_IDLE=0, ENCODERLESS_PROBING, ENCODERLESS_QUALIFIED,
-  ENCODERLESS_ROTATING, ENCODERLESS_DONE, ENCODERLESS_FAULT } EncoderlessState;
+  ENCODERLESS_ROTATING, ENCODERLESS_DONE, ENCODERLESS_FAULT, ENCODERLESS_ALIGNING=6 } EncoderlessState;
 typedef enum { ENCODERLESS_FAULT_NONE=0, ENCODERLESS_FAULT_LOW_SIGNAL,
   ENCODERLESS_FAULT_SIGN, ENCODERLESS_FAULT_BALANCE,
   ENCODERLESS_FAULT_DUPLICATE, ENCODERLESS_FAULT_GAIN_SKEW,
@@ -33,10 +33,14 @@ typedef struct {
   EncoderlessState state; EncoderlessFault fault; bool qualified;
   int8_t polarity[3]; uint8_t order[3];
   uint32_t counter; uint16_t probe_voltage_mv; uint8_t probe_stage;
-  int64_t probe_sum[6][3]; int32_t matrix[18];
+  int32_t probe_sum[6][3]; int32_t matrix[18]; /* 20 samples * <=150 mA. */
   int32_t electrical_mhz; uint32_t target_ma, duration_ticks;
   uint32_t align_ticks, ramp_ticks, stop_ticks; uint32_t phase_accum;
-  uint64_t phase_remainder;
+  /* Exact DDS increments. The ramp increment starts at factor 1 and advances
+   * by factor 2; the constant increment is the factor 2*ramp_ticks value. */
+  uint64_t phase_remainder, phase_denominator;
+  uint64_t phase_increment_remainder, phase_accel_remainder, phase_const_remainder;
+  uint32_t phase_increment_whole, phase_accel_whole, phase_const_whole;
   int32_t peak_ma, primary_min_ma, primary_max_ma; int8_t common_sign;
 } Encoderless;
 extern volatile EncoderlessReport encoderless_report;
@@ -46,10 +50,14 @@ bool Encoderless_StartProbe(Encoderless *e, uint16_t voltage_mv);
 bool Encoderless_ProbeStep(Encoderless *e, const int32_t raw_ma[3], EncoderlessCommand *out);
 bool Encoderless_StartRotate(Encoderless *e, int32_t electrical_mhz, uint16_t drive_ma, uint32_t duration_ms);
 bool Encoderless_RotateStep(Encoderless *e, EncoderlessCommand *out);
+bool Encoderless_StartAlign(Encoderless *e, uint16_t phase, uint16_t drive_ma, uint32_t duration_ms);
+bool Encoderless_AlignStep(Encoderless *e, EncoderlessCommand *out);
 void Encoderless_Map(const Encoderless *e, const MiniAdcSample *in, MiniAdcSample *out);
 void Encoderless_Stop(Encoderless *e);
 void Encoderless_Publish(const Encoderless *e, volatile EncoderlessReport *report,
                          volatile int32_t matrix[ENCODERLESS_MATRIX_WORDS]);
+/* Publish report metadata only; matrix may be copied in a later bounded group. */
+void Encoderless_PublishReport(const Encoderless *e, volatile EncoderlessReport *report);
 #endif
 
 
