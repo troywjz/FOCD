@@ -50,6 +50,7 @@ if(NOT MSVC)
 endif()
 mini_host_test(motion_music ../../Core/Src/motion_music.c ../../Core/Src/mini_score.c
     ../../Core/Src/mini_tone.c ../../Core/Src/mini_foc.c)
+mini_host_test(music_main_race ../../Core/Src/mini_score.c ../../Core/Src/mini_tone.c ../../Core/Src/mini_foc.c)
 mini_host_test(motion_service ${motion_core})
 mini_host_test(motion_endpoint ../../Core/Src/motion_endpoint.c ${motion_core})
 mini_host_test(motion_commission ../../Core/Src/motion_commission.c ${motion_core})

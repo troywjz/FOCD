@@ -20,6 +20,8 @@ bool MiniTone_Start(MiniTone *tone, uint32_t freq_mhz,
 /* Sample-aligned events avoid rounding each note to milliseconds. */
 bool MiniTone_StartTicks(MiniTone *tone, uint32_t freq_mhz,
                          uint32_t ticks, uint16_t peak_ma);
+uint32_t MiniTone_PhaseStep(uint32_t freq_mhz);
+bool MiniTone_StartStep(MiniTone *tone,uint32_t phase_step,uint32_t ticks,uint16_t peak_ma);
 int32_t MiniTone_Next(MiniTone *tone);
 
 #endif

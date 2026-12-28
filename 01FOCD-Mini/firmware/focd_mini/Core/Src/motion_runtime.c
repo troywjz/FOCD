@@ -2,6 +2,10 @@
 #include <stddef.h>
 #include "mini_memory.h"
 #include "motion_export.h"
+#include "motion_cpu_profile.h"
+#ifdef FOCD_CPU_PROFILE
+MOTION_SWDEXPORT volatile uint32_t motion_cpu_sections[4];
+#endif
 
 static RuntimeFault stop(MotionRuntime *r,RuntimeFault reason)
 {
@@ -31,13 +35,47 @@ static int delta(uint16_t a,uint16_t b)
   int d=(int)a-b;
   return d>8192 ? d-16384 : d< -8192 ? d+16384 : d;
 }
-MOTION_FASTCODE RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
+static bool begin_electrical(MotionRuntime *r)
+{
+  bool ready;
+  if(r->motor.mode==MOT_CURRENT_PROBE)
+    ready=Encoderless_StartProbe(&r->electrical,(uint16_t)r->motor.target);
+  else if(r->motor.mode==MOT_ALIGN)
+    ready=Encoderless_StartAlign(&r->electrical,(uint16_t)r->motor.target,
+             (uint16_t)((uint32_t)r->motor.target>>16),r->motor.duration);
+  else
+  {
+    int64_t raw=r->motor.target;uint32_t packed=(uint32_t)(raw<0?-raw:raw);
+    int32_t freq=(int32_t)(packed&65535U)*(raw<0?-1:1);
+    ready=Encoderless_StartRotate(&r->electrical,freq,(uint16_t)(packed>>16),r->motor.duration);
+  }
+  if(!ready)return false;
+  r->electrical_started=true;r->foc_active=false;
+  return true;
+}
+void MotionRuntime_PrepareMusic(MotionRuntime *r)
+{
+  __asm volatile("" ::: "memory"); /* Reload IRQ-owned lifecycle fields. */
+  if(r && r->music_prepare_in_main && !r->fault)
+    if(r->music_upload && !MotionMusic_Poll(&r->music,r->music_upload,!r->motor.running))
+      r->music_prepare_fault=1U;
+}
+#ifdef FOCD_RUNTIME_FLASH
+MOTION_OUTLINE
+#else
+MOTION_FASTCODE
+#endif
+RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
                                 volatile MotionUpload *u,RuntimeOutput *out)
 {
+#ifdef FOCD_CPU_PROFILE
+  for(unsigned i=0;i<4;i++)motion_cpu_sections[i]=0;
+#endif
   if(!out)return r ? stop(r,RUN_CONFIG) : RUN_CONFIG;
   MiniMemory_Clear(out,sizeof(*out));
   if(!r)return RUN_CONFIG;
   if(r->fault)return r->fault;
+  if(r->music_prepare_fault)return stop(r,RUN_MUSIC);
   const bool was_running=r->motor.running;
   if(!in || !u || !in->fresh || !in->driver_ok || !in->calibration_valid ||
       (r->seen && (in->seq-r->previous_seq!=1U || in->time_us-r->previous_us!=50U)))
@@ -127,8 +165,7 @@ MOTION_FASTCODE RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeIn
        (r->elapsed_ms-r->motor.lease_at>=r->motor.cfg.lease_ms ||
         r->elapsed_ms-r->motor.started_at>=r->motor.duration))
     {
-      MotionOutput outer;
-      if(MotorMotion_Step(&r->motor,r->elapsed_ms,&r->feedback,&outer)!=MOT_OK)
+      if(MotorMotion_Update(&r->motor,r->elapsed_ms,&r->feedback)!=MOT_OK)
         return stop(r,RUN_MOTION);
     }
   }
@@ -138,18 +175,21 @@ MOTION_FASTCODE RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeIn
     r->speed_angle=(r->cfg.encoderless&&r->cfg.sensor_tracking)?tracked:mechanical;
     /* Preserve sub-count/s filter residue. Integer division directly on
      * speed would otherwise leave a permanent error at low shaft velocity. */
-    r->speed_q8+=(int32_t)(((int64_t)speed*256-r->speed_q8)/8);
+    /* With <=128 counts/50us, a 20-frame delta is <=2560 counts.
+     * |target_q8|<=655360000, and the convex filter keeps the same bound;
+     * its signed difference fits int32. Wider generic configs keep int64. */
+    if(r->cfg.foc.max_delta_count<=128U)
+      r->speed_q8+=(speed*256-r->speed_q8)/8;
+    else r->speed_q8+=(int32_t)(((int64_t)speed*256-r->speed_q8)/8);
     r->feedback.speed=r->speed_q8/256;
   }
   if(r->slow_started && r->frames==2U && r->motor.running && r->motor.last_at!=r->elapsed_ms)
   {
-    MotionOutput outer;
-    if(MotorMotion_Step(&r->motor,r->elapsed_ms,&r->feedback,&outer)!=MOT_OK)
+    if(MotorMotion_Update(&r->motor,r->elapsed_ms,&r->feedback)!=MOT_OK)
       return stop(r,RUN_MOTION);
   }
-  if(r->slow_started && r->frames==3U && r->music_upload && r->music_upload->commit &&
-      !MotionMusic_Poll(&r->music,r->music_upload,!r->motor.running))
-    return stop(r,RUN_MUSIC);
+  if(!r->music_prepare_in_main && r->slow_started && r->frames==3U && r->music_upload && r->music_upload->commit &&
+      !MotionMusic_Poll(&r->music,r->music_upload,!r->motor.running))return stop(r,RUN_MUSIC);
   out->position=r->feedback.position;out->speed=r->feedback.speed;out->iq_ref_ma=r->motor.iq;
   /* Packet validation/outer-loop work and first FOC initialization occupy
    * separate 50 us slots. An idle-to-run command remains Hi-Z this slot. */
@@ -160,13 +200,37 @@ MOTION_FASTCODE RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeIn
        (r->electrical.qualified && (r->motor.mode==MOT_OPENLOOP || r->motor.mode==MOT_ALIGN))));
     return RUN_OK;
   }
+  bool music=r->motor.mode==MOT_MUSIC || r->motor.mode==MOT_STATOR_MUSIC;
+  if(r->motor.running && music && !r->music_started)
+    {
+      uint32_t minimum_ms=(r->music.end_tick+MOTION_MUSIC_TAIL_TICKS+3U+19U)/20U;
+      if((r->cfg.encoderless && !r->electrical.qualified) || r->motor.duration<minimum_ms || r->feedback.speed>MOTION_MUSIC_START_SPEED ||
+         r->feedback.speed< -MOTION_MUSIC_START_SPEED ||
+         !MotionMusic_Start(&r->music,r->mailbox.session,(uint16_t)r->motor.target))
+        return stop(r,RUN_MUSIC);
+      r->music_anchor=sensor.angle;r->music_saturated=0;r->music_started=true;
+      /* Separate score initialization, neutral arm, and first four-note FOC. */
+      r->prime_pending=true;
+      return RUN_OK;
+    }
+  if(music && r->music_started && !r->cfg.encoderless)
+  {
+    int movement=delta(sensor.angle,r->music_anchor);
+    if(movement>MOTION_MUSIC_MOTION_LIMIT || movement< -MOTION_MUSIC_MOTION_LIMIT)
+      return stop(r,RUN_MUSIC);
+  }
   if(r->prime_pending)
   {
+    if(r->cfg.encoderless && !r->electrical_started &&
+       (r->motor.mode==MOT_CURRENT_PROBE || r->motor.mode==MOT_OPENLOOP || r->motor.mode==MOT_ALIGN) &&
+       !begin_electrical(r))return stop(r,RUN_ENCODERLESS);
     r->prime_pending=false;
     /* Prime in a separate slot after packet admission, before FOC math.
      * Equal duties impose zero commanded line voltage. STOP wins above. */
     if(r->motor.running && (!r->cfg.encoderless || r->motor.mode==MOT_CURRENT_PROBE || r->electrical.qualified))
     {
+      if(!MiniFoc_ResetWindow(&r->foc))return stop(r,RUN_CONFIG);
+      r->foc_active=true;
       out->foc.ccr[0]=out->foc.ccr[1]=out->foc.ccr[2]=MINI_FOC_ARR/2U;
       out->valid=out->prime=true;
       return RUN_OK;
@@ -186,23 +250,7 @@ MOTION_FASTCODE RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeIn
   bool electrical_mode=r->cfg.encoderless;
   if(electrical_mode && (r->motor.mode==MOT_CURRENT_PROBE || r->motor.mode==MOT_OPENLOOP || r->motor.mode==MOT_ALIGN))
   {
-    if(!r->electrical_started)
-    {
-      bool ready;
-      if(r->motor.mode==MOT_CURRENT_PROBE)
-        ready=Encoderless_StartProbe(&r->electrical,(uint16_t)r->motor.target);
-      else if(r->motor.mode==MOT_ALIGN)
-        ready=Encoderless_StartAlign(&r->electrical,(uint16_t)r->motor.target,
-                                     (uint16_t)((uint32_t)r->motor.target>>16),r->motor.duration);
-      else
-      {
-        int64_t raw=r->motor.target;uint32_t packed=(uint32_t)(raw<0?-raw:raw);
-        int32_t freq=(int32_t)(packed&65535U)*(raw<0?-1:1);
-        ready=Encoderless_StartRotate(&r->electrical,freq,(uint16_t)(packed>>16),r->motor.duration);
-      }
-      if(!ready)return stop(r,RUN_ENCODERLESS);
-      r->electrical_started=true;r->foc_active=false;
-    }
+    if(!r->electrical_started && !begin_electrical(r))return stop(r,RUN_ENCODERLESS);
     bool ok=r->motor.mode==MOT_CURRENT_PROBE ? Encoderless_ProbeStep(&r->electrical,adc.ma,&electrical) :
             r->motor.mode==MOT_ALIGN ? Encoderless_AlignStep(&r->electrical,&electrical) :
             Encoderless_RotateStep(&r->electrical,&electrical);
@@ -215,23 +263,12 @@ MOTION_FASTCODE RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeIn
     if(!electrical.active){r->foc_active=false;return RUN_OK;}
     id_ref=electrical.id_ref_ma;
   }
-  else MiniMemory_Clear(&electrical,sizeof(electrical));
-  bool music=r->motor.mode==MOT_MUSIC || r->motor.mode==MOT_STATOR_MUSIC;
+  else if(electrical_mode)MiniMemory_Clear(&electrical,sizeof(electrical));
   if(music)
   {
-    if(!r->music_started)
-    {
-      uint32_t minimum_ms=(r->music.end_tick+MOTION_MUSIC_TAIL_TICKS+19U)/20U;
-      if((electrical_mode && !r->electrical.qualified) || r->motor.duration<minimum_ms || r->feedback.speed>MOTION_MUSIC_START_SPEED ||
-         r->feedback.speed< -MOTION_MUSIC_START_SPEED ||
-         !MotionMusic_Start(&r->music,r->mailbox.session,(uint16_t)r->motor.target))
-        return stop(r,RUN_MUSIC);
-      r->music_anchor=sensor.angle;r->music_saturated=0;r->music_started=true;
-    }
-    int movement=delta(sensor.angle,r->music_anchor);
-    if(!electrical_mode && (movement>MOTION_MUSIC_MOTION_LIMIT || movement< -MOTION_MUSIC_MOTION_LIMIT))
-      return stop(r,RUN_MUSIC);
+    CPU_TIME_START(music_next_time);
     id_ref=MotionMusic_Next(&r->music);
+    CPU_TIME_END(2,music_next_time);
     if(r->music.state==MOTION_MUSIC_FAULT)return stop(r,RUN_MUSIC);
     if(r->music.state==MOTION_MUSIC_DONE && !r->music.tail_ticks)
     {
@@ -250,6 +287,7 @@ MOTION_FASTCODE RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeIn
   }
   MiniFocInput current={.adc=adc,.seq=in->seq,.angle_count=sensor.angle,.valid=true,
                         .iq_ref_ma=r->motor.iq,.id_ref_ma=id_ref};
+  CPU_TIME_START(foc_time);
   if(electrical_mode)
   {
     if(electrical.voltage_mode)
@@ -257,6 +295,7 @@ MOTION_FASTCODE RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeIn
     else r->foc_fault=MiniFoc_StepElectrical(&r->foc,&current,electrical.phase,&out->foc);
   }
   else r->foc_fault=MiniFoc_Step(&r->foc,&current,&out->foc);
+  CPU_TIME_END(3,foc_time);
   if(r->foc_fault!=MINI_FOC_OK)return stop(r,RUN_FOC);
   if(music)
   {

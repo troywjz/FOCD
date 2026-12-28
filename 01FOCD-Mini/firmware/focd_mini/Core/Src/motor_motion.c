@@ -97,10 +97,8 @@ static int32_t slew(int32_t old,int32_t desired,uint32_t rate,int64_t *fraction)
   int32_t step=(int32_t)(total/1000U);*fraction=total%1000U;
   return old+clip((int64_t)desired-old,-step,step);
 }
-MOTION_OUTLINE MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const MotionFeedback *f,MotionOutput *out)
+static inline MotionFault tick_guards(MotorMotion *m,uint32_t now,const MotionFeedback *f)
 {
-  if (!out) return m ? trip(m,MOT_CONFIG) : MOT_CONFIG;
-  MiniMemory_Clear(out,sizeof(*out));
   if (!m) return MOT_CONFIG;
   if (m->fault || !m->running) return m->fault;
   if (!healthy(f,m->mode,m->electrical_qualified)) return trip(m,MOT_FEEDBACK);
@@ -111,12 +109,19 @@ MOTION_OUTLINE MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const Mo
   if (f->position<m->cfg.min_position || f->position>m->cfg.max_position ||
       f->speed>(int32_t)m->cfg.max_speed || f->speed< -(int32_t)m->cfg.max_speed)
     return trip(m,MOT_RANGE);
+  return MOT_OK;
+}
+static MOTION_OUTLINE MotionFault step_core(MotorMotion *m,uint32_t now,const MotionFeedback *f,MotionOutput *out)
+{
+  if(out)MiniMemory_Clear(out,sizeof(*out));
+  MotionFault rc=tick_guards(m,now,f);
+  if(rc || !m || !m->running)return rc;
   if(m->mode>=MOT_MUSIC)
   {
     /* Music owns the d-axis reference in the fast loop. No speed PI or
      * intentional q-axis torque is active in this mutually exclusive mode. */
     m->velocity=m->iq=0;m->integral_q12=0;
-    out->position_target=f->position;out->valid=true;
+    if(out){out->position_target=f->position;out->valid=true;}
     return MOT_OK;
   }
   int32_t requested=m->target;
@@ -142,7 +147,23 @@ MOTION_OUTLINE MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const Mo
   m->iq=slew(m->iq,current,m->cfg.current_slew,&m->current_fraction);
   if ((f->position==m->cfg.max_position && m->iq>0) ||
       (f->position==m->cfg.min_position && m->iq<0)) return trip(m,MOT_RANGE);
-  out->iq_ma=m->iq;out->speed_target=m->velocity;
-  out->position_target=m->mode>=MOT_POSITION ? m->target : f->position;out->valid=true;
+  if(out){out->iq_ma=m->iq;out->speed_target=m->velocity;
+    out->position_target=m->mode>=MOT_POSITION ? m->target : f->position;out->valid=true;}
   return MOT_OK;
+}
+
+MOTION_OUTLINE MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const MotionFeedback *f,MotionOutput *out)
+{
+  if(!out)return m?trip(m,MOT_CONFIG):MOT_CONFIG;
+  return step_core(m,now,f,out);
+}
+MOTION_FASTCODE MotionFault MotorMotion_Update(MotorMotion *m,uint32_t now,const MotionFeedback *f)
+{
+  if(m && m->mode>=MOT_MUSIC) {
+    MotionFault rc=tick_guards(m,now,f);
+    if(rc || !m->running)return rc;
+    m->velocity=m->iq=0;m->integral_q12=0;
+    return MOT_OK;
+  }
+  return step_core(m,now,f,NULL);
 }

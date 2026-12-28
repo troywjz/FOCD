@@ -42,13 +42,15 @@ typedef struct {
 typedef struct {
   MiniEventQueue queue;
   MiniScore score;
-  MotionMusicState state;
+  volatile MotionMusicState state;
+  volatile uint32_t cancel_epoch;
   MotionMusicFault fault;
   uint32_t session, seq, total, end_tick, tick, tail_ticks;
   uint16_t budget, peak_ma;
 } MotionMusic;
 
-/* Shared single-instance ST-LINK ABI. Poll and Next are serialized in the ISR. */
+/* ST-LINK ABI. Board integration uses one main producer and one IRQ consumer;
+ * slots publish as a batch and lifecycle changes cancel in-flight producers. */
 extern volatile MotionMusicUpload motion_music_upload;
 extern volatile MotionMusicReport motion_music_report;
 

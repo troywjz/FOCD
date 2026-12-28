@@ -5,6 +5,20 @@
 #include "motor_motion.h"
 static const MotionConfig config={100,10000,10000,20000,10000,-100000,100000,100,3000,4096,512,4};
 static MotionFeedback feedback={0,0,true,true,true,true};
+static MotionFault checked_step(MotorMotion *m,uint32_t now,const MotionFeedback *f,MotionOutput *out)
+{
+  if(!m || !out)return MotorMotion_Step(m,now,f,out);
+  MotorMotion copy=*m;
+  MotionFault a=MotorMotion_Step(m,now,f,out),b=MotorMotion_Update(&copy,now,f);
+  assert(a==b && m->mode==copy.mode && m->fault==copy.fault && m->running==copy.running);
+  assert(m->iq==copy.iq && m->velocity==copy.velocity && m->target==copy.target);
+  assert(m->integral_q12==copy.integral_q12 && m->speed_fraction==copy.speed_fraction &&
+         m->current_fraction==copy.current_fraction && m->last_at==copy.last_at);
+  assert(m->seq==copy.seq && m->lease_at==copy.lease_at && m->started_at==copy.started_at &&
+         m->duration==copy.duration && m->seen==copy.seen && m->electrical_qualified==copy.electrical_qualified);
+  return a;
+}
+#define MotorMotion_Step checked_step
 static void plant(MotionMode mode,int target)
 {
   MotorMotion m; MotionOutput out;

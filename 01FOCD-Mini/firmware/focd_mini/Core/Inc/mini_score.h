@@ -18,10 +18,14 @@ typedef enum {
   SCORE_OFF, SCORE_PLAYING, SCORE_DONE, SCORE_INVALID, SCORE_OVERLAP, SCORE_STARVED
 } MiniScoreState;
 
-/* Producer and consumer run serially. A transport must synchronize callbacks. */
+/* One producer publishes loaded after slot writes; one IRQ consumer advances
+ * consumed. Lifecycle reset is serialized by the motion-music state/epoch. */
 typedef struct {
   MiniEvent slots[MINI_QUEUE_CAPACITY];
-  uint32_t count, end_tick, loaded, consumed, previous_start, latest_end;
+  uint32_t phase_steps[MINI_QUEUE_CAPACITY]; /* Producer-computed DDS invariant. */
+  uint32_t count, end_tick;
+  volatile uint32_t loaded, consumed;
+  uint32_t previous_start, latest_end;
   uint16_t velocity_budget;
   bool invalid;
 } MiniEventQueue;
