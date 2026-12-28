@@ -41,6 +41,6 @@ python -B tools/verify_motion_baseline.py
 python -B tools/verify_motion_baseline.py --build
 ```
 
-默认命令核对188个源码文件和冻结BIN；`--build`使用固定预设重建并检查相同SHA256与SRAM布局。实板命令入口和原始数值见[基线README](../release/continuous_rotation_20261228/README.md)。当前任务由主会话统一管理构建、烧录、测试与Git操作。
+默认命令核对188个源码文件、运行配置和冻结BIN；`--build`使用固定预设重建并检查相同SHA256与SRAM布局。实板命令入口和原始数值见[基线README](../release/continuous_rotation_20261228/README.md)。当前任务由主会话统一管理构建、烧录、测试与Git操作。
 
 常规电流/速度/位置接口及音乐模块保留在源码与各自回归中；[软件计划](software-plan.md)管理其后续验收。[诊断历史图](archive/motion_diagnostics.drawio)和[历史日志](archive/bringup_log_20261228.md)提供此前问题的来源。

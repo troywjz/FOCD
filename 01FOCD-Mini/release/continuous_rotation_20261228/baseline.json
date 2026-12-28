@@ -199,7 +199,7 @@
     "tools/motion_stlink.py": "692850ac2e691521ac3075afd432bfb4e1c261d121ec20522976a992bc3fc16a",
     "tools/motor_lab.py": "4e4de59bd2120d8d4b747f697ca1f8d3a450405586e26c917e50c782ec27fddb",
     "tools/sensored_calibration.py": "74c1a0cb623919a64be68b24371b14884c4f7c3b1961ef8c15db2af8c725d735",
-    "tools/verify_motion_baseline.py": "43899d5c82a164940f5e4ffb92587263d2ab509728c5033bc33dd75cfbf7f648",
+    "tools/verify_motion_baseline.py": "8fef743c2cfbbeb82483b9c4e97b5932258453c9361c91463baed643d23d8ac5",
     "tools/verify_offline.py": "d6873153cdedde8a4b3f3b51fe68f72d4cf64498f4df26226532b1625eed8c93"
   },
   "acceptance": {
@@ -226,5 +226,9 @@
     "planned_ms": 15000,
     "observed_seconds": 4.05
   },
-  "git_tag": "mini_motion_baseline_20261228"
+  "git_tag": "mini_motion_baseline_20261228",
+  "configuration_sha256": {
+    "manifest.json": "6c8fbbc7ca43955be9d73ed0af0eef4ba6e7b7a6605b9ffcbe7748d582ae96cc",
+    "sensor_profile.json": "4e68137f81a078773b84e7927aaf0924d814e167da6b30b76f181762718b5b73"
+  }
 }

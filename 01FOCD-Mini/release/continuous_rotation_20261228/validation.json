@@ -12,5 +12,6 @@
   "cleanup_removed_bytes": 1022322774,
   "cleanup_removed_files": 14768,
   "archive_contents_sha256_verified": true,
-  "preserved_dirty_worktrees": 3
+  "preserved_dirty_worktrees": 3,
+  "guard_rejects_changed_configuration": true
 }
