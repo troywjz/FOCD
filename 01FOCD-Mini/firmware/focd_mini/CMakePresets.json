@@ -6,9 +6,8 @@
             "hidden": true,
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/${presetName}",
-		    "toolchainFile": "${sourceDir}/cmake/gcc-arm-none-eabi.cmake",
-            "cacheVariables": {
-            }
+            "toolchainFile": "${sourceDir}/cmake/gcc-arm-none-eabi.cmake",
+            "cacheVariables": {}
         },
         {
             "name": "Debug",
@@ -23,6 +22,41 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
+        },
+        {
+            "name": "MotionBaseline",
+            "inherits": "default",
+            "displayName": "Validated continuous rotation baseline",
+            "binaryDir": "${sourceDir}/build/motion_baseline",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "FOCD_MOTION": "ON",
+                "FOCD_MOTION_CONTROL_DIVIDER": "2",
+                "FOCD_MOTION_PHASE_LIMIT_MA": "200",
+                "FOCD_MOTION_ALLOW_WEAK_MAGNET": "ON",
+                "FOCD_MOTION_CURRENT_GAIN_MV_A": "1200",
+                "FOCD_BOARD_CHECK": "OFF",
+                "FOCD_POR_CHECK": "OFF",
+                "FOCD_SHADOW": "OFF",
+                "FOCD_SYNC_CHECK": "OFF",
+                "FOCD_LIVE_CHECK": "OFF",
+                "FOCD_MUSIC_CHECK": "OFF",
+                "FOCD_PULSE_CHECK": "OFF",
+                "FOCD_BRAKE_CHECK": "OFF",
+                "FOCD_JOG_CHECK": "OFF",
+                "FOCD_FIELD_CHECK": "OFF",
+                "FOCD_STEP_CHECK": "OFF",
+                "FOCD_SWEEP_CHECK": "OFF",
+                "FOCD_PLAYER": "OFF",
+                "FOCD_CPU_BENCH": "OFF",
+                "FOCD_CPU_BENCH_SSI": "OFF",
+                "FOCD_CPU_BENCH_SSI_DMA": "OFF",
+                "FOCD_CPU_PROFILE": "OFF",
+                "FOCD_ADC_PROFILE": "OFF",
+                "FOCD_DMA_FRONTEND_FLASH": "OFF",
+                "FOCD_RUNTIME_FLASH": "OFF",
+                "FOCD_MOTION_ADC_TRACE": "OFF"
+            }
         }
     ],
     "buildPresets": [
@@ -33,6 +67,10 @@
         {
             "name": "Release",
             "configurePreset": "Release"
+        },
+        {
+            "name": "MotionBaseline",
+            "configurePreset": "MotionBaseline"
         }
     ]
 }

@@ -1,0 +1,65 @@
+"""Bounded current-field forward/reverse test using the measured start angle."""
+import argparse
+import json
+from pathlib import Path
+import struct
+import time
+import motor_lab
+import motion_stlink
+from encoderless_control import EncoderlessClient,encode_jog
+from sensored_calibration import SensorCalibrationClient
+
+def emit(k,v):print(k+'='+json.dumps(v),flush=True)
+p=argparse.ArgumentParser()
+p.add_argument('--drive',action='store_true')
+p.add_argument('--ehz',type=float,nargs='+',default=[2,-2])
+p.add_argument('--ma',type=int,default=150)
+p.add_argument('--duration-ms',type=int,default=10000)
+p.add_argument('--stop-after-ms',type=int,default=0)
+p.add_argument('--stop-file',type=Path)
+a=p.parse_args()
+for hz in a.ehz:encode_jog(hz,a.ma,a.duration_ms)
+profile=json.loads(Path('sensor_profile.json').read_text(encoding='utf-8'))
+image,layout=motion_stlink.load_manifest('manifest.json')
+if not a.drive:emit('OFFLINE',{'ehz':a.ehz,'ma':a.ma,'duration_ms':a.duration_ms});raise SystemExit(0)
+with motor_lab.connect() as probe:
+    t=motion_stlink.StlinkMotionTransport(probe,image,layout);client=None
+    try:
+        emit('INITIAL',t.verify());client=EncoderlessClient(t,layout)
+        emit('PREPARED',client.prepare_operating())
+        sensor=SensorCalibrationClient(t,layout,client.motion,encoderless=client,allow_weak=True)
+        session=0x434f4e31;seq=1
+        emit('PROBE',client.probe(session=session,seq=seq,voltage_mv=150))
+        for index,hz in enumerate(a.ehz):
+            sample=sensor._sensor_sample(client.motion.report())
+            sign=1 if profile['encoder_direction']==1 else -1
+            phase=((sample['raw_angle']-profile['electrical_zero'])*sign*profile['pole_pairs']*4)&65535
+            seq+=1
+            emit('ANCHOR',{'index':index,'raw_angle':sample['raw_angle'],'phase':phase})
+            sensor.align(session=session,seq=seq,ma=a.ma,phase16=phase,duration_ms=500)
+            seq+=1;started=time.monotonic()
+            def cancelled():
+                return ((a.stop_after_ms>0 and (time.monotonic()-started)*1000>=a.stop_after_ms) or
+                        (a.stop_file is not None and a.stop_file.exists()))
+            def observe(report):
+                if report['mode']==6:
+                    emit('SAMPLE',dict(sensor._record(report,'sweep'),index=index,
+                        elapsed_ms=report['elapsed_ms'],position=report['position'],speed=report['speed']))
+            emit('START',{'index':index,'ehz':hz,'duration_ms':a.duration_ms,'ma':a.ma})
+            result=client.motion.execute('openloop',encode_jog(hz,a.ma,a.duration_ms),a.duration_ms,
+                session=session,seq=seq,drive=True,on_report=observe,cancelled=cancelled)
+            emit('DONE',dict(result,index=index));time.sleep(1)
+            if cancelled():break
+    finally:
+        if client:
+            client.motion.stop();time.sleep(.05);emit('FINAL',client.read_report())
+        emit('BOARD',list(struct.unpack('<16I',t._read(layout['board_report'],64))))
+        for line in Path('symbols.txt').read_text().splitlines():
+            f=line.split()
+            if len(f)==4 and (f[3]=='service' or f[3].startswith('service.lto_priv.')) and int(f[1],16)>=1200:
+                emit('CONTROL_FINAL',struct.unpack('<H2x4i3H?x',t._read(int(f[0],16)+312,28)))
+            if len(f)==4 and f[3] in ('motion_board_first_fault','motion_adc_trip','motion_pwm_callback_fault','cadence','motion_voltage_residual_events'):
+                address,size=int(f[0],16),int(f[1],16)
+                emit(f[3],list(struct.unpack('<'+'I'*(size//4),t._read(address,size))))
+        assert t.word(0x40012c20)==0 and not t.word(0x40012c44)&32768
+        emit('HIGHZ',True)

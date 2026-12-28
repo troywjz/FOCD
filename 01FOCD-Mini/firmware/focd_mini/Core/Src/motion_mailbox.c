@@ -29,7 +29,7 @@ MOTION_OUTLINE MotionFault MotionMailbox_Poll(MotionMailbox *b,MotorMotion *m,ui
     if(u->commit!=key || snap.commit!=key)return MOT_ORDER;
     u->commit=0;
     if(key!=MOTION_COMMIT || !snap.session || (b->session && b->session!=snap.session) ||
-       snap.check!=MotionMailbox_Check(&snap) || (snap.mode>MOT_CURRENT_PROBE && snap.mode!=MOT_ALIGN))
+       snap.check!=MotionMailbox_Check(&snap) || snap.mode>MOT_VOLTAGE_OPENLOOP)
     {
       ++b->rejected; MotorMotion_Stop(m); m->fault=MOT_ORDER; return b->fault=MOT_ORDER;
     }

@@ -1,4 +1,5 @@
 #include "mini_spi.h"
+#include "motion_export.h"
 #include "bench_safety.h"
 #if defined(FOCD_SYNC_CHECK) || defined(FOCD_MOTION)
 #include "current_sync.h"
@@ -141,7 +142,7 @@ MiniSpiResult MiniSpi_StreamBegin(void)
 /* Encoder-only 9 MHz (MT6701 minimum period 64 ns), three 8-bit transfers.
  * Driver accesses retain 4.5 MHz. Keep time and polling bounded even
  * if clocks stop. CS high before returning, including a stalled peripheral. */
-MiniSpiResult MiniSpi_StreamRead(uint8_t rx[3])
+MOTION_FASTCODE MiniSpiResult MiniSpi_StreamRead(uint8_t rx[3])
 {
   if (!streaming || bus != ACTIVE || !rx) return MINI_SPI_UNSAFE;
   if (stream_error != MINI_SPI_OK) return stream_error;
@@ -210,7 +211,7 @@ static MiniSpiResult read_registers(uint32_t regs[9])
   return MINI_SPI_OK;
 }
 
-static bool expected_regs(const uint32_t r[9], bool initialized)
+static bool expected_regs(const uint32_t r[9], bool initialized, uint8_t gain_code)
 {
   uint8_t status = (uint8_t)r[0];
   if (status != 0x09U && status != 0x08U &&
@@ -220,8 +221,9 @@ static bool expected_regs(const uint32_t r[9], bool initialized)
   if ((uint8_t)r[1] || (uint8_t)r[2] || (uint8_t)r[5] != 0x46U ||
       (uint8_t)r[6] != 0x10U || (uint8_t)r[8]) return false;
   if ((uint8_t)r[3] != 6U && (initialized || (uint8_t)r[3] != 0U)) return false;
-  if ((uint8_t)r[4] == 0x64U && (uint8_t)r[7] == 1U) return true;
-  return !initialized && (uint8_t)r[4] == 0x60U && !(uint8_t)r[7];
+  if (initialized) return (uint8_t)r[4] == 0x64U && (uint8_t)r[7] == gain_code;
+  if ((uint8_t)r[4] == 0x64U) return (uint8_t)r[7] <= 3U;
+  return (uint8_t)r[4] == 0x60U && !(uint8_t)r[7];
 }
 
 MiniSpiResult MiniSpi_SyncRead(uint32_t snapshot[9])
@@ -233,18 +235,29 @@ MiniSpiResult MiniSpi_SyncRead(uint32_t snapshot[9])
   return finish(rc);
 }
 
-MiniSpiResult MiniSpi_SyncDriver(uint32_t before[9], uint32_t after[9])
+MiniSpiResult MiniSpi_SyncDriver(uint32_t before[9], uint32_t after[9], uint16_t gain_mv_a)
 {
+  if (!before || !after) return MINI_SPI_INVALID;
+  uint8_t gain_code;
+  uint16_t gain_word;
+  switch (gain_mv_a)
+  {
+    case 150U: gain_code=0U; gain_word=0x0F00U; break;
+    case 300U: gain_code=1U; gain_word=0x0E01U; break;
+    case 600U: gain_code=2U; gain_word=0x0E02U; break;
+    case 1200U: gain_code=3U; gain_word=0x0F03U; break;
+    default: return MINI_SPI_INVALID;
+  }
   MiniSpiResult rc = MiniSpi_SyncRead(before);
   if (rc != MINI_SPI_OK) return rc;
-  if (!expected_regs(before, false) ||
+  if (!expected_regs(before, false, gain_code) ||
       (GPIOA->IDR & (PWM_UH_Pin | PWM_VH_Pin | PWM_WH_Pin))) return MINI_SPI_UNSAFE;
-  if (expected_regs(before, true))
+  if (expected_regs(before, true, gain_code))
   {
     /* Warm MCU reset: do not repeat changes or clear new faults. */
     rc = MiniSpi_SyncRead(after);
     if (rc != MINI_SPI_OK) return rc;
-    return expected_regs(after, true) ? MINI_SPI_OK : MINI_SPI_CONFIG;
+    return expected_regs(after, true, gain_code) ? MINI_SPI_OK : MINI_SPI_CONFIG;
   }
   rc = acquire();
   if (rc != MINI_SPI_OK) return rc;
@@ -252,16 +265,16 @@ MiniSpiResult MiniSpi_SyncDriver(uint32_t before[9], uint32_t after[9])
   rc = drv_word(0x0603U, NULL);
   if (rc == MINI_SPI_OK) rc = drv_word(0x8700U, &readback);
   if (rc == MINI_SPI_OK && (uint8_t)readback != 3U) rc = MINI_SPI_CONFIG;
-  /* CTRL5=01 (300 mV/A), CTRL2=64 (3x, preserving SDO/slew).
+  /* CTRL5 gain and CTRL2=64 (3x, preserving SDO/slew).
    * Only pulse CLR_FLT for the isolated cold NPOR signature. */
-  if (rc == MINI_SPI_OK) rc = drv_word(0x0E01U, NULL);
+  if (rc == MINI_SPI_OK) rc = drv_word(gain_word, NULL);
   if (rc == MINI_SPI_OK) rc = drv_word((uint8_t)before[0] == 1U ? 0x0965U : 0x0864U, NULL);
   MiniSpiResult lock_rc = drv_word(0x0606U, NULL);
   if (lock_rc != MINI_SPI_OK) return finish(lock_rc);
   if (rc != MINI_SPI_OK) return finish(rc);
   HAL_Delay(1);
   rc = read_registers(after);
-  if (rc == MINI_SPI_OK && !expected_regs(after, true)) rc = MINI_SPI_CONFIG;
+  if (rc == MINI_SPI_OK && !expected_regs(after, true, gain_code)) rc = MINI_SPI_CONFIG;
   return finish(rc);
 }
 #endif

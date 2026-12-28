@@ -4,7 +4,7 @@ from pathlib import Path
 import struct
 
 MODES = {"stop": 0, "current": 1, "velocity": 2, "position": 3, "relative": 4, "music": 5,
-         "openloop":6,"stator_music":7,"current_probe":8,"align":9}
+         "openloop":6,"stator_music":7,"current_probe":8,"align":9,"voltage_openloop":10}
 
 
 def packet(mode, target, duration, session, seq):

@@ -209,7 +209,7 @@ static void step_body(const RuntimeInput *input)
   ++motion_endpoint_report.writes;
   motion_endpoint_report.state=ENDPOINT_ACTIVE;
 }
-void MotionEndpoint_Step(const RuntimeInput *input)
+MOTION_FASTCODE void MotionEndpoint_Step(const RuntimeInput *input)
 {
   ++control_epoch;
   __asm volatile("" ::: "memory");

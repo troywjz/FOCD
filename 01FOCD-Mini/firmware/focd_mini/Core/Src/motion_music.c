@@ -79,7 +79,8 @@ static void snapshot_upload(MotionMusicUpload *p,volatile MotionMusicUpload *u)
     p->events[i].velocity=u->events[i].velocity;
   }
 }
-static MOTION_FASTCODE bool apply_packet(MotionMusic *m,const MotionMusicUpload *p,bool idle,uint32_t epoch)
+/* Production prepares uploads in main; reserve SRAM for the ADC/actuator ISR. */
+static MOTION_OUTLINE bool apply_packet(MotionMusic *m,const MotionMusicUpload *p,bool idle,uint32_t epoch)
 {
   if(m->cancel_epoch!=epoch)return true;
   if (p->op==1U)
@@ -180,7 +181,13 @@ bool MotionMusic_Start(MotionMusic *m,uint32_t session,uint16_t peak_ma)
   return true;
 }
 
-MOTION_FASTCODE int32_t MotionMusic_Next(MotionMusic *m)
+#if defined(FOCD_MOTION_CONTROL_DIVIDER) && FOCD_MOTION_CONTROL_DIVIDER == 2
+/* The interleaved motion build rejects music modes before this call. */
+MOTION_OUTLINE
+#else
+MOTION_FASTCODE
+#endif
+int32_t MotionMusic_Next(MotionMusic *m)
 {
   if (!m) return 0;
   if (m->state==MOTION_MUSIC_DONE) {

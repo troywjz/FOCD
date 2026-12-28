@@ -73,7 +73,7 @@ int main(void)
     assert(!enabled && motion_endpoint_report.state==ENDPOINT_FAULT);
     step_snapshot(&in);assert(writes==previous);
   }
-  /* A probe separates admission, neutral arm and numerical compare stores.
+  /* A probe separates admission, initialization, neutral arm and compares.
    * An asynchronous STOP before neutral priming must never arm the bridge. */
   c.encoderless=true;injected=0;
   for(unsigned cancel=0;cancel<2;cancel++)
@@ -87,14 +87,16 @@ int main(void)
     assert(!arms && !writes);
     if(cancel)motion_upload.commit=MOTION_STOP;
     in.seq=20;in.time_us=1000;step_snapshot(&in);
-    assert(arms==!cancel && writes==0 && enabled==!cancel);
+    assert(!arms && !writes && !enabled); /* Initialization remains Hi-Z. */
     in.seq=21;in.time_us=1050;step_snapshot(&in);
+    assert(arms==!cancel && writes==0 && enabled==!cancel);
+    in.seq=22;in.time_us=1100;step_snapshot(&in);
     assert(writes==!cancel);
     if(!cancel)
     {
       /* The next probe vector follows a 200-frame Hi-Z gap. Its first frame
        * must re-arm neutral without applying numerical compares. */
-      unsigned t=22;
+      unsigned t=23;
       while(arms==1U&&t<600U){in.seq=t;in.time_us=t*50U;step_snapshot(&in);++t;}
       assert(arms==2U&&enabled&&motion_endpoint_report.state==ENDPOINT_ACTIVE);
       unsigned writes_at_rearm=writes;

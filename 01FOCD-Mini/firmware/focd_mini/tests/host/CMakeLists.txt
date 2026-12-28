@@ -49,6 +49,7 @@ set(motion_core ../../Core/Src/motion_runtime.c ../../Core/Src/motion_mailbox.c
     ../../Core/Src/motion_music.c ../../Core/Src/mini_score.c ../../Core/Src/mini_tone.c ../../Core/Src/encoderless.c)
 mini_host_test(encoderless_runtime ${motion_core} rl_plant.c)
 mini_host_test(sensored_tracking ${motion_core})
+mini_host_test(runtime_adc_trip ${motion_core})
 mini_host_test(motion_cpu_bench ${motion_core})
 mini_host_test(logic_ssi_timing ../../Core/Src/mini_frames.c)
 target_compile_definitions(test_logic_ssi_timing PRIVATE FOCD_MOTION=1)
@@ -69,9 +70,14 @@ mini_host_test(motion_commission ../../Core/Src/motion_commission.c ${motion_cor
 mini_host_test(motion_cadence ../../Core/Src/motion_cadence.c)
 mini_host_test(motion_guard ../../Core/Src/motion_guard.c)
 mini_host_test(motion_pwm)
+mini_host_test(motion_pwm_split)
+mini_host_test(endpoint_pwm_integration ../../Core/Src/motion_endpoint.c ${motion_core})
+if(NOT MSVC)
+    target_link_libraries(test_endpoint_pwm_integration PRIVATE m)
+endif()
 mini_host_test(motion_board ../../Core/Src/motion_endpoint.c ../../Core/Src/motion_commission.c
     ../../Core/Src/motion_cadence.c ../../Core/Src/motion_guard.c ../../Core/Src/current_stats.c ${motion_core})
-target_compile_definitions(test_motion_board PRIVATE FOCD_MOTION=1)
+target_compile_definitions(test_motion_board PRIVATE FOCD_MOTION=1 FOCD_MOTION_ADC_TRACE=1)
 mini_host_test(runtime_motion ${motion_core} rl_plant.c)
 mini_host_test(music_runtime ${motion_core} rl_plant.c)
 if(NOT MSVC)
@@ -159,6 +165,7 @@ target_include_directories(test_shadow PRIVATE . ../shadow "${CMAKE_CURRENT_BINA
 
 find_package(Python3 3.10 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
+    add_test(NAME motion_baseline COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/verify_motion_baseline.py)
     add_test(NAME motion_snapshot_native COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/test_motion_snapshot_native.py $<TARGET_FILE:motion_snapshot_model>)
     add_test(NAME motion_profile COMMAND ${Python3_EXECUTABLE} -B

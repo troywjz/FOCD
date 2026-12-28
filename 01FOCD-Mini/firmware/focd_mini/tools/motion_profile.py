@@ -82,7 +82,7 @@ def pack_profile(profile: Any) -> bytes:
     require(top["version"] == 1, "version must equal 1")
     require(top["verified"] == 127, "verified must equal 127")
     require(3000 <= top["vdda_mv"] <= 3550, "vdda_mv must be in [3000, 3550]")
-    require(top["gain_mv_a"] == 300, "gain_mv_a must equal 300")
+    require(top["gain_mv_a"] in (150, 300, 600, 1200), "unsupported DRV current-sense gain")
     for name in ("zero_u", "zero_v", "zero_w"):
         require(1920 <= top[name] <= 2176, f"{name} must be in [1920, 2176]")
     require(top["pole_pairs"] == 7, "pole_pairs must equal 7")
@@ -92,10 +92,10 @@ def pack_profile(profile: Any) -> bytes:
     require(top["bus_min_mv"] >= 6900, "bus_min_mv must be at least 6900")
     require(top["bus_max_mv"] <= 8400, "bus_max_mv must be at most 8400")
     require(top["bus_min_mv"] < top["bus_max_mv"], "bus_min_mv must be below bus_max_mv")
-    require(1 <= top["phase_limit_ma"] <= 120, "phase_limit_ma must be in [1, 120]")
+    require(1 <= top["phase_limit_ma"] <= 200, "phase_limit_ma must be in [1, 200]")
     require(top["residual_limit_ma"] <= top["phase_limit_ma"],
             "residual_limit_ma must not exceed phase_limit_ma")
-    require(1 <= top["voltage_limit_mv"] <= 300, "voltage_limit_mv must be in [1, 300]")
+    require(1 <= top["voltage_limit_mv"] <= 400, "voltage_limit_mv must be in [1, 400]")
     require(1 <= top["max_delta"] <= 128, "max_delta must be in [1, 128]")
     require(90 <= top["guard_ticks"] <= 200, "guard_ticks must be in [90, 200]")
     require(1 <= top["kp_q12"] <= 32768, "kp_q12 must be in [1, 32768]")

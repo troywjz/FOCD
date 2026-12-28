@@ -41,6 +41,15 @@ def good_profile():
 
 
 class MotionProfileTests(unittest.TestCase):
+    def test_supported_gain_values(self):
+        for gain in (150, 300, 600, 1200):
+            p = good_profile()
+            p["gain_mv_a"] = gain
+            self.assertEqual(struct.unpack_from("<I", motion_profile.pack_profile(p), 12)[0], gain)
+        p["gain_mv_a"] = 301
+        with self.assertRaises(motion_profile.ProfileError):
+            motion_profile.pack_profile(p)
+
     def test_layout_and_offsets(self):
         profile = good_profile()
         data = motion_profile.pack_profile(profile)

@@ -26,10 +26,12 @@ REPORT_BYTES = 64
 MATRIX_BYTES = 72
 CAP_ENCODERLESS = 4
 MOL1 = 0x314C4F4D
-MODES = {"openloop": 6, "stator_music": 7, "current_probe": 8}
+MOL3 = 0x334C4F4D
+MODES = {"openloop": 6, "stator_music": 7, "current_probe": 8, "voltage_openloop":10}
 CALIBRATION_HOLD_MS = 2000
 CALIBRATION_SWEEP_MS = 3000
 CALIBRATION_SWEEP_EHZ = 2.0
+MAX_VOLTAGE_MV = 400  # Must match ENCODERLESS_MAX_VOLTAGE_MV; phase cutoff stays 150 mA.
 
 class EncoderlessError(RuntimeError):
     pass
@@ -56,10 +58,10 @@ def unpack_report(raw: bytes) -> dict:
 def encode_jog(ehz: float, ma: int, duration_ms: int) -> int:
     if isinstance(ehz, bool) or not isinstance(ehz, (int, float)) or not 0.001 <= abs(ehz) <= 2:
         raise ValueError("electrical frequency must be signed and 0.001..2 Hz")
-    if type(ma) is not int or not 1 <= ma <= 100:
-        raise ValueError("current target must be an integer in 1..100 mA")
-    if type(duration_ms) is not int or not 500 <= duration_ms <= 3000:
-        raise ValueError("duration must be 500..3000 ms")
+    if type(ma) is not int or not 1 <= ma <= 180:
+        raise ValueError("current target must be an integer in 1..180 mA")
+    if type(duration_ms) is not int or not 500 <= duration_ms <= 30000:
+        raise ValueError("duration must be 500..30000 ms")
     mhz = int(round(abs(ehz) * 1000))
     if not 1 <= mhz <= 2000:
         raise ValueError("rounded electrical frequency must be 1..2000 mHz")
@@ -70,6 +72,19 @@ def _current_target(mv: int) -> int:
     if type(mv) is not int or not 100 <= mv <= 200:
         raise ValueError("probe voltage must be 100..200 mV")
     return mv
+
+def encode_voltage_jog(ehz: float, mv: int, duration_ms: int) -> int:
+    """Mode 10: millivolts and electrical millihertz; no current setpoint."""
+    if type(mv) is not int or not 100 <= mv <= MAX_VOLTAGE_MV:
+        raise ValueError(f"voltage rotation amplitude must be 100..{MAX_VOLTAGE_MV} mV")
+    if isinstance(ehz, bool) or not isinstance(ehz, (int, float)) or not 0.001 <= abs(ehz) <= 2:
+        raise ValueError("electrical frequency must be signed and 0.001..2 Hz")
+    if type(duration_ms) is not int or not 500 <= duration_ms <= 3000:
+        raise ValueError("duration must be 500..3000 ms")
+    mhz=int(round(abs(ehz)*1000))
+    if not 1 <= mhz <= 2000:raise ValueError("invalid rounded electrical frequency")
+    target=(mv<<16)|mhz
+    return -target if ehz<0 else target
 
 class EncoderlessClient:
     """Board protocol over an injected, verified ST-LINK transport."""
@@ -92,9 +107,16 @@ class EncoderlessClient:
         if enc["generation"] != motion.get("snapshot_seq"):
             raise EncoderlessError("motion and encoderless snapshot generations differ")
         return {"motion": motion, "encoderless": enc, "matrix": matrix,
-                "mechanical_feedback": False}
+                "mechanical_feedback": False, "peak_ma_source": "probe"}
 
     def prepare(self, timeout=2.0) -> dict:
+        return self._prepare(MOL1,timeout)
+
+    def prepare_operating(self, timeout=2.0) -> dict:
+        """Explicit drive operation: bounded neutral calibration then Hi-Z ready."""
+        return self._prepare(MOL3,timeout)
+
+    def _prepare(self, request, timeout=2.0) -> dict:
         if not 0 < timeout <= 2:
             raise ValueError("preparation timeout must be in (0, 2] seconds")
         board_addr = self.layout["board_report"]
@@ -110,7 +132,7 @@ class EncoderlessClient:
         attempted = False
         try:
             attempted = True
-            self.transport.write(board_addr + 4, struct.pack("<I", MOL1))
+            self.transport.write(board_addr + 4, struct.pack("<I", request))
             deadline = self.clock() + timeout
             for _ in range(201):
                 board = struct.unpack("<16I", self.transport.read(board_addr, 64))
@@ -158,6 +180,16 @@ class EncoderlessClient:
         report["command"] = {"electrical_hz": ehz, "current_ma": ma, "duration_ms": duration_ms}
         return report
 
+    def voltage_jog(self, *, session: int, seq: int, ehz=.5, voltage_mv=150, duration_ms=1000) -> dict:
+        target=encode_voltage_jog(ehz,voltage_mv,duration_ms)
+        if not self.read_report()['encoderless']['qualified']:
+            raise EncoderlessError('electrical current response must be qualified before voltage rotation')
+        result=self.motion.execute('voltage_openloop',target,duration_ms,session=session,seq=seq,drive=True)
+        report=self.read_report()
+        report['command_result']=result
+        report['command']={'electrical_hz':ehz,'voltage_mv':voltage_mv,'duration_ms':duration_ms}
+        return report
+
     def tone(self, *, session: int, seq: int) -> dict:
         from motion_music import MotionMusicClient, compile_events
         compiled = compile_events([(0, 16000, 440000, 96)])
@@ -182,7 +214,7 @@ class EncoderlessClient:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("manifest", type=Path)
-    p.add_argument("action", choices=("prepare", "status", "probe", "jog", "tone", "music", "stop",
+    p.add_argument("action", choices=("prepare", "prepare-operating", "status", "probe", "jog", "voltage-jog", "tone", "music", "stop",
                                       "prepare-sensor", "sensor-status", "calibrate"))
     p.add_argument("--drive", action="store_true")
     p.add_argument("--check-files", action="store_true")
@@ -198,10 +230,11 @@ def main(argv=None) -> int:
     p.add_argument("--direction", type=int, choices=(-1, 1))
     a = p.parse_args(argv)
     try:
-        active = a.action in ("probe", "jog", "tone", "music", "calibrate")
+        active = a.action in ("prepare-operating", "probe", "jog", "voltage-jog", "tone", "music", "calibrate")
         if a.drive != active:
-            raise ValueError("explicit --drive is required for probe, jog, tone, music and calibrate only")
+            raise ValueError("explicit --drive is required for prepare-operating, probe, jog, voltage-jog, tone, music and calibrate only")
         if a.action == "jog": encode_jog(a.ehz, a.ma, a.duration_ms)
+        if a.action == "voltage-jog": encode_voltage_jog(a.ehz,a.voltage_mv,a.duration_ms)
         if a.action == "probe": _current_target(a.voltage_mv)
         if a.action == "music" and a.score is None: raise ValueError("music requires --score")
         if a.action == "calibrate":
@@ -243,6 +276,7 @@ def main(argv=None) -> int:
                 transport.verify()
                 client = EncoderlessClient(transport, layout)
                 if a.action == "prepare": result = client.prepare()
+                elif a.action == "prepare-operating":result=client.prepare_operating()
                 elif a.action == "prepare-sensor":
                     from sensored_calibration import SensorCalibrationClient
                     result = SensorCalibrationClient(transport, layout, client.motion, encoderless=client).prepare_sensor()
@@ -272,6 +306,7 @@ def main(argv=None) -> int:
                     seq = ((state["seq"] + 1) & 0xffffffff) if state["accepted"] else 1
                     if a.action == "probe": result = client.probe(session=session, seq=seq, voltage_mv=a.voltage_mv)
                     elif a.action == "jog": result = client.jog(session=session, seq=seq, ehz=a.ehz, ma=a.ma, duration_ms=a.duration_ms)
+                    elif a.action == "voltage-jog": result=client.voltage_jog(session=session,seq=seq,ehz=a.ehz,voltage_mv=a.voltage_mv,duration_ms=a.duration_ms)
                     elif a.action == "tone":result=client.tone(session=session,seq=seq)
                     else:
                         from motion_music import MotionMusicClient, load_score

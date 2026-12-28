@@ -45,7 +45,7 @@ class FakeTransport:
         raise AssertionError((hex(addr), n))
     def write(self, addr, data):
         self.writes.append((addr, data))
-        if addr == self.layout["board_report"] + 4 and struct.unpack("<I", data)[0] == ec.MOL1:
+        if addr == self.layout["board_report"] + 4 and struct.unpack("<I", data)[0] in (ec.MOL1,ec.MOL3):
             self.board[2] = 4
             self.motion.state["capabilities"] = ec.CAP_ENCODERLESS
 
@@ -236,8 +236,29 @@ class EncoderlessControlTests(unittest.TestCase):
     def test_jog_encode_sign_limits(self):
         self.assertEqual(ec.encode_jog(.5, 80, 1500), (80 << 16) | 500)
         self.assertEqual(ec.encode_jog(-.5, 80, 1500), -((80 << 16) | 500))
-        for args in ((0, 80, 1500), (2.01, 80, 1500), (.5, 101, 1500), (.5, 80, 499), (.0001, 80, 1500)):
+        for args in ((0, 80, 1500), (2.01, 80, 1500), (.5, 181, 1500), (.5, 80, 499), (.0001, 80, 1500)):
             with self.assertRaises(ValueError): ec.encode_jog(*args)
+
+    def test_voltage_jog_has_distinct_units_and_qualification(self):
+        self.assertEqual(ec.encode_voltage_jog(.5,150,1000),(150<<16)|500)
+        self.assertEqual(ec.encode_voltage_jog(-2,400,3000),-((400<<16)|2000))
+        for args in ((0,150,1000),(.5,99,1000),(.5,401,1000),(.5,150,499),(.5,True,1000)):
+            with self.assertRaises(ValueError):ec.encode_voltage_jog(*args)
+        t=FakeTransport(board_state=4,enc_state=2,qualified=1)
+        c=ec.EncoderlessClient(t,t.layout)
+        result=c.voltage_jog(session=8,seq=2,ehz=1,voltage_mv=150,duration_ms=1000)
+        args,kwargs=t.motion.calls[0]
+        self.assertEqual(args,('voltage_openloop',(150<<16)|1000,1000))
+        self.assertTrue(kwargs['drive'])
+        self.assertEqual(result['command']['voltage_mv'],150)
+        t.enc[5]=0
+        with self.assertRaises(ec.EncoderlessError):c.voltage_jog(session=8,seq=3)
+
+    def test_operating_prepare_has_distinct_explicit_request(self):
+        t=FakeTransport()
+        c=ec.EncoderlessClient(t,t.layout)
+        c.prepare_operating()
+        self.assertIn((t.layout['board_report']+4,struct.pack('<I',ec.MOL3)),t.writes)
 
     def test_report_schema_signed_fields(self):
         words = [ec.MAGIC, 1, 2, 4, 0, 1, 0xffffffff, 0x020100, 12, 0xffff, 0xfffffffe, 80, 6, 50, 10, 20]

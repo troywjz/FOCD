@@ -18,8 +18,13 @@ static IWDG_TypeDef iwdg;
 static DBGMCU_TypeDef debug_regs;
 static uint32_t ticks,total_us,feeds,closes,timer_resets;
 static bool irq_context,release_fault,encoder_fault,bus_stalled,bus_delay;
+static uint16_t calibration_raw[3]={2048U,2048U,2048U};
 static uint32_t mock_primask;
 static volatile uint32_t dma_bus_raw;
+static bool preempt_on_tim2_clock;
+static bool bus_complete_in_ssi;
+static void frame(uint32_t gap);
+static bool mock_tim2_clock_enabled(void);
 uint32_t SystemCoreClock=72000000;
 ADC_HandleTypeDef hadc1;
 
@@ -145,6 +150,8 @@ static void reset_tim1(void)
 #define MOTION_PWM_IRQ_SAVE() (__get_PRIMASK())
 #define MOTION_PWM_IRQ_DISABLE() __disable_irq()
 #define MOTION_PWM_IRQ_RESTORE(state) do { if ((state)==0U) __enable_irq(); } while (0)
+#undef __HAL_RCC_TIM2_IS_CLK_ENABLED
+#define __HAL_RCC_TIM2_IS_CLK_ENABLED() mock_tim2_clock_enabled()
 #include "../../Core/Src/motion_pwm.c"
 #include "../../Core/Src/motion_board.c"
 
@@ -171,12 +178,17 @@ HAL_StatusTypeDef HAL_ADCEx_Calibration_Start(ADC_HandleTypeDef *a)
 {assert(a==&hadc1 && !irq_context);return HAL_OK;}
 HAL_StatusTypeDef HAL_IWDG_Refresh(IWDG_HandleTypeDef *w)
 {assert(w->Instance==IWDG && !irq_context);++feeds;return HAL_OK;}
-MiniSpiResult MiniSpi_SyncDriver(uint32_t a[9],uint32_t b[9])
-{assert(!irq_context && isolated());memset(a,0,36);memset(b,0,36);return MINI_SPI_OK;}
+MiniSpiResult MiniSpi_SyncDriver(uint32_t a[9],uint32_t b[9],uint16_t gain)
+{
+  assert(!irq_context && isolated() && gain==runtime_config.adc.gain_mv_per_a);
+  assert(gain==150U || gain==300U || gain==600U || gain==1200U);
+  memset(a,0,36);memset(b,0,36);return MINI_SPI_OK;
+}
 MiniSpiResult MiniSpi_StreamBegin(void){assert(!irq_context && isolated());return MINI_SPI_OK;}
 MiniSpiResult MiniSpi_StreamEnd(void){assert(!irq_context);++closes;return MINI_SPI_OK;}
 MiniSpiResult MiniSpi_StreamRead(uint8_t out[3])
 {
+  if(bus_complete_in_ssi)complete_regular();
   uint32_t payload=(1234U<<4)|4U,rem=payload<<6;
   for(int bit=23;bit>=6;bit--)if(rem&(1U<<bit))rem^=0x43U<<(bit-6);
   uint32_t raw=(payload<<6)|(rem&63U);
@@ -202,7 +214,9 @@ static void fixture(void)
   rcc=(RCC_TypeDef){.APB2ENR=RCC_APB2ENR_IOPAEN|RCC_APB2ENR_IOPBEN|RCC_APB2ENR_AFIOEN|RCC_APB2ENR_TIM1EN,
                     .CSR=RCC_CSR_LSIRDY};
   iwdg=(IWDG_TypeDef){.PR=4,.RLR=624};
-  ticks=total_us=feeds=closes=timer_resets=0;irq_context=release_fault=encoder_fault=bus_stalled=bus_delay=false;mock_primask=0U;
+  ticks=total_us=feeds=closes=timer_resets=0;irq_context=release_fault=encoder_fault=bus_stalled=bus_delay=false;mock_primask=0U;preempt_on_tim2_clock=false;
+  bus_complete_in_ssi=false;
+  calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2048U;
   dma1=(DMA_TypeDef){0};dma1_channel1=(DMA_Channel_TypeDef){0};dma_bus_raw=0;
   /* Simulate a new MCU reset between independent test cases. */
   commissioned=fault_latched=sample_permit=deadline_set=false;
@@ -219,11 +233,20 @@ static void frame(uint32_t gap)
   complete_regular();
   TIM1->CR1|=TIM_CR1_DIR;TIM1->CNT=1221;TIM1->SR|=TIM_SR_UIF;
   if(bus_pending){ADC1->DR=1512U;ADC1->SR|=ADC_SR_EOC;}
-  ADC1->JDR1=ADC1->JDR2=ADC1->JDR3=2048;ADC1->SR|=ADC_SR_JEOC;
+  ADC1->JDR1=calibration_raw[0];ADC1->JDR2=calibration_raw[1];ADC1->JDR3=calibration_raw[2];ADC1->SR|=ADC_SR_JEOC;
   irq_context=true;MotionBoard_AdcIRQ();irq_context=false;
   /* Simulate the main-context telemetry pump separately from supervision.
    * These copies do not refresh last_main_us or feed the watchdog. */
   for(unsigned group=0;group<4;group++)MotionEndpoint_Publish();
+}
+static bool mock_tim2_clock_enabled(void)
+{
+  if(preempt_on_tim2_clock)
+  {
+    preempt_on_tim2_clock=false; /* Clear before ISR so the mock cannot recurse. */
+    frame(50U);
+  }
+  return (rcc.APB1ENR&RCC_APB1ENR_TIM2EN)!=0U;
 }
 static void prepare(void)
 {
@@ -251,6 +274,154 @@ static void prepare_encoderless(void)
   assert(motion_board_report.state==MOTION_BOARD_ACTIVE && running_highz());
   assert(motion_report.capabilities==MOTION_CAP_ENCODERLESS && !motion_report.runtime_fault);
 }
+static void enter_neutral_request(uint32_t request)
+{
+  motion_board_report.request=request;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_ZERO_CAPTURE&&running_highz());
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+  assert(motion_board_report.state==MOTION_BOARD_ZERO_ANALYZE&&isolated());
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_ZERO_CAPTURE&&running_highz());
+}
+static void enter_neutral(void){enter_neutral_request(MOTION_BOARD_NEUTRAL_DIAG_REQUEST);}
+static void test_neutral_calibration_faults(void)
+{
+  fixture();enter_neutral();frame(50U);
+  motion_upload.commit=MOTION_STOP;frame(50U);
+  assert(motion_board_report.state==MOTION_BOARD_STOPPED&&isolated());
+  assert(motion_zero_report.phase==4U&&motion_zero_report.result==MOTION_STOP);
+  assert(motion_upload.commit==0U);
+
+  fixture();enter_neutral();motion_upload.commit=MOTION_STOP;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_STOPPED&&isolated());
+
+  fixture();enter_neutral();bus_stalled=true;
+  for(unsigned i=0;i<60U&&motion_board_report.state!=MOTION_BOARD_FAULT;i++)frame(50U);
+  assert(motion_board_report.fault==18U&&isolated());
+
+  fixture();enter_neutral();for(unsigned i=0;i<5U;i++)frame(50U);
+  assert(bus_pending);DMA1->ISR|=DMA_ISR_TEIF1;frame(50U);
+  assert(motion_board_report.fault==22U&&isolated());
+
+  fixture();enter_neutral();calibration_raw[0]=2400U;frame(50U);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==17U&&isolated());
+  assert(zero_samples.uvw[zero_count][0]==2400U&&zero_samples.time_us[zero_count]!=0U);
+  MotionBoard_Poll(&watchdog,ticks);assert(motion_board_report.state==MOTION_BOARD_FAULT);
+
+  fixture();enter_neutral();calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2068U;frame(50U);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==17U&&isolated());
+
+  fixture();enter_neutral();frame(50U);gpio_a.IDR&=~DRV_FAULT_Pin;MotionBoard_FaultIRQ();
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==14U&&isolated());
+
+  fixture();enter_neutral();ticks+=100U;MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==20U&&isolated());
+
+  fixture();enter_neutral();frame(50U);frame(50U);frame(100U);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==11U&&isolated());
+
+  fixture();enter_neutral();
+  for(unsigned i=0;i<SYNC_DISCARD+SYNC_CAL;i++)frame(50U);
+  calibration_raw[0]=2057U;calibration_raw[1]=calibration_raw[2]=2044U;
+  for(unsigned i=0;i<SYNC_CHECK;i++)frame(50U);
+  assert(motion_board_report.state==MOTION_BOARD_ZERO_ANALYZE&&isolated());
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==8U&&isolated());
+  const uint32_t frames=motion_board_report.frames;
+  MotionBoard_Poll(&watchdog,ticks);assert(motion_board_report.frames==frames&&motion_board_report.state==MOTION_BOARD_FAULT);
+}
+static void test_operating_zero_is_candidate_only(void)
+{
+  fixture();enter_neutral();
+  calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2051U;
+  uint32_t frames=motion_board_report.frames;
+  for(unsigned i=0;i<SYNC_COUNT;i++)
+  {
+    frame(50U);
+    assert(motion_board_report.frames==frames+1U);frames=motion_board_report.frames;
+    if(neutral_armed)assert(TIM1->CCR1==900U&&TIM1->CCR2==900U&&TIM1->CCR3==900U);
+  }
+  assert(motion_board_report.state==MOTION_BOARD_ZERO_ANALYZE&&isolated());
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_STOPPED&&isolated());
+  assert(motion_zero_report.phase==3U&&motion_zero_report.result==SYNC_PASS);
+  assert(motion_adc_trace.count==0U&&motion_adc_trace.active_frames==0U);
+  assert(zero_samples.uvw[SYNC_COUNT-1U][0]==2051U);
+  for(unsigned i=0;i<3;i++)assert(runtime_config.adc.zero[i]==2048U&&motion_zero_report.operating_zero[i]==2051U);
+  assert(motion_endpoint_report.state==ENDPOINT_UNBOUND&&!runtime_ready);
+}
+static void test_operating_zero_publication(void)
+{
+  fixture();enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+  calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2051U;
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_ACTIVE&&running_highz());
+  assert(runtime_config.operating_zero_valid&&runtime_ready);
+  for(unsigned i=0;i<3U;i++)
+    assert(runtime_config.adc.zero[i]==2048U&&runtime_config.operating_zero[i]==2051U);
+
+  /* Opposite-sign corrections may have zero sum but still exceed the
+   * aggregate calibration budget: preserve the old set and stay off. */
+  fixture();enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+  calibration_raw[0]=2080U;calibration_raw[1]=2016U;calibration_raw[2]=2048U;
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.fault==8U&&isolated()&&!runtime_config.operating_zero_valid);
+
+  /* Each rounded phase shift is 10 mA; the unrounded aggregate exceeds
+   * 30 mA and must not be admitted as exactly 30 by premature rounding. */
+  fixture();enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+  calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2063U;
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.fault==8U&&isolated()&&!runtime_config.operating_zero_valid);
+
+  /* An isolated check sample passes the frozen old 30 mA gate, but would
+   * fail using the proposed offset. Independent validation rejects it. */
+  fixture();enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+  calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2036U;
+  for(unsigned i=0;i<SYNC_DISCARD+SYNC_CAL;i++)frame(50U);
+  calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2052U;frame(50U);
+  calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2036U;
+  for(unsigned i=1;i<SYNC_CHECK;i++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.fault==8U&&isolated()&&!runtime_config.operating_zero_valid);
+}
+static void test_adc_trace_ring_and_freeze(void)
+{
+  fixture();enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+  calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2051U;
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_ACTIVE&&motion_adc_trace.magic==0x31525441U);
+  assert(motion_adc_trace.head==0U&&motion_adc_trace.count==0U&&!motion_adc_trace.frozen);
+  for(unsigned i=0;i<405U;i++)
+  {
+    calibration_raw[0]=(uint16_t)(2048U+(i&1U));
+    calibration_raw[1]=2048U;calibration_raw[2]=2048U;
+    frame(50U);
+  }
+  assert(motion_adc_trace.head==5U&&motion_adc_trace.count==SYNC_COUNT);
+  assert(motion_adc_trace.active_frames==405U&&motion_adc_trace.last_seq==405U);
+  assert(motion_adc_trace.last_seq==active_seq);
+  /* The retained chronological window is slots 5..399, then 0..4. */
+  assert(zero_samples.uvw[5U][0]==2049U);
+  assert(zero_samples.uvw[4U][0]==2048U);
+  calibration_raw[0]=2400U;frame(50U);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==13U);
+  assert(motion_adc_trace.frozen==1U&&motion_adc_trace.fault==13U);
+  assert(motion_adc_trace.head==6U&&motion_adc_trace.count==SYNC_COUNT);
+  assert(motion_adc_trace.active_frames==406U&&zero_samples.uvw[5U][0]==2400U);
+  assert(motion_adc_trace.last_seq==active_seq);
+  const MotionAdcTrace frozen=motion_adc_trace;
+  const uint16_t kept=zero_samples.uvw[5U][0];
+  frame(50U);
+  assert(memcmp(&frozen,(const void *)&motion_adc_trace,sizeof frozen)==0);
+  assert(zero_samples.uvw[5U][0]==kept);
+}
 static void test_bus_dma_freshness(void)
 {
   fixture();
@@ -262,9 +433,11 @@ static void test_bus_dma_freshness(void)
   assert(DMA1_Channel1->CPAR==(uint32_t)(uintptr_t)&ADC1->DR);
   assert(!(DMA1_Channel1->CCR&DMA_CCR_EN)&&!bus_pending);
   assert((DMA1->ISR&other_dma_flags)==other_dma_flags);
-  for(unsigned i=0;i<19;i++)frame(50);
-  frame(50); /* Start channel 1 immediately after injected completion 20. */
+  for(unsigned i=0;i<4;i++)frame(50);
+  frame(50); /* Bus phase five stays separate from mailbox phase zero. */
   assert(bus_pending&&(DMA1_Channel1->CCR&DMA_CCR_EN));
+  assert(active_seq==5U);
+  uint32_t launch_seq=active_seq;
   uint32_t previous_raw=motion_board_report.vbat_raw;
   uint32_t previous_mv=motion_board_report.vbat_mv;
   bus_delay=true;
@@ -279,10 +452,12 @@ static void test_bus_dma_freshness(void)
   assert((DMA1->ISR&other_dma_flags)==other_dma_flags);
   for(unsigned i=0;i<40&&!bus_pending;i++)frame(50);
   assert(bus_pending&&(DMA1_Channel1->CCR&DMA_CCR_EN)&&DMA1_Channel1->CNDTR==1U);
+  assert(active_seq-launch_seq==20U);launch_seq=active_seq;
   frame(50);
   assert(!bus_pending&&DMA1_Channel1->CNDTR==0U&&!(DMA1_Channel1->CCR&DMA_CCR_EN));
   for(unsigned i=0;i<40&&!bus_pending;i++)frame(50);
   assert(bus_pending&&(DMA1_Channel1->CCR&DMA_CCR_EN)&&DMA1_Channel1->CNDTR==1U);
+  assert(active_seq-launch_seq==20U);
   frame(50);
   assert(!bus_pending&&DMA1_Channel1->CNDTR==0U&&!(DMA1_Channel1->CCR&DMA_CCR_EN));
   assert((DMA1->ISR&other_dma_flags)==other_dma_flags);
@@ -302,16 +477,77 @@ static void test_dma_channel1_collision(void)
   assert(!memcmp(DMA1_Channel1,&prior,sizeof prior));
   assert((DMA1->ISR&other_dma_flags)==other_dma_flags);
 }
+static void test_main_guard_adc_preemption(void)
+{
+  fixture();prepare();
+  const uint32_t feeds_before=feeds;
+  for(unsigned i=0;i<550U;i++)
+  {
+    frame(50U);
+    preempt_on_tim2_clock=true;
+    MotionBoard_Poll(&watchdog,ticks);
+  }
+  assert(motion_board_report.state==MOTION_BOARD_ACTIVE);
+  assert(motion_board_report.fault==0U && motion_board_report.guard_fault==0U);
+  assert(feeds>feeds_before);
+}
+static void test_interleaved_bus_delivery(void)
+{
+  fixture();prepare();runtime_config.control_divider=2U;
+  bus_complete_in_ssi=true;
+  for(unsigned n=1;n<=6;n++){frame(50);assert(!bus_pending);}
+  const uint32_t other=DMA_ISR_TCIF2;DMA1->ISR|=other;
+  frame(50); /* Slot 7 launches; main owns its validated publication. */
+  assert(bus_pending&&(DMA1->ISR&DMA_ISR_TCIF1));
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_ACTIVE&&!bus_pending);
+  assert(motion_board_report.vbat_raw==700U&&DMA1_Channel1->CNDTR==0U);
+  assert(!(DMA1_Channel1->CCR&DMA_CCR_EN)&&(DMA1->ISR&other)==other);
+  assert(last_bus_us==last_capture_us); /* No second conversion at IRQ tail. */
+}
+static void test_interleaved_clock_overflow(void)
+{
+  fixture();prepare();runtime_config.control_divider=2U;
+  TIM2->DIER&=~TIM_DIER_UIE;TIM2->CNT=65500U;tim2_high=0U;
+  last_capture_us=last_bus_us=last_main_us=65500U;
+  TIM2->CCR1=(uint16_t)(65500U+200U);
+  frame(50U);
+  assert(motion_board_report.state==MOTION_BOARD_ACTIVE);
+  assert(last_capture_us==65550U&&tim2_high==65536U&&!(TIM2->SR&TIM_SR_UIF));
+  assert(!(TIM2->DIER&TIM_DIER_UIE)&&(TIM2->DIER&TIM_DIER_CC1IE));
+  advance(200U); /* No ADC progress: the independent compare still trips. */
+  assert(motion_board_report.fault==15U&&isolated());
+  assert((TIM2->DIER&TIM_DIER_UIE)&&!(TIM2->DIER&TIM_DIER_CC1IE));
+  uint32_t stopped_at=timer_us();
+  for(unsigned n=0;n<10;n++)advance(20000U);
+  assert(timer_us()-stopped_at==200000U&&isolated());
+}
 int main(void)
 {
+  fixture();prepare();
+  GPIOA->CRH^=1U;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.fault==23U&&isolated());
+  assert(motion_board_first_fault.code==23U);
   test_bus_dma_freshness();
   test_dma_channel1_collision();
+  test_neutral_calibration_faults();
+  test_operating_zero_is_candidate_only();
+  test_operating_zero_publication();
+  test_adc_trace_ring_and_freeze();
+  test_main_guard_adc_preemption();
+  test_interleaved_bus_delivery();
+  test_interleaved_clock_overflow();
   fixture();prepare();
   /* PWM reason is locked before DRV_OFF falls nFAULT and nests EXTI. */
   TIM3->CNT=1000U;deadline_entry=900U;
   reject_callback(5U);
   assert(motion_board_report.state==MOTION_BOARD_FAULT);
   assert(motion_board_report.fault==13U);
+  MotionBoardFirstFault first=motion_board_first_fault;
+  assert(first.magic==0x3146424dU && first.code==13U && first.stage==MOTION_BOARD_ACTIVE);
+  MotionBoard_FaultIRQ();
+  assert(memcmp(&first,(const void *)&motion_board_first_fault,sizeof first)==0);
   assert(motion_pwm_callback_fault==((5U<<16)|100U));
   assert(isolated());
   /* Higher-priority EXTI can also enter between detail publication and the
@@ -338,6 +574,23 @@ int main(void)
    * its fatal state before off() generates the nested nFAULT edge. */
   frame(50U);frame(100U); /* Cadence claims its code before shutdown. */
   assert(motion_board_report.fault==11U);
+  first=motion_board_first_fault;
+  assert(first.magic==0x3146424dU && first.code==11U && first.stage==MOTION_BOARD_ACTIVE);
+  assert(first.point==MOTION_BOARD_FAULT_POINT_CADENCE_BEGIN && first.delta_us==100U);
+  assert((uint16_t)(first.entry_tim3-first.prior_entry_tim3)==7200U && first.phase==1221U);
+  assert(first.entry_us-first.last_capture_us==100U && isolated());
+  MotionBoard_FaultIRQ();
+  assert(memcmp(&first,(const void *)&motion_board_first_fault,sizeof first)==0);
+  fixture();prepare();
+  assert(motion_board_first_fault.magic==0U);
+  frame(50U);
+  /* Independent 1 MHz timestamp failure while the 72 MHz period is valid. */
+  last_capture_us-=3U;
+  frame(50U);
+  first=motion_board_first_fault;
+  assert(first.code==11U && first.point==MOTION_BOARD_FAULT_POINT_CADENCE_DELTA);
+  assert(first.delta_us==53U && (uint16_t)(first.entry_tim3-first.prior_entry_tim3)==3600U);
+  assert(isolated());
   fixture();prepare();
   MotionEndpoint_Step(NULL);
   assert(motion_board_report.fault==13U && motion_endpoint_report.state==ENDPOINT_FAULT && isolated());
@@ -383,18 +636,27 @@ int main(void)
   assert(!bus_pending&&!(DMA1_Channel1->CCR&DMA_CCR_EN)&&!(DMA1->ISR&DMA_ISR_GIF1));
   MotionBoard_Poll(&watchdog,ticks);assert(!motion_report.capabilities);
   fixture();prepare();
-  for(unsigned i=0;i<19;i++)frame(50);
+  for(unsigned i=0;i<4;i++)frame(50);
   frame(50);assert(bus_pending&&(DMA1_Channel1->CCR&DMA_CCR_EN));
   bus_stalled=true;DMA1->ISR|=DMA_ISR_TEIF1;frame(50);
   assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==22U&&isolated());
   assert(!bus_pending&&!(DMA1_Channel1->CCR&DMA_CCR_EN)&&!(DMA1->ISR&DMA_ISR_GIF1));
+  /* A newly completed out-of-range bus sample must inhibit in this IRQ,
+   * although the controller consumed the preceding fresh sample. */
+  fixture();prepare();
+  for(unsigned i=0;i<5;i++)frame(50);
+  assert(bus_pending);bus_delay=true;dma_bus_raw=900U;
+  DMA1_Channel1->CNDTR=0U;DMA1->ISR|=DMA_ISR_TCIF1;
+  frame(50);
+  assert(motion_board_report.fault==18U && isolated());
+  assert(motion_board_report.vbat_raw==900U && !bus_pending);
   fixture();prepare();frame(50);frame(100);
   assert(motion_board_report.state==MOTION_BOARD_FAULT && isolated());
   fixture();prepare();advance(200);
   assert(motion_board_report.state==MOTION_BOARD_FAULT && motion_board_report.fault==15 && isolated());
   fixture();prepare();encoder_fault=true;frame(50);
   assert(motion_board_report.state==MOTION_BOARD_FAULT && motion_board_report.fault==12 && isolated());
-  assert(closes==1); /* Second stream cleanup is deferred out of ISR. */
+  assert(closes==1); /* Active stream cleanup is deferred out of ISR. */
   MotionBoard_Poll(&watchdog,ticks);assert(closes==2);
   fixture();motion_installation=proof();motion_board_report.request=MOTION_BOARD_REQUEST;
   MotionBoard_Poll(&watchdog,ticks);advance(200);
@@ -402,6 +664,13 @@ int main(void)
   fixture();prepare();
   for(unsigned i=0;i<5500 && motion_board_report.state!=MOTION_BOARD_FAULT;i++)frame(50);
   assert(motion_board_report.state==MOTION_BOARD_FAULT && motion_board_report.fault==21 && isolated());
+  /* Split control checks a stalled main in ADC, with independent TIM2 compare
+   * still closing the bridge if ADC itself stops. */
+  fixture();prepare();runtime_config.control_divider=2U;
+  last_main_us=timer_us()-199999U;frame(50);
+  assert(motion_board_report.fault==21U && isolated());
+  fixture();prepare();runtime_config.control_divider=2U;advance(200);
+  assert(motion_board_report.fault==15U && isolated());
   fixture();prepare();
   TIM2->DIER=TIM_DIER_UIE;TIM2->CNT=65500;tim2_high=0xffff0000U;
   assert(timer_us()==0xffffffdcU);advance(50);

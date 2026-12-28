@@ -8,11 +8,26 @@
 #include "motion_pwm.h"
 #include <string.h>
 
+#ifndef FOCD_MOTION_CONTROL_DIVIDER
+#define FOCD_MOTION_CONTROL_DIVIDER 1U
+#endif
+#ifndef FOCD_MOTION_ALLOW_WEAK_MAGNET
+#define FOCD_MOTION_ALLOW_WEAK_MAGNET 0
+#endif
+
 extern ADC_HandleTypeDef hadc1;
 MOTION_SWDEXPORT volatile MotionCommission motion_installation;
 MOTION_SWDEXPORT volatile MotionBoardReport motion_board_report={.version=1};
+MOTION_SWDEXPORT volatile MotionBoardFirstFault motion_board_first_fault;
+MOTION_SWDEXPORT volatile MotionDriverSetup motion_driver_setup;
+MOTION_SWDEXPORT volatile MotionZeroReport motion_zero_report;
+MOTION_SWDEXPORT volatile MotionAdcTrace motion_adc_trace;
 _Static_assert(sizeof(MotionCommission)==120,"installation ABI");
 _Static_assert(sizeof(MotionBoardReport)==64,"board telemetry ABI");
+_Static_assert(sizeof(MotionBoardFirstFault)==64,"board first fault ABI");
+_Static_assert(sizeof(MotionDriverSetup)==80,"driver setup ABI");
+_Static_assert(sizeof(MotionZeroReport)==32,"zero report ABI");
+_Static_assert(sizeof(MotionAdcTrace)==32,"ADC trace ABI");
 
 #ifndef MOTION_BOARD_GPIO_SET
 #define MOTION_BOARD_GPIO_SET(port,pins) ((port)->BSRR=(pins))
@@ -29,18 +44,37 @@ _Static_assert(sizeof(MotionBoardReport)==64,"board telemetry ABI");
 } while(0)
 #endif
 
-enum { BUS_REFRESH_FRAMES=20, BUS_MAX_AGE_US=2000, RELEASE_US=500 };
+enum { BUS_REFRESH_FRAMES=20, BUS_REFRESH_PHASE=5, BUS_MAX_AGE_US=2000, RELEASE_US=500 };
 static RuntimeConfig runtime_config;
+static inline bool interleaved_control(void)
+{
+#if defined(__arm__) || defined(__thumb__)
+  return FOCD_MOTION_CONTROL_DIVIDER==2;
+#else
+  return runtime_config.control_divider == 2U;
+#endif
+}
 static MotionCommission installation;
 static MotionCadence cadence;
 static MotionGuard guard;
 static SyncSamples zero_samples;
+static MiniAdcPrepared neutral_adc;
 static volatile uint32_t tim2_high;
 static volatile uint32_t last_main_us;
-static uint32_t zero_count,active_seq,last_bus_us,last_capture_us,startup_tick;
+static uint32_t zero_count,active_seq,last_capture_us,startup_tick;
+static volatile uint32_t last_bus_us,bus_started_us;
+static volatile uint32_t bus_snapshot; /* One atomic raw[31:16]/mV[15:0] control sample. */
+static uint32_t config_checked_ms;
+static uint8_t cached_ssi[3];
 static bool owns_control,stream_open,stream_close_pending,runtime_ready,guard_initialized;
-static bool bus_pending,bus_dma_claimed,guard_fatal;
+static volatile bool bus_pending;
+static bool bus_dma_claimed,guard_fatal;
+static bool neutral_phase,neutral_armed;
+static bool neutral_capture_requested,operating_prepare;
+static bool adc_trace_armed;
+static const MotionActuator *neutral_actuator;
 static volatile uint32_t bus_dma_raw;
+static void service_bus_dma(void);
 
 #ifndef MOTION_BOARD_BUS_DMA_RAW
 #define MOTION_BOARD_BUS_DMA_RAW bus_dma_raw
@@ -110,7 +144,11 @@ static void stop_sampling(void)
     bus_dma_claimed=false;
   }
   bus_pending=false;
-  if(__HAL_RCC_TIM2_IS_CLK_ENABLED())CLEAR_BIT(TIM2->DIER,TIM_DIER_CC1IE);
+  if(__HAL_RCC_TIM2_IS_CLK_ENABLED())
+  {
+    CLEAR_BIT(TIM2->DIER,TIM_DIER_CC1IE);
+    SET_BIT(TIM2->DIER,TIM_DIER_UIE); /* Keep the inhibited wall clock extended. */
+  }
   /* Establish the off predicate before DRV_OFF creates an EXTI falling edge. */
   MOTION_BOARD_GPIO_CLEAR(GPIOA,PWM_UL_Pin);
   MOTION_BOARD_GPIO_CLEAR(GPIOB,PWM_VL_Pin|PWM_WL_Pin);
@@ -119,12 +157,34 @@ static void stop_sampling(void)
   TIM1->CCR1=TIM1->CCR2=TIM1->CCR3=0;
   Drive_ForceOff();
 }
-static void set_fault(uint32_t code)
+static MOTION_OUTLINE bool neutral_stop_requested(void)
 {
+  if(!neutral_capture_requested || motion_upload.commit!=MOTION_STOP)return false;
+  motion_upload.commit=0U;
+  motion_zero_report.phase=4U;motion_zero_report.result=MOTION_STOP;
+  motion_board_report.state=MOTION_BOARD_STOPPED;
+  neutral_armed=false;
+  stop_sampling();
+  return true;
+}
+static MOTION_OUTLINE void set_fault_at(uint32_t code,uint32_t point,uint32_t entry,uint32_t entry_us,
+                         uint32_t previous_capture,uint32_t previous_entry,uint32_t phase)
+{
+  const uint32_t now=timer_us();
   const uint32_t mask=__get_PRIMASK();
   __disable_irq();
   if(motion_board_report.state==MOTION_BOARD_FAULT)
   {if(!mask)__enable_irq();return;}
+  motion_board_first_fault=(MotionBoardFirstFault){
+    .magic=0x3146424dU,.code=code,.stage=motion_board_report.state,.point=point,
+    .entry_tim3=entry,.entry_us=entry_us,.now_us=now,.last_capture_us=previous_capture,
+    .prior_entry_tim3=previous_entry,.delta_us=entry_us-previous_capture,.phase=phase,
+    .tim1_cr1=TIM1->CR1,.tim1_sr=TIM1->SR,.adc_sr=ADC1->SR,
+    .tim2_cnt=TIM2->CNT,.tim2_sr=TIM2->SR};
+#if defined(FOCD_MOTION_ADC_TRACE)
+  if(adc_trace_armed && motion_adc_trace.frozen==0U)
+  {motion_adc_trace.fault=code;motion_adc_trace.frozen=1U;}
+#endif
   /* Publish the terminal state before DRV_OFF creates its expected nFAULT edge. */
   motion_board_report.fault=code;
   motion_board_report.state=MOTION_BOARD_FAULT;
@@ -134,6 +194,10 @@ static void set_fault(uint32_t code)
   MotionPwm_Fault();
   stream_close_pending=stream_open; /* HAL/SPI cleanup belongs to main, never ISR. */
 }
+static void set_fault_point(uint32_t code,uint32_t point)
+{set_fault_at(code,point,TIM3->CNT,timer_us(),last_capture_us,cadence.last_entry,TIM1->CNT);}
+static MOTION_OUTLINE void set_fault(uint32_t code)
+{set_fault_point(code,MOTION_BOARD_FAULT_POINT_GENERIC);}
 
 static bool regular_average(unsigned channel,uint32_t *out)
 {
@@ -188,15 +252,22 @@ static bool copy_installation(void)
 }
 static void encoderless_defaults(void)
 {
+#ifndef FOCD_MOTION_PHASE_LIMIT_MA
+#define FOCD_MOTION_PHASE_LIMIT_MA 150U
+#endif
   /* Explicit experimental path: limits are design parameters, ADC offsets
    * are measured below. No sensor/electrical-zero commissioning bits are set. */
   installation=(MotionCommission){.vdda_mv=3300,.bus_min_mv=6900,.bus_max_mv=8400};
   runtime_config=(RuntimeConfig){.encoderless=true,
-    .adc={3300,300,{2048,2048,2048},1},
+    .adc={3300,FOCD_MOTION_CURRENT_GAIN_MV_A,{2048,2048,2048},1},
     .foc={.pole_pairs=1,.direction=1,.max_delta_count=128,
-          .min_bus_mv=6900,.max_bus_mv=8400,.max_current_ma=150,.max_residual_ma=30,
+          .min_bus_mv=6900,.max_bus_mv=8400,.max_current_ma=FOCD_MOTION_PHASE_LIMIT_MA,.max_residual_ma=30,
           .max_voltage_mv=400,.guard_ticks=90,.kp_q12=2458,.ki_step_q12=512},
-    .motion={100,3000,10000,12000,10000,-100000,100000,100,3000,4096,512,4}};
+    .motion={100,FOCD_MOTION_CONTROL_DIVIDER==2U?ENCODERLESS_MAX_DURATION_MS:3000U,FOCD_MOTION_CONTROL_DIVIDER==2U?40000U:10000U,12000,10000,-100000,100000,
+             FOCD_MOTION_CONTROL_DIVIDER==2U?
+               (FOCD_MOTION_PHASE_LIMIT_MA-20U<ENCODERLESS_MAX_ALIGN_MA?
+                FOCD_MOTION_PHASE_LIMIT_MA-20U:ENCODERLESS_MAX_ALIGN_MA):100U,
+             3000,4096,512,4}};
 }
 static void configure_timers(void)
 {
@@ -207,7 +278,9 @@ static void configure_timers(void)
   TIM2->EGR=TIM_EGR_UG;TIM2->SR=0;
   HAL_NVIC_ClearPendingIRQ(TIM2_IRQn);
   HAL_NVIC_SetPriority(TIM2_IRQn,0,0);
-  TIM2->DIER=TIM_DIER_UIE;TIM2->CR1=TIM_CR1_CEN;
+  /* ADC extends overflow in interleaved mode. CC1 keeps its independent
+   * high-priority 200 us deadline IRQ; overflow no longer preempts FOC. */
+  TIM2->DIER=interleaved_control()?0U:TIM_DIER_UIE;TIM2->CR1=TIM_CR1_CEN;
   HAL_NVIC_EnableIRQ(TIM2_IRQn);
   __HAL_RCC_TIM3_CLK_ENABLE();
   TIM3->CR1=0;TIM3->PSC=0;TIM3->ARR=65535;TIM3->CNT=0;
@@ -289,7 +362,9 @@ static bool start_stream(MotionBoardState next)
   /* BIF while DRV_OFF was high is expected. MOE is still zero. */
   TIM1->SR=0;ADC1->SR=0;
   memset(&cadence,0,sizeof cadence);
+  memset(cached_ssi,0,sizeof cached_ssi);
   last_bus_us=last_capture_us=timer_us();
+  bus_snapshot=(motion_board_report.vbat_raw<<16)|motion_board_report.vbat_mv;
   bus_pending=false;
   motion_board_report.last_frame_us=last_capture_us;
   last_main_us=last_capture_us;
@@ -315,8 +390,85 @@ static bool validate_calibration(void)
     if(d< -48 || d>48)return false;
     runtime_config.adc.zero[i]=(uint16_t)stats.zero[i];
   }
-  /* VREFINT is a nominal estimate; the commissioned gain remains explicit. */
   runtime_config.adc.vdda_mv=(uint16_t)motion_board_report.vdda_mv;
+  runtime_config.calibration_valid=true;
+  return true;
+}
+static MOTION_OUTLINE bool analyze_zero_round(SyncStats *stats)
+{
+  SyncState result=CurrentStats_Analyze(&zero_samples,stats);
+  motion_board_report.calibration_state=result;
+  motion_zero_report.result=(uint32_t)result;
+  return result==SYNC_PASS;
+}
+static MOTION_OUTLINE void save_zero_round(const uint32_t zero[3],volatile uint32_t out[3])
+{for(unsigned i=0;i<3;i++)out[i]=zero[i];}
+static MOTION_OUTLINE bool validate_operating_calibration(uint16_t candidate_zero[3])
+{
+  SyncStats stats;
+  if(!analyze_zero_round(&stats))return false;
+  save_zero_round(stats.zero,motion_zero_report.operating_zero);
+  for(unsigned i=0;i<3;i++)
+  {
+    const int32_t d=(int32_t)stats.zero[i]-(int32_t)runtime_config.adc.zero[i];
+    if(d< -48 || d>48){motion_zero_report.result=SYNC_BIAS;return false;}
+    candidate_zero[i]=(uint16_t)stats.zero[i];
+  }
+  return true;
+}
+static MOTION_OUTLINE bool neutral_sample_safe(const uint16_t raw[3])
+{
+  uint16_t counts[4]={raw[0],raw[1],raw[2],(uint16_t)motion_board_report.vbat_raw};
+  MiniAdcSample sample;
+  if(MiniAdc_ConvertPrepared(&neutral_adc,counts,&sample)!=MINI_ADC_OK)return false;
+  const int32_t residual=sample.ma[0]+sample.ma[1]+sample.ma[2];
+  for(unsigned i=0;i<3;i++)
+  {
+    int32_t ma=sample.ma[i];if(ma<0)ma=-ma;
+    if((uint32_t)ma>runtime_config.foc.max_current_ma)return false;
+  }
+  return residual>=-(int32_t)runtime_config.foc.max_residual_ma &&
+         residual<=(int32_t)runtime_config.foc.max_residual_ma &&
+         sample.bus_mv>=runtime_config.foc.min_bus_mv &&
+         sample.bus_mv<=runtime_config.foc.max_bus_mv &&
+         motion_board_report.vbat_mv>=runtime_config.foc.min_bus_mv &&
+         motion_board_report.vbat_mv<=runtime_config.foc.max_bus_mv;
+}
+static MOTION_OUTLINE bool approve_operating_zero(const uint16_t candidate_zero[3])
+{
+  MiniAdcConfig candidate=runtime_config.adc;
+  uint16_t counts[4];
+  for(unsigned k=0;k<3U;k++)counts[k]=candidate.zero[k]=candidate_zero[k];
+  counts[3]=(uint16_t)motion_board_report.vbat_raw;
+  MiniAdcPrepared prepared;
+  if(MiniAdc_Prepare(&candidate,&prepared)!=MINI_ADC_OK)return false;
+  uint32_t total_codes=0U;
+  for(unsigned k=0;k<3U;k++)
+  {
+    int32_t delta=(int32_t)candidate.zero[k]-runtime_config.adc.zero[k];
+    total_codes+=(uint32_t)(delta<0?-delta:delta);
+  }
+  /* A candidate may not absorb more total offset than the original residual
+   * budget. This also rejects opposite-sign corrections that cancel in sum. */
+  if((uint64_t)total_codes*candidate.vdda_mv*1000U>
+     (uint64_t)runtime_config.foc.max_residual_ma*4095U*candidate.gain_mv_per_a)return false;
+  for(unsigned n=SYNC_DISCARD+SYNC_CAL;n<SYNC_COUNT;n++)
+  {
+    for(unsigned k=0;k<3U;k++)counts[k]=zero_samples.uvw[n][k];
+    MiniAdcSample check;
+    if(MiniAdc_ConvertPrepared(&prepared,counts,&check)!=MINI_ADC_OK)return false;
+    int32_t residual=0;
+    for(unsigned k=0;k<3U;k++)
+    {
+      if(check.ma[k]>runtime_config.foc.max_current_ma ||
+         check.ma[k]<-(int32_t)runtime_config.foc.max_current_ma)return false;
+      residual+=check.ma[k];
+    }
+    if(residual>runtime_config.foc.max_residual_ma ||
+       residual<-(int32_t)runtime_config.foc.max_residual_ma)return false;
+  }
+  for(unsigned k=0;k<3U;k++)runtime_config.operating_zero[k]=candidate.zero[k];
+  runtime_config.operating_zero_valid=true;
   runtime_config.calibration_valid=true;
   return true;
 }
@@ -333,6 +485,12 @@ static bool sampling_health(uint32_t state)
      ADC1->JSQR!=((2U<<ADC_JSQR_JL_Pos)|(1U<<ADC_JSQR_JSQ3_Pos)|(2U<<ADC_JSQR_JSQ4_Pos)) ||
      (GPIOA->ODR&DRV_OFF_Pin) || (GPIOA->IDR&DRV_OFF_Pin) ||
      !(GPIOA->IDR&DRV_FAULT_Pin))return false;
+  if(state==MOTION_BOARD_ZERO_CAPTURE && neutral_phase && neutral_armed)
+    return (TIM1->BDTR&(TIM_BDTR_MOE|TIM_BDTR_BKE|TIM_BDTR_BKP|TIM_BDTR_AOE))==
+             (TIM_BDTR_MOE|TIM_BDTR_BKE) && TIM1->CCER==0x111U &&
+           TIM1->CCR1==900U && TIM1->CCR2==900U && TIM1->CCR3==900U &&
+           (GPIOA->ODR&PWM_UL_Pin) && (GPIOA->IDR&PWM_UL_Pin) &&
+           ((GPIOB->ODR&GPIOB->IDR)&(PWM_VL_Pin|PWM_WL_Pin))==(PWM_VL_Pin|PWM_WL_Pin);
   if(state==MOTION_BOARD_ZERO_CAPTURE || motion_endpoint_report.state==ENDPOINT_READY)
     return bridge_highz();
   return motion_endpoint_report.state==ENDPOINT_ACTIVE &&
@@ -347,17 +505,32 @@ void MotionBoard_Init(void)
   bus_pending=bus_dma_claimed=false;bus_dma_raw=0U;
   owns_control=stream_open=stream_close_pending=runtime_ready=guard_initialized=guard_fatal=false;
   motion_installation=(MotionCommission){0};
+  motion_board_first_fault=(MotionBoardFirstFault){0};
+  motion_driver_setup=(MotionDriverSetup){0};
+  motion_zero_report=(MotionZeroReport){0};
+  motion_adc_trace=(MotionAdcTrace){.magic=0x31525441U}; /* ATR1 */
+  adc_trace_armed=false;
+  neutral_phase=neutral_armed=neutral_capture_requested=operating_prepare=false;neutral_actuator=NULL;
+  config_checked_ms=0U;
   motion_board_report=(MotionBoardReport){.version=1,.state=MOTION_BOARD_IDLE};
 }
 bool MotionBoard_OwnsControl(void){return owns_control;}
 void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
 {
+  /* DMA ownership/provenance is low-rate work. ADC still rejects transfer
+   * errors and bus age every 50 us; publication below is one atomic commit. */
+  if(interleaved_control() && motion_board_report.state==MOTION_BOARD_ACTIVE && bus_pending)
+    service_bus_dma();
   MotionEndpoint_Publish(); /* One bounded telemetry group, never in ADC IRQ. */
+  /* Main progress is a main-owned heartbeat, independent of whether a
+   * multi-register supervision read was preempted by a healthy ADC frame. */
+  if(guard_initialized && !guard_fatal)last_main_us=timer_us();
   if(!owns_control)
   {
     uint32_t request=motion_board_report.request;
     if(request!=MOTION_BOARD_REQUEST && request!=MOTION_BOARD_ENCODERLESS_REQUEST &&
-       request!=MOTION_BOARD_SENSOR_CAL_REQUEST)return;
+       request!=MOTION_BOARD_SENSOR_CAL_REQUEST &&
+       request!=MOTION_BOARD_NEUTRAL_DIAG_REQUEST && request!=MOTION_BOARD_OPERATING_ZERO_REQUEST)return;
     motion_board_report.request=0;
     owns_control=true;startup_tick=now_ms;
     motion_board_report.state=MOTION_BOARD_PRECHECK;
@@ -368,20 +541,55 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
     {set_fault(1);return;}
     if(!dma_channel1_available()){set_fault(22);return;}
     if(!watchdog_ok(watchdog)){set_fault(2);return;}
-    if(request==MOTION_BOARD_ENCODERLESS_REQUEST || request==MOTION_BOARD_SENSOR_CAL_REQUEST)
+    if(request==MOTION_BOARD_ENCODERLESS_REQUEST || request==MOTION_BOARD_SENSOR_CAL_REQUEST ||
+       request==MOTION_BOARD_NEUTRAL_DIAG_REQUEST || request==MOTION_BOARD_OPERATING_ZERO_REQUEST)
       encoderless_defaults();
     else if(!copy_installation()){set_fault(3);return;}
     if(request==MOTION_BOARD_SENSOR_CAL_REQUEST)runtime_config.sensor_tracking=true;
+    runtime_config.control_divider=FOCD_MOTION_CONTROL_DIVIDER;
+    runtime_config.allow_weak_magnet=FOCD_MOTION_ALLOW_WEAK_MAGNET!=0;
+    if(interleaved_control())
+    {
+      /* ADC/STOP stay at 20 kHz; current PI integrates at 10 kHz. */
+      if(runtime_config.foc.ki_step_q12>2048U){set_fault(3);return;}
+      runtime_config.foc.ki_step_q12*=2U;
+      if(runtime_config.encoderless)runtime_config.sensor_tracking=true;
+      else
+      {
+        /* This build consumes the independently measured PWM-active zeros
+         * from its installation profile; the preparation refreshes Hi-Z. */
+        for(unsigned k=0;k<3U;k++)runtime_config.operating_zero[k]=runtime_config.adc.zero[k];
+        runtime_config.operating_zero_valid=true;
+      }
+    }
+    operating_prepare=request==MOTION_BOARD_OPERATING_ZERO_REQUEST;
+    neutral_capture_requested=operating_prepare || request==MOTION_BOARD_NEUTRAL_DIAG_REQUEST;
+    motion_zero_report=(MotionZeroReport){0};
+    if(neutral_capture_requested)motion_zero_report.phase=1U;
     if(!read_supply()){set_fault(4);return;}
-    uint32_t before[9],after[9];
-    MiniSpiResult spi=MiniSpi_SyncDriver(before,after);
+    uint32_t before[9]={0},after[9]={0};
+    MiniSpiResult spi=MiniSpi_SyncDriver(before,after,runtime_config.adc.gain_mv_per_a);
+    motion_driver_setup.gain_mv_a=runtime_config.adc.gain_mv_per_a;
+    for(unsigned i=0;i<9U;i++)
+    {motion_driver_setup.before[i]=before[i];motion_driver_setup.after[i]=after[i];}
+    motion_driver_setup.spi_result=spi;
     motion_board_report.spi_result=spi;
     if(spi!=MINI_SPI_OK || motion_board_report.state==MOTION_BOARD_FAULT){set_fault(5);return;}
-    zero_count=0;
-    if(!start_stream(MOTION_BOARD_ZERO_CAPTURE)){set_fault(6);return;}
+    zero_count=0;neutral_phase=neutral_armed=false;
+    if(!start_stream(MOTION_BOARD_ZERO_CAPTURE))
+    {set_fault_point(6U,MOTION_BOARD_FAULT_POINT_START_STREAM);return;}
     return;
   }
   uint32_t state=motion_board_report.state;
+  if((state==MOTION_BOARD_ZERO_CAPTURE || state==MOTION_BOARD_ZERO_ANALYZE) &&
+     neutral_stop_requested())return;
+  /* This board owns the timer/mux configuration. Main checks its immutable
+   * structure at 1 kHz; arm() revalidates it before any phase is enabled. */
+  if(state==MOTION_BOARD_ACTIVE && now_ms-config_checked_ms>=1U)
+  {
+    config_checked_ms=now_ms;
+    if(!MotionPwm_ConfigurationValid()){set_fault(23U);return;}
+  }
   if((state==MOTION_BOARD_ZERO_CAPTURE || state==MOTION_BOARD_ZERO_ANALYZE) &&
       now_ms-startup_tick>=100U)
   {set_fault(20);return;}
@@ -393,11 +601,57 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
       motion_board_report.spi_result=rc;
       if(rc!=MINI_SPI_OK){set_fault(7);return;}
     }
-    if(!validate_calibration()){set_fault(8);return;}
-    const MotionActuator *actuator=MotionPwm_Bind(true);
-    if(!MotionEndpoint_Init(&runtime_config,actuator,true)){set_fault(8);return;}
-    runtime_ready=true;active_seq=0;
-    if(!start_stream(MOTION_BOARD_ACTIVE)){set_fault(6);return;}
+    if(!neutral_phase)
+    {
+      if(!neutral_capture_requested)
+      {
+        if(!validate_calibration()){set_fault(8);return;}
+        const MotionActuator *actuator=MotionPwm_Bind(true);
+        if(!MotionEndpoint_Init(&runtime_config,actuator,true)){set_fault(8);return;}
+        runtime_ready=true;active_seq=0;
+        if(!start_stream(MOTION_BOARD_ACTIVE))
+        {set_fault_point(6U,MOTION_BOARD_FAULT_POINT_START_STREAM);return;}
+        return;
+      }
+      SyncStats stats;
+      if(!analyze_zero_round(&stats)){set_fault(8);return;}
+      save_zero_round(stats.zero,motion_zero_report.highz_zero);
+      for(unsigned i=0;i<3;i++)
+      {
+        const int32_t d=(int32_t)stats.zero[i]-(int32_t)runtime_config.adc.zero[i];
+        if(d< -48 || d>48){motion_zero_report.result=SYNC_BIAS;set_fault(8);return;}
+      }
+      motion_zero_report.phase=2U;motion_zero_report.result=0U;
+      for(unsigned i=0;i<3;i++)runtime_config.adc.zero[i]=(uint16_t)stats.zero[i];
+      runtime_config.adc.vdda_mv=(uint16_t)motion_board_report.vdda_mv;
+      if(MiniAdc_Prepare(&runtime_config.adc,&neutral_adc)!=MINI_ADC_OK)
+      {motion_zero_report.result=SYNC_BIAS;set_fault(8);return;}
+      neutral_phase=true;neutral_armed=false;zero_count=0U;
+      neutral_actuator=MotionPwm_Bind(true);
+      if(!start_stream(MOTION_BOARD_ZERO_CAPTURE))
+      {set_fault_point(6U,MOTION_BOARD_FAULT_POINT_START_STREAM);return;}
+      return;
+    }
+    uint16_t candidate_zero[3]; /* Private publication source; SWD report is telemetry. */
+    if(!neutral_capture_requested || !validate_operating_calibration(candidate_zero)){set_fault(8);return;}
+    if(operating_prepare && !approve_operating_zero(candidate_zero))
+    {motion_zero_report.result=SYNC_BIAS;set_fault(8);return;}
+    motion_zero_report.phase=3U;motion_zero_report.result=SYNC_PASS;
+    if(operating_prepare)
+    {
+      const MotionActuator *actuator=MotionPwm_Bind(true);
+      if(!MotionEndpoint_Init(&runtime_config,actuator,true)){set_fault(8);return;}
+      runtime_ready=true;active_seq=0U;
+#if defined(FOCD_MOTION_ADC_TRACE)
+      /* MOL3 has passed both zero rounds and its explicit publication checks.
+       * Reuse the calibration buffer only after its final consumer is done. */
+      adc_trace_armed=true;
+#endif
+      if(!start_stream(MOTION_BOARD_ACTIVE))
+      {set_fault_point(6U,MOTION_BOARD_FAULT_POINT_START_STREAM);return;}
+      return;
+    }
+    motion_board_report.state=MOTION_BOARD_STOPPED;
     return;
   }
   if(state==MOTION_BOARD_FAULT)
@@ -416,15 +670,19 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
     }
   }
   if(guard_fatal)return;
-  const uint32_t frames=motion_board_report.frames,last=motion_board_report.last_frame_us;
-  const uint32_t generation=motion_report.generation;
+  const uint32_t endpoint_state=motion_endpoint_report.state;
   const bool enabled=state==MOTION_BOARD_ACTIVE || state==MOTION_BOARD_ZERO_CAPTURE;
   const bool healthy=enabled ? sampling_health(state) : isolated();
+  const bool watchdog_valid=watchdog_ok(watchdog);
+  /* The output predicate stays valid across ordinary PWM frames. Discard
+   * only state transitions; a changing frame counter is expected progress. */
+  if(state!=motion_board_report.state || endpoint_state!=motion_endpoint_report.state)return;
+  uint32_t frames,last;
+  do {frames=motion_board_report.frames;last=motion_board_report.last_frame_us;}
+  while(frames!=motion_board_report.frames);
   const uint32_t now=timer_us();
-  if(frames!=motion_board_report.frames || state!=motion_board_report.state ||
-     generation!=motion_report.generation || (generation&1U))return;
   MotionGuardDecision decision=MotionGuard_Poll(&guard,now,now_ms,frames,last,enabled,
-                                               healthy,watchdog_ok(watchdog),!enabled && isolated());
+                                               healthy,watchdog_valid,!enabled && isolated());
   if(decision==MOTION_GUARD_TRIP)
   {
     guard_fatal=true;motion_board_report.guard_fault=guard.fault;
@@ -441,7 +699,7 @@ static bool refresh_deadline(uint32_t now)
   TIM2->CCR1=(uint16_t)(TIM2->CNT+200U);
   return true;
 }
-static void service_bus_dma(uint32_t now)
+static MOTION_OUTLINE void service_bus_dma(void)
 {
   if(!bus_pending)return;
   const uint32_t flags=DMA1->ISR;
@@ -467,14 +725,24 @@ static void service_bus_dma(uint32_t now)
       set_fault(22U);
       return;
     }
-    motion_board_report.vbat_raw=value;
-    last_bus_us=now;
-    motion_board_report.vbat_mv=(value*runtime_config.adc.vdda_mv*13U+2047U)/4095U;
-    bus_pending=false;
+    const uint32_t mv=(value*runtime_config.adc.vdda_mv*13U+2047U)/4095U;
+    if(!bus_pending || motion_board_report.state==MOTION_BOARD_FAULT)return;
+    if(mv<runtime_config.foc.min_bus_mv || mv>runtime_config.foc.max_bus_mv)
+    {
+      motion_board_report.vbat_raw=value;motion_board_report.vbat_mv=mv;
+      set_fault(18U);return;
+    }
+    /* Publish the inseparable control pair first, freshness second. ADC
+     * may see new data with the older conservative age, never the reverse.
+     * No main-context IRQ mask can delay JEOC/preload admission here. */
+    bus_snapshot=(value<<16)|mv;
+    motion_board_report.vbat_raw=value;motion_board_report.vbat_mv=mv;
+    last_bus_us=bus_started_us;
     MOTION_BOARD_DMA_CLEAR(DMA_BUS_FLAGS);
+    bus_pending=false;
   }
 }
-static void start_bus_dma(void)
+static MOTION_OUTLINE void start_bus_dma(uint32_t now)
 {
   /* Clearing EOC discards any earlier conversion status. DMA TC below is the
    * only event that publishes a new bus reading. */
@@ -483,74 +751,211 @@ static void start_bus_dma(void)
   ADC1->SQR3=3U;
   DMA1_Channel1->CNDTR=1U;
   DMA1_Channel1->CCR|=DMA_CCR_EN;
-  bus_pending=true;
+  bus_started_us=now;bus_pending=true;
   SET_BIT(ADC1->CR2,ADC_CR2_SWSTART);
 }
-void MotionBoard_AdcIRQ(void)
+#if defined(FOCD_MOTION_ADC_TRACE)
+#if defined(__GNUC__)
+static inline __attribute__((always_inline)) void trace_adc_frame(const uint16_t raw[3],uint32_t now,
+#else
+static inline void trace_adc_frame(const uint16_t raw[3],uint32_t now,
+#endif
+                                   uint32_t phase,bool pwm_active)
 {
-  if(!(ADC1->SR&ADC_SR_JEOC))return;
-  const uint16_t entry=(uint16_t)TIM3->CNT;
-  const uint32_t now=timer_us(),phase=TIM1->CNT;
-  const bool down=(TIM1->CR1&TIM_CR1_DIR)!=0,update=(TIM1->SR&TIM_SR_UIF)!=0;
-  const uint16_t raw[3]={(uint16_t)ADC1->JDR1,(uint16_t)ADC1->JDR2,(uint16_t)ADC1->JDR3};
-  const uint32_t state=motion_board_report.state;
-  MOTION_BOARD_ADC_CLEAR(ADC_SR_JEOC);
-  service_bus_dma(now);
-  if(motion_board_report.state==MOTION_BOARD_FAULT)return;
-  if(state!=MOTION_BOARD_ZERO_CAPTURE && state!=MOTION_BOARD_ACTIVE)return;
-  /* Start immediately after clearing this injected completion. This leaves
-   * the regular conversion most of the 50 us frame to finish before the next
-   * injected sequence can share ADC_SR_EOC. */
-  if(state==MOTION_BOARD_ACTIVE && !bus_pending && ((active_seq+1U)%BUS_REFRESH_FRAMES)==0U)
-    start_bus_dma();
-  const bool previous=cadence.seen;
-  if(!MotionCadence_Begin(&cadence,entry,true,down,update,phase) ||
-     (previous && (now-last_capture_us<48U || now-last_capture_us>52U)))
-  {set_fault(11);return;}
-  last_capture_us=now;
-  if(state==MOTION_BOARD_ZERO_CAPTURE)
+  if(adc_trace_armed && motion_adc_trace.frozen==0U)
   {
-    if(zero_count>=SYNC_COUNT || !running_highz() || !(GPIOA->IDR&DRV_FAULT_Pin))
+    const uint32_t slot=motion_adc_trace.head;
+    zero_samples.uvw[slot][0]=raw[0];zero_samples.uvw[slot][1]=raw[1];
+    zero_samples.uvw[slot][2]=raw[2];
+    zero_samples.time_us[slot]=(uint16_t)now;
+    zero_samples.timer[slot]=(uint16_t)((phase&0x7fffU)|(pwm_active?0x8000U:0U));
+    motion_adc_trace.active_frames++;
+    motion_adc_trace.last_seq=motion_adc_trace.active_frames;
+    motion_adc_trace.head=(slot+1U==SYNC_COUNT)?0U:slot+1U;
+    if(motion_adc_trace.count<SYNC_COUNT)motion_adc_trace.count++;
+  }
+}
+#endif
+static MOTION_OUTLINE void capture_zero_frame(const uint16_t raw[3],uint16_t entry,
+    uint32_t now,uint32_t phase,bool down,bool update,
+    uint32_t previous_capture,uint32_t previous_entry)
+{
+    if(zero_count>=SYNC_COUNT || !(GPIOA->IDR&DRV_FAULT_Pin) ||
+       (!neutral_phase && !running_highz()) ||
+       (neutral_phase && !neutral_armed && !running_highz()))
     {set_fault(10);return;}
-    for(unsigned i=0;i<3;i++)zero_samples.uvw[zero_count][i]=raw[i];
-    zero_samples.time_us[zero_count]=(uint16_t)now;
-    zero_samples.timer[zero_count]=(uint16_t)(phase|0x8000U);
-    MOTION_BOARD_TIM_CLEAR(TIM1,TIM_SR_UIF);
-    if(!MotionCadence_End(&cadence,(uint16_t)TIM3->CNT,
-          (TIM1->SR&TIM_SR_UIF)!=0,(ADC1->SR&ADC_SR_JEOC)!=0)){set_fault(11);return;}
-    motion_board_report.frames=++zero_count;
+    if(neutral_phase)
+    {
+      for(unsigned i=0;i<3;i++)zero_samples.uvw[zero_count][i]=raw[i];
+      zero_samples.time_us[zero_count]=(uint16_t)now;
+      zero_samples.timer[zero_count]=(uint16_t)(phase|0x8000U);
+      if(now-last_bus_us>BUS_MAX_AGE_US)
+      {motion_zero_report.result=18U;set_fault(18U);return;}
+      if(!neutral_sample_safe(raw)){motion_zero_report.result=17U;set_fault(17U);return;}
+    }
+    if(neutral_phase)
+    {
+      if(!MotionPwm_SampleBeginAt(entry,(uint16_t)phase,down,update) ||
+         !MotionPwm_SetDeadline(entry,(uint16_t)cadence.budget))
+      {set_fault_at(11U,MOTION_BOARD_FAULT_POINT_PWM_ADMISSION,entry,now,
+                    previous_capture,previous_entry,phase);return;}
+      bool complete;
+      if(!neutral_armed)
+      {
+        if(!neutral_actuator || !neutral_actuator->arm())
+        {set_fault(13U);return;}
+        neutral_armed=true;complete=true;
+      }
+      else complete=neutral_actuator && neutral_actuator->apply((const uint16_t[3]){900U,900U,900U});
+      if(!complete || !MotionPwm_FrameComplete())
+      {set_fault(13U);return;}
+      if(bus_pending)service_bus_dma();
+      if(motion_board_report.state==MOTION_BOARD_FAULT)return;
+      if(!bus_pending && ((zero_count+1U)%BUS_REFRESH_FRAMES)==BUS_REFRESH_PHASE)
+        start_bus_dma(now);
+      if(!MotionCadence_EndCommitted(&cadence,(uint16_t)TIM3->CNT,
+            (TIM1->SR&TIM_SR_UIF)!=0,(ADC1->SR&ADC_SR_JEOC)!=0,true))
+      {set_fault_at(13U,MOTION_BOARD_FAULT_POINT_FRAME_END,entry,now,
+                    previous_capture,previous_entry,phase);return;}
+      motion_board_report.max_cycles=cadence.max_body;
+      motion_board_report.cadence_min=cadence.min_period;
+      motion_board_report.cadence_max=cadence.max_period;
+    }
+    else
+    {
+      MOTION_BOARD_TIM_CLEAR(TIM1,TIM_SR_UIF);
+      if(!MotionCadence_End(&cadence,(uint16_t)TIM3->CNT,
+            (TIM1->SR&TIM_SR_UIF)!=0,(ADC1->SR&ADC_SR_JEOC)!=0))
+      {set_fault_at(11U,MOTION_BOARD_FAULT_POINT_ZERO_END,entry,now,
+                    previous_capture,previous_entry,phase);return;}
+    }
+    if(!neutral_phase)
+    {
+      for(unsigned i=0;i<3;i++)zero_samples.uvw[zero_count][i]=raw[i];
+      zero_samples.time_us[zero_count]=(uint16_t)now;
+      zero_samples.timer[zero_count]=(uint16_t)(phase|0x8000U);
+    }
+    ++zero_count;
+    if(neutral_capture_requested)++motion_board_report.frames;
+    else motion_board_report.frames=zero_count;
     if(!refresh_deadline(now))return;
     if(zero_count==SYNC_COUNT)
     {
       motion_board_report.state=MOTION_BOARD_ZERO_ANALYZE;
+      neutral_armed=false;
       stop_sampling(); /* Main owns SPI release, statistics, and second preparation. */
     }
     return;
   }
+MOTION_FASTCODE void MotionBoard_AdcIRQ(void)
+{
+  if(!(ADC1->SR&ADC_SR_JEOC))return;
+  const uint16_t entry=(uint16_t)TIM3->CNT;
+  /* Budget phase and reference timer describe the same IRQ boundary. The
+   * extended wall-clock reader may be preempted at TIM2 overflow; placing it
+   * before this phase read previously deducted that latency twice. */
+  const uint32_t phase=TIM1->CNT;
+  const bool down=(TIM1->CR1&TIM_CR1_DIR)!=0,update=(TIM1->SR&TIM_SR_UIF)!=0;
+  const uint16_t raw[3]={(uint16_t)ADC1->JDR1,(uint16_t)ADC1->JDR2,(uint16_t)ADC1->JDR3};
+  const uint32_t state=motion_board_report.state;
+  if(interleaved_control() && (TIM2->SR&TIM_SR_UIF))
+  {
+    const uint32_t mask=__get_PRIMASK();__disable_irq();
+    if(TIM2->SR&TIM_SR_UIF)
+    {MOTION_BOARD_TIM_CLEAR(TIM2,TIM_SR_UIF);tim2_high+=0x10000U;}
+    if(!mask)__enable_irq();
+  }
+  const uint32_t now=timer_us();
+  MOTION_BOARD_ADC_CLEAR(ADC_SR_JEOC);
+  /* DMA transfer errors dominate output immediately; a valid completed bus
+   * sample is published after the preload, for use on the following frame. */
+  if(bus_pending && (DMA1->ISR&DMA_BUS_ERROR)){set_fault(22U);return;}
+  if(motion_board_report.state==MOTION_BOARD_FAULT)return;
+  if(state!=MOTION_BOARD_ZERO_CAPTURE && state!=MOTION_BOARD_ACTIVE)return;
+  /* In the interleaved build, ADC owns the main-progress check every 50 us.
+   * The higher-priority TIM2 ISR still independently enforces its 200 us
+   * frame compare, but overflow extension no longer interrupts FOC with it. */
+  if(interleaved_control() && now-last_main_us>=200000U)
+  {set_fault(21);return;}
+  if(state==MOTION_BOARD_ZERO_CAPTURE && neutral_stop_requested())return;
+  const bool previous=cadence.seen;
+  const uint32_t previous_capture=last_capture_us,previous_entry=cadence.last_entry;
+  if(!MotionCadence_Begin(&cadence,entry,true,down,update,phase))
+  {
+    set_fault_at(11U,MOTION_BOARD_FAULT_POINT_CADENCE_BEGIN,entry,now,
+                 previous_capture,previous_entry,phase);return;
+  }
+  if(previous && (now-previous_capture<48U || now-previous_capture>52U))
+  {
+    set_fault_at(11U,MOTION_BOARD_FAULT_POINT_CADENCE_DELTA,entry,now,
+                 previous_capture,previous_entry,phase);return;
+  }
+  last_capture_us=now;
+  if(state==MOTION_BOARD_ZERO_CAPTURE)
+  {
+    capture_zero_frame(raw,entry,now,phase,down,update,previous_capture,previous_entry);
+    return;
+  }
+  const uint32_t current_bus=bus_snapshot;
   if(now-last_bus_us>BUS_MAX_AGE_US ||
-     motion_board_report.vbat_mv<runtime_config.foc.min_bus_mv ||
-     motion_board_report.vbat_mv>runtime_config.foc.max_bus_mv)
+     (uint16_t)current_bus<runtime_config.foc.min_bus_mv ||
+     (uint16_t)current_bus>runtime_config.foc.max_bus_mv)
   {set_fault(18);return;}
   if(!MotionPwm_SampleBeginAt(entry,(uint16_t)phase,down,update) ||
-     !MotionPwm_SetDeadline(entry,(uint16_t)cadence.budget)){set_fault(11);return;}
+     !MotionPwm_SetDeadline(entry,(uint16_t)cadence.budget))
+  {
+    set_fault_at(11U,MOTION_BOARD_FAULT_POINT_PWM_ADMISSION,entry,now,
+                 previous_capture,previous_entry,phase);return;
+  }
+  const bool sample_pwm_active=TIM1->CCER==0x111U;
+#if defined(FOCD_MOTION_ADC_TRACE)
+  trace_adc_frame(raw,now,phase,sample_pwm_active);
+#endif
   uint8_t ssi[3]={0};
+  const bool ssi_updated=!interleaved_control() || (active_seq&1U)==0U;
+  /* Interleave all acquisition work on SSI frames. The 7 us regular bus
+   * conversion completes during SSI/runtime, so its TC validation normally
+   * stays off the next FOC frame. Injected data was captured above. */
+  if(interleaved_control() && ssi_updated && !bus_pending &&
+     /* SSI slot 7 avoids the speed estimator on slot 5. Both remain odd;
+      * DMA completes here without sharing the following FOC slot. */
+     ((active_seq+1U)%BUS_REFRESH_FRAMES)==7U)
+    start_bus_dma(now);
   if(!runtime_config.encoderless || runtime_config.sensor_tracking)
   {
-    MiniSpiResult spi=MiniSpi_StreamRead(ssi);
-    if(spi!=MINI_SPI_OK){motion_board_report.spi_result=spi;set_fault(12);return;}
+    if(ssi_updated)
+    {
+      MiniSpiResult spi=MiniSpi_StreamRead(cached_ssi);
+      if(spi!=MINI_SPI_OK){motion_board_report.spi_result=spi;set_fault(12);return;}
+    }
+    for(unsigned k=0;k<3U;k++)ssi[k]=cached_ssi[k];
   }
   ++active_seq;
   RuntimeInput input={.seq=active_seq,.time_us=active_seq*50U,
-    .adc={raw[0],raw[1],raw[2],(uint16_t)motion_board_report.vbat_raw},
+    .adc={raw[0],raw[1],raw[2],(uint16_t)(current_bus>>16)},
     .ssi={ssi[0],ssi[1],ssi[2]},.fresh=true,.driver_ok=true,.calibration_valid=true,
-    .ssi_idle_high=true}; /* MiniSpi_StreamRead verified the deselected bus. */
+    .ssi_idle_high=true,.pwm_active=sample_pwm_active,.ssi_updated=ssi_updated};
   MotionEndpoint_Step(&input);
   const bool frame_complete=MotionPwm_FrameComplete();
+  if(bus_pending && !interleaved_control())service_bus_dma();
+  if(motion_board_report.state==MOTION_BOARD_FAULT)return;
+  /* Submit the low-rate regular conversion only after the PWM preload.
+   * RM0008 11.3.9: injected conversions preempt/restart a regular channel;
+   * a delayed VBAT result stays pending until DMA TC proves its provenance.
+   * Cadence below still accounts for this work in the unchanged 3300 limit. */
+  if(!interleaved_control() && frame_complete && motion_board_report.state==MOTION_BOARD_ACTIVE &&
+     motion_endpoint_report.state!=ENDPOINT_FAULT && !bus_pending &&
+     (active_seq%BUS_REFRESH_FRAMES)==BUS_REFRESH_PHASE)
+    start_bus_dma(now);
   const uint16_t finish=(uint16_t)TIM3->CNT;
   if(motion_endpoint_report.state==ENDPOINT_FAULT ||
      !MotionCadence_EndCommitted(&cadence,finish,
           (TIM1->SR&TIM_SR_UIF)!=0,(ADC1->SR&ADC_SR_JEOC)!=0,frame_complete))
-  {motion_board_report.max_cycles=cadence.max_body;set_fault(13);return;}
+  {
+    motion_board_report.max_cycles=cadence.max_body;
+    set_fault_at(13U,MOTION_BOARD_FAULT_POINT_FRAME_END,entry,now,
+                 previous_capture,previous_entry,phase);return;
+  }
   ++motion_board_report.frames;
   motion_board_report.max_cycles=cadence.max_body;
   motion_board_report.cadence_min=cadence.min_period;
@@ -575,9 +980,12 @@ void MotionBoard_TimerIRQ(void)
   if(sr&TIM_SR_UIF)
   {
     MOTION_BOARD_TIM_CLEAR(TIM2,TIM_SR_UIF);tim2_high+=0x10000U;
-    if((motion_board_report.state==MOTION_BOARD_ACTIVE ||
+    if(!interleaved_control() &&
+       (motion_board_report.state==MOTION_BOARD_ACTIVE ||
         motion_board_report.state==MOTION_BOARD_ZERO_CAPTURE) &&
-        timer_us()-last_main_us>=200000U)set_fault(21);
+        /* This IRQ just owns/extended the overflow. Avoid the general
+         * cross-context retry reader in the higher-priority fast path. */
+        (tim2_high+(uint16_t)TIM2->CNT)-last_main_us>=200000U)set_fault(21);
   }
   if((sr&TIM_SR_CC1IF) && (TIM2->DIER&TIM_DIER_CC1IE))
   {

@@ -1,0 +1,716 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.23.0
+      -------------------------------------------------------------------
+
+ST-LINK SN  : <redacted>
+ST-LINK FW  : V2J29S7
+Board       : --
+Voltage     : 3.22V
+SWD freq    : 100 KHz
+Connect mode: Normal
+Reset mode  : Software reset
+Device ID   : 0x410
+Revision ID : Rev X
+Device name : STM32F101/F102/F103 Medium-density
+NVM size    : 128 KBytes
+Device type : MCU
+Device CPU  : Cortex-M3
+BL Version  : --
+
+
+
+Opening and parsing file: focd_mini_motion.bin
+
+
+Memory Programming ...
+  File          : focd_mini_motion.bin
+  Size          : 48.69 KB
+  Address       : 0x08000000
+
+
+Erasing memory corresponding to segment 0:
+Erasing internal memory sectors [0 48]
+Download in Progress:
+�������������������������������������������������� 0%
+����������������� 34%����������������� 69%���������������� 100%
+
+File download complete
+Time elapsed during download operation: 00:00:10.970
+
+
+
+Verifying...
+
+
+Read progress:
+�������������������������������������������������� 50%
+�������������������������������������������������� 100%
+
+Time elapsed during verifying operation: 00:00:07.076
+
+
+Download verified successfully
+
+
+
+MCU Reset
+
+Software reset is performed
+INITIAL={"magic": 827216973, "abi": 1, "snapshot_seq": 2, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 0, "speed": 0, "iq": 0, "target": 0, "session": 0, "seq": 0, "accepted": 0, "rejected": 0, "elapsed_ms": 0, "capabilities": 0}
+PREPARED={"motion": {"magic": 827216973, "abi": 1, "snapshot_seq": 8, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 9057, "speed": 0, "iq": 0, "target": 0, "session": 0, "seq": 0, "accepted": 0, "rejected": 0, "elapsed_ms": 50, "capabilities": 12}, "encoderless": {"magic": 827084879, "abi": 1, "generation": 8, "state": 0, "fault": 0, "qualified": 0, "polarity": 0, "order_packed": 0, "counter": 0, "phase": 0, "electrical_mhz": 0, "target_ma": 0, "probe_stage": 0, "peak_ma": 0, "primary_min_ma": 0, "primary_max_ma": 0}, "matrix": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "mechanical_feedback": false, "peak_ma_source": "probe"}
+PROBE={"motion": {"magic": 827216973, "abi": 1, "snapshot_seq": 24, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 9057, "speed": 0, "iq": 0, "target": 150, "session": 1129270833, "seq": 1, "accepted": 1, "rejected": 0, "elapsed_ms": 371, "capabilities": 12}, "encoderless": {"magic": 827084879, "abi": 1, "generation": 24, "state": 2, "fault": 0, "qualified": 1, "polarity": 1, "order_packed": 131328, "counter": 1440, "phase": 0, "electrical_mhz": 0, "target_ma": 0, "probe_stage": 6, "peak_ma": 55, "primary_min_ma": 42, "primary_max_ma": 47}, "matrix": [37, -25, -18, -47, 23, 20, -36, 52, -20, 12, -43, 27, -27, -19, 43, 10, 24, -42], "mechanical_feedback": false, "peak_ma_source": "probe", "command_result": {"magic": 827216973, "abi": 1, "snapshot_seq": 22, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 9057, "speed": 0, "iq": 0, "target": 150, "session": 1129270833, "seq": 1, "accepted": 1, "rejected": 0, "elapsed_ms": 345, "capabilities": 12}}
+ANCHOR={"index": 0, "raw_angle": 9057, "phase": 45844}
+START={"index": 0, "ehz": 2.0, "duration_ms": 10000, "ma": 150}
+SAMPLE={"time_s": 36162.937, "phase16": 45844, "raw_angle": 9057, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1194, "position": 9057, "speed": 0}
+SAMPLE={"time_s": 36163.0, "phase16": 45844, "raw_angle": 9057, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1257, "position": 9057, "speed": 0}
+SAMPLE={"time_s": 36163.062, "phase16": 45844, "raw_angle": 9057, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1324, "position": 9057, "speed": 0}
+SAMPLE={"time_s": 36163.125, "phase16": 45844, "raw_angle": 9057, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1390, "position": 9057, "speed": 0}
+SAMPLE={"time_s": 36163.203, "phase16": 46001, "raw_angle": 9057, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1460, "position": 9057, "speed": 0}
+SAMPLE={"time_s": 36163.265, "phase16": 47901, "raw_angle": 9060, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1524, "position": 9060, "speed": 85}
+SAMPLE={"time_s": 36163.343, "phase16": 52142, "raw_angle": 9082, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1591, "position": 9082, "speed": 532}
+SAMPLE={"time_s": 36163.406, "phase16": 60444, "raw_angle": 9344, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1672, "position": 9344, "speed": 10832}
+SAMPLE={"time_s": 36163.468, "phase16": 3022, "raw_angle": 9718, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1734, "position": 9718, "speed": 4849}
+SAMPLE={"time_s": 36163.546, "phase16": 12210, "raw_angle": 10214, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1804, "position": 10214, "speed": -2806}
+SAMPLE={"time_s": 36163.609, "phase16": 21045, "raw_angle": 10459, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1872, "position": 10459, "speed": 9702}
+SAMPLE={"time_s": 36163.687, "phase16": 30076, "raw_angle": 10477, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1940, "position": 10477, "speed": 796}
+SAMPLE={"time_s": 36163.75, "phase16": 38464, "raw_angle": 11179, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2004, "position": 11179, "speed": 27686}
+SAMPLE={"time_s": 36163.812, "phase16": 46997, "raw_angle": 11395, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2069, "position": 11395, "speed": 9543}
+SAMPLE={"time_s": 36163.859, "phase16": 55412, "raw_angle": 11585, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2134, "position": 11585, "speed": 7682}
+SAMPLE={"time_s": 36163.937, "phase16": 63617, "raw_angle": 11790, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2196, "position": 11790, "speed": -1303}
+SAMPLE={"time_s": 36164.0, "phase16": 6220, "raw_angle": 11970, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2258, "position": 11970, "speed": 8847}
+SAMPLE={"time_s": 36164.062, "phase16": 14858, "raw_angle": 12494, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2324, "position": 12494, "speed": 2842}
+SAMPLE={"time_s": 36164.14, "phase16": 23771, "raw_angle": 12773, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2392, "position": 12773, "speed": 9487}
+SAMPLE={"time_s": 36164.203, "phase16": 33614, "raw_angle": 13164, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2467, "position": 13164, "speed": 3142}
+SAMPLE={"time_s": 36164.281, "phase16": 42986, "raw_angle": 13447, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2539, "position": 13447, "speed": 14133}
+SAMPLE={"time_s": 36164.343, "phase16": 51768, "raw_angle": 13824, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2606, "position": 13824, "speed": 6208}
+SAMPLE={"time_s": 36164.406, "phase16": 60484, "raw_angle": 13933, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2672, "position": 13933, "speed": 246}
+SAMPLE={"time_s": 36164.484, "phase16": 3560, "raw_angle": 14704, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2738, "position": 14704, "speed": 10147}
+SAMPLE={"time_s": 36164.531, "phase16": 11136, "raw_angle": 14706, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2796, "position": 14706, "speed": 9829}
+SAMPLE={"time_s": 36164.593, "phase16": 19328, "raw_angle": 14987, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2858, "position": 14987, "speed": 5050}
+SAMPLE={"time_s": 36164.656, "phase16": 27402, "raw_angle": 15089, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2920, "position": 15089, "speed": -249}
+SAMPLE={"time_s": 36164.718, "phase16": 36223, "raw_angle": 15651, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2987, "position": 15651, "speed": 23367}
+SAMPLE={"time_s": 36164.796, "phase16": 44978, "raw_angle": 16030, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3054, "position": 16030, "speed": 5875}
+SAMPLE={"time_s": 36164.843, "phase16": 52476, "raw_angle": 16091, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3111, "position": 16091, "speed": 778}
+SAMPLE={"time_s": 36164.921, "phase16": 60825, "raw_angle": 135, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3175, "position": 16519, "speed": -436}
+SAMPLE={"time_s": 36164.968, "phase16": 3547, "raw_angle": 366, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3238, "position": 16750, "speed": 12177}
+SAMPLE={"time_s": 36165.031, "phase16": 11109, "raw_angle": 879, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3296, "position": 17263, "speed": 1643}
+SAMPLE={"time_s": 36165.109, "phase16": 21071, "raw_angle": 939, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3372, "position": 17323, "speed": 291}
+SAMPLE={"time_s": 36165.187, "phase16": 30652, "raw_angle": 1563, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3445, "position": 17947, "speed": 16606}
+SAMPLE={"time_s": 36165.25, "phase16": 39093, "raw_angle": 1648, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3509, "position": 18032, "speed": 4519}
+SAMPLE={"time_s": 36165.312, "phase16": 47770, "raw_angle": 2156, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3575, "position": 18540, "speed": 4448}
+SAMPLE={"time_s": 36165.39, "phase16": 56945, "raw_angle": 2301, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3645, "position": 18685, "speed": -306}
+SAMPLE={"time_s": 36165.453, "phase16": 65465, "raw_angle": 2399, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3710, "position": 18783, "speed": 2170}
+SAMPLE={"time_s": 36165.515, "phase16": 8331, "raw_angle": 3182, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3774, "position": 19566, "speed": -619}
+SAMPLE={"time_s": 36165.562, "phase16": 16405, "raw_angle": 3310, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3836, "position": 19694, "speed": 597}
+SAMPLE={"time_s": 36165.64, "phase16": 24964, "raw_angle": 3711, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3901, "position": 20095, "speed": 13966}
+SAMPLE={"time_s": 36165.703, "phase16": 34204, "raw_angle": 3735, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3972, "position": 20119, "speed": 2165}
+SAMPLE={"time_s": 36165.781, "phase16": 44048, "raw_angle": 4354, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4047, "position": 20738, "speed": -4196}
+SAMPLE={"time_s": 36165.843, "phase16": 52423, "raw_angle": 4480, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4111, "position": 20864, "speed": 379}
+SAMPLE={"time_s": 36165.921, "phase16": 60786, "raw_angle": 4998, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4175, "position": 21382, "speed": 11522}
+SAMPLE={"time_s": 36165.968, "phase16": 4123, "raw_angle": 5054, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4242, "position": 21438, "speed": 1027}
+SAMPLE={"time_s": 36166.031, "phase16": 12525, "raw_angle": 5713, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4306, "position": 22097, "speed": 19825}
+SAMPLE={"time_s": 36166.109, "phase16": 20730, "raw_angle": 5737, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4369, "position": 22121, "speed": 5180}
+SAMPLE={"time_s": 36166.171, "phase16": 29643, "raw_angle": 5821, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4437, "position": 22205, "speed": 1640}
+SAMPLE={"time_s": 36166.234, "phase16": 37809, "raw_angle": 6449, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4499, "position": 22833, "speed": -4690}
+SAMPLE={"time_s": 36166.312, "phase16": 46525, "raw_angle": 6802, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4566, "position": 23186, "speed": 9056}
+SAMPLE={"time_s": 36166.375, "phase16": 54520, "raw_angle": 6918, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4627, "position": 23302, "speed": 5257}
+SAMPLE={"time_s": 36166.421, "phase16": 62424, "raw_angle": 6948, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4687, "position": 23332, "speed": 1520}
+SAMPLE={"time_s": 36166.484, "phase16": 4241, "raw_angle": 7781, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4743, "position": 24165, "speed": 24963}
+SAMPLE={"time_s": 36166.546, "phase16": 12591, "raw_angle": 7782, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4807, "position": 24166, "speed": -550}
+SAMPLE={"time_s": 36166.609, "phase16": 21897, "raw_angle": 7940, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4878, "position": 24324, "speed": 2584}
+SAMPLE={"time_s": 36166.687, "phase16": 30390, "raw_angle": 8323, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4943, "position": 24707, "speed": 4873}
+SAMPLE={"time_s": 36166.75, "phase16": 39867, "raw_angle": 9007, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5015, "position": 25391, "speed": 23064}
+SAMPLE={"time_s": 36166.812, "phase16": 48072, "raw_angle": 9046, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5078, "position": 25430, "speed": -1139}
+SAMPLE={"time_s": 36166.875, "phase16": 55792, "raw_angle": 9111, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5137, "position": 25495, "speed": 854}
+SAMPLE={"time_s": 36166.921, "phase16": 63368, "raw_angle": 9710, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5194, "position": 26094, "speed": 16381}
+SAMPLE={"time_s": 36167.0, "phase16": 6469, "raw_angle": 9900, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5260, "position": 26284, "speed": 10687}
+SAMPLE={"time_s": 36167.078, "phase16": 15553, "raw_angle": 10263, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5330, "position": 26647, "speed": 743}
+SAMPLE={"time_s": 36167.125, "phase16": 23889, "raw_angle": 10412, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5393, "position": 26796, "speed": -1549}
+SAMPLE={"time_s": 36167.203, "phase16": 33628, "raw_angle": 10503, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5467, "position": 26887, "speed": 1628}
+SAMPLE={"time_s": 36167.281, "phase16": 42069, "raw_angle": 11279, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5532, "position": 27663, "speed": -7636}
+SAMPLE={"time_s": 36167.343, "phase16": 51833, "raw_angle": 11456, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5606, "position": 27840, "speed": 4370}
+SAMPLE={"time_s": 36167.406, "phase16": 60327, "raw_angle": 11766, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5671, "position": 28150, "speed": 502}
+SAMPLE={"time_s": 36167.468, "phase16": 3206, "raw_angle": 11835, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5735, "position": 28219, "speed": 1080}
+SAMPLE={"time_s": 36167.546, "phase16": 12525, "raw_angle": 12418, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5806, "position": 28802, "speed": -9150}
+SAMPLE={"time_s": 36167.609, "phase16": 20730, "raw_angle": 12726, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5869, "position": 29110, "speed": -314}
+SAMPLE={"time_s": 36167.671, "phase16": 29027, "raw_angle": 12786, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5932, "position": 29170, "speed": 886}
+SAMPLE={"time_s": 36167.734, "phase16": 37062, "raw_angle": 13582, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5994, "position": 29966, "speed": 8627}
+SAMPLE={"time_s": 36167.796, "phase16": 45712, "raw_angle": 13621, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6060, "position": 30005, "speed": 3310}
+SAMPLE={"time_s": 36167.859, "phase16": 54311, "raw_angle": 13750, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6125, "position": 30134, "speed": -482}
+SAMPLE={"time_s": 36167.921, "phase16": 62935, "raw_angle": 14173, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6191, "position": 30557, "speed": 340}
+SAMPLE={"time_s": 36168.0, "phase16": 6469, "raw_angle": 14685, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6260, "position": 31069, "speed": -494}
+SAMPLE={"time_s": 36168.062, "phase16": 14845, "raw_angle": 14769, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6324, "position": 31153, "speed": 2814}
+SAMPLE={"time_s": 36168.14, "phase16": 23797, "raw_angle": 15071, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6392, "position": 31455, "speed": -1193}
+SAMPLE={"time_s": 36168.203, "phase16": 33025, "raw_angle": 15210, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6463, "position": 31594, "speed": 5685}
+SAMPLE={"time_s": 36168.265, "phase16": 41675, "raw_angle": 15841, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6529, "position": 32225, "speed": -4192}
+SAMPLE={"time_s": 36168.328, "phase16": 49946, "raw_angle": 16104, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6592, "position": 32488, "speed": 4725}
+SAMPLE={"time_s": 36168.39, "phase16": 57863, "raw_angle": 59, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6652, "position": 32827, "speed": 15362}
+SAMPLE={"time_s": 36168.453, "phase16": 73, "raw_angle": 123, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6712, "position": 32891, "speed": -1522}
+SAMPLE={"time_s": 36168.531, "phase16": 10533, "raw_angle": 804, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6791, "position": 33572, "speed": -7497}
+SAMPLE={"time_s": 36168.593, "phase16": 19891, "raw_angle": 947, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6863, "position": 33715, "speed": 1927}
+SAMPLE={"time_s": 36168.671, "phase16": 27965, "raw_angle": 1214, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6924, "position": 33982, "speed": 10947}
+SAMPLE={"time_s": 36168.734, "phase16": 36904, "raw_angle": 1579, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 6992, "position": 34347, "speed": 1986}
+SAMPLE={"time_s": 36168.781, "phase16": 44231, "raw_angle": 2202, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7048, "position": 34970, "speed": 22558}
+SAMPLE={"time_s": 36168.843, "phase16": 52476, "raw_angle": 2321, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7111, "position": 35089, "speed": 9642}
+SAMPLE={"time_s": 36168.921, "phase16": 60864, "raw_angle": 2347, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7175, "position": 35115, "speed": 1393}
+SAMPLE={"time_s": 36168.968, "phase16": 3743, "raw_angle": 2878, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7239, "position": 35646, "speed": 23593}
+SAMPLE={"time_s": 36169.046, "phase16": 12905, "raw_angle": 3273, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7309, "position": 36041, "speed": 1969}
+SAMPLE={"time_s": 36169.109, "phase16": 21621, "raw_angle": 3316, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7376, "position": 36084, "speed": 711}
+SAMPLE={"time_s": 36169.187, "phase16": 30403, "raw_angle": 3784, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7443, "position": 36552, "speed": -1525}
+SAMPLE={"time_s": 36169.25, "phase16": 39644, "raw_angle": 3965, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7513, "position": 36733, "speed": 5132}
+SAMPLE={"time_s": 36169.312, "phase16": 48491, "raw_angle": 4500, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7581, "position": 37268, "speed": 7424}
+SAMPLE={"time_s": 36169.39, "phase16": 57745, "raw_angle": 4691, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7651, "position": 37459, "speed": 1215}
+SAMPLE={"time_s": 36169.453, "phase16": 401, "raw_angle": 5232, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7714, "position": 38000, "speed": 15535}
+SAMPLE={"time_s": 36169.515, "phase16": 8960, "raw_angle": 5400, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7779, "position": 38168, "speed": 9777}
+SAMPLE={"time_s": 36169.578, "phase16": 17493, "raw_angle": 5576, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7844, "position": 38344, "speed": -640}
+SAMPLE={"time_s": 36169.656, "phase16": 26392, "raw_angle": 5854, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7912, "position": 38622, "speed": 12152}
+SAMPLE={"time_s": 36169.718, "phase16": 34755, "raw_angle": 6331, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 7976, "position": 39099, "speed": -365}
+SAMPLE={"time_s": 36169.781, "phase16": 43773, "raw_angle": 6397, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8045, "position": 39165, "speed": 1321}
+SAMPLE={"time_s": 36169.843, "phase16": 51951, "raw_angle": 6808, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8107, "position": 39576, "speed": -2918}
+SAMPLE={"time_s": 36169.921, "phase16": 60720, "raw_angle": 6925, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8174, "position": 39693, "speed": -437}
+SAMPLE={"time_s": 36169.984, "phase16": 4385, "raw_angle": 7802, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8244, "position": 40570, "speed": 21164}
+SAMPLE={"time_s": 36170.062, "phase16": 13377, "raw_angle": 7720, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8313, "position": 40488, "speed": -1302}
+SAMPLE={"time_s": 36170.125, "phase16": 21766, "raw_angle": 7933, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8377, "position": 40701, "speed": 1152}
+SAMPLE={"time_s": 36170.187, "phase16": 30587, "raw_angle": 8325, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8444, "position": 41093, "speed": 4519}
+SAMPLE={"time_s": 36170.265, "phase16": 41557, "raw_angle": 9098, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8528, "position": 41866, "speed": 6508}
+SAMPLE={"time_s": 36170.328, "phase16": 49579, "raw_angle": 9105, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8589, "position": 41873, "speed": 3279}
+SAMPLE={"time_s": 36170.39, "phase16": 57692, "raw_angle": 9142, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8651, "position": 41910, "speed": 2052}
+SAMPLE={"time_s": 36170.453, "phase16": 414, "raw_angle": 9657, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8714, "position": 42425, "speed": -4461}
+SAMPLE={"time_s": 36170.531, "phase16": 9799, "raw_angle": 10228, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8786, "position": 42996, "speed": 11649}
+SAMPLE={"time_s": 36170.593, "phase16": 18109, "raw_angle": 10284, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8849, "position": 43052, "speed": 2112}
+SAMPLE={"time_s": 36170.656, "phase16": 26143, "raw_angle": 10464, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8910, "position": 43232, "speed": 847}
+SAMPLE={"time_s": 36170.718, "phase16": 34663, "raw_angle": 10542, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 8975, "position": 43310, "speed": 3752}
+SAMPLE={"time_s": 36170.796, "phase16": 44244, "raw_angle": 11215, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9048, "position": 43983, "speed": -2627}
+SAMPLE={"time_s": 36170.859, "phase16": 53551, "raw_angle": 11490, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9119, "position": 44258, "speed": 2855}
+SAMPLE={"time_s": 36170.921, "phase16": 61179, "raw_angle": 11808, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9178, "position": 44576, "speed": 3987}
+SAMPLE={"time_s": 36170.984, "phase16": 4726, "raw_angle": 11881, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9247, "position": 44649, "speed": 3830}
+SAMPLE={"time_s": 36171.046, "phase16": 13154, "raw_angle": 12397, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9311, "position": 45165, "speed": -7077}
+SAMPLE={"time_s": 36171.109, "phase16": 22041, "raw_angle": 12743, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9379, "position": 45511, "speed": 1474}
+SAMPLE={"time_s": 36171.187, "phase16": 30875, "raw_angle": 12822, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9446, "position": 45590, "speed": 2508}
+SAMPLE={"time_s": 36171.265, "phase16": 40103, "raw_angle": 13546, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9517, "position": 46314, "speed": 3161}
+SAMPLE={"time_s": 36171.312, "phase16": 48491, "raw_angle": 13753, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9581, "position": 46521, "speed": 2990}
+SAMPLE={"time_s": 36171.375, "phase16": 56093, "raw_angle": 13787, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9639, "position": 46555, "speed": 2263}
+SAMPLE={"time_s": 36171.437, "phase16": 64154, "raw_angle": 14166, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9700, "position": 46934, "speed": -709}
+SAMPLE={"time_s": 36171.5, "phase16": 7924, "raw_angle": 14635, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9771, "position": 47403, "speed": -1831}
+SAMPLE={"time_s": 36171.578, "phase16": 16562, "raw_angle": 14975, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9837, "position": 47743, "speed": 14247}
+SAMPLE={"time_s": 36171.625, "phase16": 24479, "raw_angle": 15070, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9898, "position": 47838, "speed": -497}
+SAMPLE={"time_s": 36171.687, "phase16": 32841, "raw_angle": 15181, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 9961, "position": 47949, "speed": 3599}
+SAMPLE={"time_s": 36171.765, "phase16": 41426, "raw_angle": 15829, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10027, "position": 48597, "speed": -8919}
+SAMPLE={"time_s": 36171.828, "phase16": 50300, "raw_angle": 16089, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10095, "position": 48857, "speed": 1909}
+SAMPLE={"time_s": 36171.89, "phase16": 58256, "raw_angle": 75, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10155, "position": 49227, "speed": 16334}
+SAMPLE={"time_s": 36171.953, "phase16": 650, "raw_angle": 149, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10216, "position": 49301, "speed": -610}
+SAMPLE={"time_s": 36172.015, "phase16": 9379, "raw_angle": 937, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10282, "position": 50089, "speed": 4746}
+SAMPLE={"time_s": 36172.093, "phase16": 19026, "raw_angle": 920, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10356, "position": 50072, "speed": -1622}
+SAMPLE={"time_s": 36172.156, "phase16": 27244, "raw_angle": 1131, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10419, "position": 50283, "speed": 9984}
+SAMPLE={"time_s": 36172.218, "phase16": 35607, "raw_angle": 1562, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10483, "position": 50714, "speed": 5042}
+SAMPLE={"time_s": 36172.281, "phase16": 44192, "raw_angle": 2182, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10548, "position": 51334, "speed": 8675}
+SAMPLE={"time_s": 36172.359, "phase16": 53118, "raw_angle": 2314, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10616, "position": 51466, "speed": 8344}
+SAMPLE={"time_s": 36172.421, "phase16": 60969, "raw_angle": 2346, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10676, "position": 51498, "speed": 1640}
+SAMPLE={"time_s": 36172.468, "phase16": 3271, "raw_angle": 2697, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10736, "position": 51849, "speed": 18109}
+SAMPLE={"time_s": 36172.531, "phase16": 10873, "raw_angle": 3173, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10794, "position": 52325, "speed": -656}
+SAMPLE={"time_s": 36172.593, "phase16": 19537, "raw_angle": 3298, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10860, "position": 52450, "speed": 511}
+SAMPLE={"time_s": 36172.671, "phase16": 28542, "raw_angle": 3760, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10929, "position": 52912, "speed": 442}
+SAMPLE={"time_s": 36172.734, "phase16": 37612, "raw_angle": 4074, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 10998, "position": 53226, "speed": 13074}
+SAMPLE={"time_s": 36172.812, "phase16": 46564, "raw_angle": 4340, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 11066, "position": 53492, "speed": 2239}
+SAMPLE={"time_s": 36172.859, "phase16": 49120, "raw_angle": 4464, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 11128, "position": 53616, "speed": 637}
+SAMPLE={"time_s": 36172.921, "phase16": 49120, "raw_angle": 4444, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 11185, "position": 53596, "speed": -168}
+DONE={"magic": 827216973, "abi": 1, "snapshot_seq": 364, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 53596, "speed": 0, "iq": 0, "target": 9832400, "session": 1129270833, "seq": 3, "accepted": 3, "rejected": 0, "elapsed_ms": 11229, "capabilities": 12, "index": 0}
+ANCHOR={"index": 1, "raw_angle": 4444, "phase": 47752}
+START={"index": 1, "ehz": -2.0, "duration_ms": 10000, "ma": 150}
+SAMPLE={"time_s": 36174.781, "phase16": 47752, "raw_angle": 4444, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13046, "position": 53596, "speed": 0}
+SAMPLE={"time_s": 36174.859, "phase16": 47752, "raw_angle": 4444, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13115, "position": 53596, "speed": 0}
+SAMPLE={"time_s": 36174.921, "phase16": 47752, "raw_angle": 4444, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13176, "position": 53596, "speed": 0}
+SAMPLE={"time_s": 36174.984, "phase16": 47752, "raw_angle": 4446, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13239, "position": 53598, "speed": 43}
+SAMPLE={"time_s": 36175.046, "phase16": 47657, "raw_angle": 4446, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13303, "position": 53598, "speed": 0}
+SAMPLE={"time_s": 36175.093, "phase16": 45993, "raw_angle": 4443, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13366, "position": 53595, "speed": -153}
+SAMPLE={"time_s": 36175.171, "phase16": 42110, "raw_angle": 4423, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13430, "position": 53575, "speed": -361}
+SAMPLE={"time_s": 36175.25, "phase16": 34844, "raw_angle": 4079, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13506, "position": 53231, "speed": -11007}
+SAMPLE={"time_s": 36175.312, "phase16": 26544, "raw_angle": 4016, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13570, "position": 53168, "speed": -1436}
+SAMPLE={"time_s": 36175.375, "phase16": 18287, "raw_angle": 3308, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13634, "position": 52460, "speed": -1610}
+SAMPLE={"time_s": 36175.437, "phase16": 9872, "raw_angle": 3245, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13698, "position": 52397, "speed": -2626}
+SAMPLE={"time_s": 36175.515, "phase16": 736, "raw_angle": 3003, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13767, "position": 52155, "speed": -12786}
+SAMPLE={"time_s": 36175.578, "phase16": 57084, "raw_angle": 2662, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13837, "position": 51814, "speed": 1064}
+SAMPLE={"time_s": 36175.64, "phase16": 48892, "raw_angle": 2117, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13900, "position": 51269, "speed": -809}
+SAMPLE={"time_s": 36175.703, "phase16": 40254, "raw_angle": 2105, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 13966, "position": 51257, "speed": 1502}
+SAMPLE={"time_s": 36175.765, "phase16": 31105, "raw_angle": 1658, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14036, "position": 50810, "speed": -18586}
+SAMPLE={"time_s": 36175.843, "phase16": 21839, "raw_angle": 1301, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14106, "position": 50453, "speed": 1235}
+SAMPLE={"time_s": 36175.906, "phase16": 14092, "raw_angle": 1061, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14165, "position": 50213, "speed": -12888}
+SAMPLE={"time_s": 36175.953, "phase16": 6398, "raw_angle": 808, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14224, "position": 49960, "speed": -5579}
+SAMPLE={"time_s": 36176.015, "phase16": 63388, "raw_angle": 563, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14289, "position": 49715, "speed": -7487}
+SAMPLE={"time_s": 36176.093, "phase16": 54541, "raw_angle": 60, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14357, "position": 49212, "speed": -4014}
+SAMPLE={"time_s": 36176.156, "phase16": 46283, "raw_angle": 16258, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14420, "position": 49026, "speed": -2978}
+SAMPLE={"time_s": 36176.218, "phase16": 38144, "raw_angle": 15955, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14482, "position": 48723, "speed": 2793}
+SAMPLE={"time_s": 36176.281, "phase16": 29480, "raw_angle": 15857, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14548, "position": 48625, "speed": -1370}
+SAMPLE={"time_s": 36176.359, "phase16": 19938, "raw_angle": 14978, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14621, "position": 47746, "speed": -32389}
+SAMPLE={"time_s": 36176.421, "phase16": 10960, "raw_angle": 14943, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14689, "position": 47711, "speed": 4783}
+SAMPLE={"time_s": 36176.484, "phase16": 3384, "raw_angle": 14854, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14747, "position": 47622, "speed": -1069}
+SAMPLE={"time_s": 36176.546, "phase16": 61331, "raw_angle": 14196, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14805, "position": 46964, "speed": -18684}
+SAMPLE={"time_s": 36176.609, "phase16": 52719, "raw_angle": 14092, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14871, "position": 46860, "speed": -1364}
+SAMPLE={"time_s": 36176.671, "phase16": 44501, "raw_angle": 13761, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 14934, "position": 46529, "speed": 873}
+SAMPLE={"time_s": 36176.734, "phase16": 35824, "raw_angle": 13674, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15000, "position": 46442, "speed": -787}
+SAMPLE={"time_s": 36176.796, "phase16": 27802, "raw_angle": 13075, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15061, "position": 45843, "speed": -3368}
+SAMPLE={"time_s": 36176.859, "phase16": 19479, "raw_angle": 12875, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15124, "position": 45643, "speed": -5694}
+SAMPLE={"time_s": 36176.937, "phase16": 11222, "raw_angle": 12579, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15187, "position": 45347, "speed": -1200}
+SAMPLE={"time_s": 36176.984, "phase16": 2479, "raw_angle": 12347, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15254, "position": 45115, "speed": -11158}
+SAMPLE={"time_s": 36177.062, "phase16": 59286, "raw_angle": 12160, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15321, "position": 44928, "speed": 498}
+SAMPLE={"time_s": 36177.125, "phase16": 51356, "raw_angle": 11395, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15381, "position": 44163, "speed": -8955}
+SAMPLE={"time_s": 36177.187, "phase16": 43020, "raw_angle": 11317, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15445, "position": 44085, "speed": -8688}
+SAMPLE={"time_s": 36177.234, "phase16": 35693, "raw_angle": 11194, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15501, "position": 43962, "speed": -8364}
+SAMPLE={"time_s": 36177.296, "phase16": 27697, "raw_angle": 10932, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15562, "position": 43700, "speed": -686}
+SAMPLE={"time_s": 36177.359, "phase16": 20161, "raw_angle": 10392, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15619, "position": 43160, "speed": -1345}
+SAMPLE={"time_s": 36177.421, "phase16": 12008, "raw_angle": 10344, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15681, "position": 43112, "speed": -2061}
+SAMPLE={"time_s": 36177.484, "phase16": 3803, "raw_angle": 10092, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15744, "position": 42860, "speed": -3635}
+SAMPLE={"time_s": 36177.546, "phase16": 61016, "raw_angle": 9587, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15807, "position": 42355, "speed": -10257}
+SAMPLE={"time_s": 36177.609, "phase16": 52706, "raw_angle": 9325, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15871, "position": 42093, "speed": -9616}
+SAMPLE={"time_s": 36177.671, "phase16": 44317, "raw_angle": 9080, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15935, "position": 41848, "speed": 464}
+SAMPLE={"time_s": 36177.734, "phase16": 36479, "raw_angle": 9044, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 15995, "position": 41812, "speed": -375}
+SAMPLE={"time_s": 36177.796, "phase16": 28064, "raw_angle": 8672, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16059, "position": 41440, "speed": -16261}
+SAMPLE={"time_s": 36177.875, "phase16": 19794, "raw_angle": 8121, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16122, "position": 40889, "speed": -4467}
+SAMPLE={"time_s": 36177.937, "phase16": 9557, "raw_angle": 7999, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16200, "position": 40767, "speed": -4284}
+SAMPLE={"time_s": 36178.015, "phase16": 461, "raw_angle": 7707, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16269, "position": 40475, "speed": 2876}
+SAMPLE={"time_s": 36178.062, "phase16": 57752, "raw_angle": 7617, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16332, "position": 40385, "speed": -2391}
+SAMPLE={"time_s": 36178.14, "phase16": 48643, "raw_angle": 6949, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16402, "position": 39717, "speed": 5221}
+SAMPLE={"time_s": 36178.203, "phase16": 40359, "raw_angle": 6735, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16465, "position": 39503, "speed": 676}
+SAMPLE={"time_s": 36178.265, "phase16": 31931, "raw_angle": 6614, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16529, "position": 39382, "speed": -5331}
+SAMPLE={"time_s": 36178.328, "phase16": 23870, "raw_angle": 5980, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16591, "position": 38748, "speed": -1918}
+SAMPLE={"time_s": 36178.406, "phase16": 15128, "raw_angle": 5641, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16658, "position": 38409, "speed": -13516}
+SAMPLE={"time_s": 36178.468, "phase16": 6634, "raw_angle": 5568, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16722, "position": 38336, "speed": -529}
+SAMPLE={"time_s": 36178.531, "phase16": 63126, "raw_angle": 5371, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16791, "position": 38139, "speed": -2340}
+SAMPLE={"time_s": 36178.593, "phase16": 54541, "raw_angle": 4575, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16857, "position": 37343, "speed": -9831}
+SAMPLE={"time_s": 36178.656, "phase16": 46021, "raw_angle": 4591, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16922, "position": 37359, "speed": -2459}
+SAMPLE={"time_s": 36178.734, "phase16": 36886, "raw_angle": 4265, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 16992, "position": 37033, "speed": 322}
+SAMPLE={"time_s": 36178.796, "phase16": 28969, "raw_angle": 4130, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17052, "position": 36898, "speed": -6152}
+SAMPLE={"time_s": 36178.843, "phase16": 20580, "raw_angle": 3621, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17116, "position": 36389, "speed": 4268}
+SAMPLE={"time_s": 36178.906, "phase16": 12952, "raw_angle": 3284, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17174, "position": 36052, "speed": -10607}
+SAMPLE={"time_s": 36178.968, "phase16": 4550, "raw_angle": 3229, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17238, "position": 35997, "speed": -1528}
+SAMPLE={"time_s": 36179.031, "phase16": 61514, "raw_angle": 2731, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17304, "position": 35499, "speed": 2615}
+SAMPLE={"time_s": 36179.109, "phase16": 52667, "raw_angle": 2605, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17371, "position": 35373, "speed": -3025}
+SAMPLE={"time_s": 36179.171, "phase16": 43741, "raw_angle": 2182, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17439, "position": 34950, "speed": -6025}
+SAMPLE={"time_s": 36179.25, "phase16": 34802, "raw_angle": 1993, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17507, "position": 34761, "speed": -3033}
+SAMPLE={"time_s": 36179.328, "phase16": 24906, "raw_angle": 1358, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17583, "position": 34126, "speed": -2201}
+SAMPLE={"time_s": 36179.39, "phase16": 16910, "raw_angle": 1262, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17644, "position": 34030, "speed": -695}
+SAMPLE={"time_s": 36179.453, "phase16": 7224, "raw_angle": 862, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17718, "position": 33630, "speed": -5160}
+SAMPLE={"time_s": 36179.515, "phase16": 63926, "raw_angle": 699, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17785, "position": 33467, "speed": -142}
+SAMPLE={"time_s": 36179.593, "phase16": 54200, "raw_angle": 16121, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17860, "position": 32505, "speed": -13624}
+SAMPLE={"time_s": 36179.671, "phase16": 45065, "raw_angle": 16082, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17929, "position": 32466, "speed": -8117}
+SAMPLE={"time_s": 36179.734, "phase16": 36597, "raw_angle": 15903, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 17994, "position": 32287, "speed": 1100}
+SAMPLE={"time_s": 36179.796, "phase16": 28353, "raw_angle": 15861, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18057, "position": 32245, "speed": -116}
+SAMPLE={"time_s": 36179.859, "phase16": 20462, "raw_angle": 14993, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18117, "position": 31377, "speed": -31659}
+SAMPLE={"time_s": 36179.906, "phase16": 13017, "raw_angle": 14864, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18174, "position": 31248, "speed": -9595}
+SAMPLE={"time_s": 36179.968, "phase16": 5048, "raw_angle": 14865, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18234, "position": 31249, "speed": -1941}
+SAMPLE={"time_s": 36180.031, "phase16": 62471, "raw_angle": 14307, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18296, "position": 30691, "speed": -22309}
+SAMPLE={"time_s": 36180.093, "phase16": 53558, "raw_angle": 14108, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18364, "position": 30492, "speed": -96}
+SAMPLE={"time_s": 36180.156, "phase16": 45038, "raw_angle": 13772, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18429, "position": 30156, "speed": 5015}
+SAMPLE={"time_s": 36180.234, "phase16": 36519, "raw_angle": 13662, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18494, "position": 30046, "speed": -1157}
+SAMPLE={"time_s": 36180.296, "phase16": 27999, "raw_angle": 13060, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18559, "position": 29444, "speed": -17619}
+SAMPLE={"time_s": 36180.359, "phase16": 20200, "raw_angle": 12963, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18619, "position": 29347, "speed": -154}
+SAMPLE={"time_s": 36180.406, "phase16": 12401, "raw_angle": 12451, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18678, "position": 28835, "speed": -11784}
+SAMPLE={"time_s": 36180.484, "phase16": 3921, "raw_angle": 12388, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18743, "position": 28772, "speed": -237}
+SAMPLE={"time_s": 36180.546, "phase16": 60924, "raw_angle": 12178, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18808, "position": 28562, "speed": -9882}
+SAMPLE={"time_s": 36180.609, "phase16": 51343, "raw_angle": 11642, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18881, "position": 28026, "speed": -3168}
+SAMPLE={"time_s": 36180.687, "phase16": 42548, "raw_angle": 11398, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 18948, "position": 27782, "speed": -9487}
+SAMPLE={"time_s": 36180.765, "phase16": 33058, "raw_angle": 11182, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19021, "position": 27566, "speed": -450}
+SAMPLE={"time_s": 36180.828, "phase16": 24106, "raw_angle": 10465, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19089, "position": 26849, "speed": -9411}
+SAMPLE={"time_s": 36180.89, "phase16": 15482, "raw_angle": 10402, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19155, "position": 26786, "speed": -670}
+SAMPLE={"time_s": 36180.953, "phase16": 7093, "raw_angle": 10159, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19219, "position": 26543, "speed": -10922}
+SAMPLE={"time_s": 36181.031, "phase16": 63755, "raw_angle": 9983, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19287, "position": 26367, "speed": -263}
+SAMPLE={"time_s": 36181.093, "phase16": 55236, "raw_angle": 9201, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19352, "position": 25585, "speed": -7632}
+SAMPLE={"time_s": 36181.156, "phase16": 46362, "raw_angle": 9045, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19419, "position": 25429, "speed": -6995}
+SAMPLE={"time_s": 36181.234, "phase16": 37082, "raw_angle": 9041, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19490, "position": 25425, "speed": -385}
+SAMPLE={"time_s": 36181.281, "phase16": 29034, "raw_angle": 8773, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19552, "position": 25157, "speed": -12586}
+SAMPLE={"time_s": 36181.359, "phase16": 20842, "raw_angle": 8214, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19614, "position": 24598, "speed": 2028}
+SAMPLE={"time_s": 36181.421, "phase16": 12532, "raw_angle": 8034, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19677, "position": 24418, "speed": -1819}
+SAMPLE={"time_s": 36181.468, "phase16": 4314, "raw_angle": 7737, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19740, "position": 24121, "speed": -1040}
+SAMPLE={"time_s": 36181.546, "phase16": 61593, "raw_angle": 7668, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19803, "position": 24052, "speed": -831}
+SAMPLE={"time_s": 36181.609, "phase16": 53257, "raw_angle": 6747, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19867, "position": 23131, "speed": -25991}
+SAMPLE={"time_s": 36181.671, "phase16": 43885, "raw_angle": 6774, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 19938, "position": 23158, "speed": 1059}
+SAMPLE={"time_s": 36181.75, "phase16": 35457, "raw_angle": 6702, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20002, "position": 23086, "speed": -1200}
+SAMPLE={"time_s": 36181.796, "phase16": 26754, "raw_angle": 6007, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20069, "position": 22391, "speed": -5357}
+SAMPLE={"time_s": 36181.875, "phase16": 17513, "raw_angle": 5913, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20139, "position": 22297, "speed": -2499}
+SAMPLE={"time_s": 36181.937, "phase16": 9033, "raw_angle": 5535, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20204, "position": 21919, "speed": -4966}
+SAMPLE={"time_s": 36182.0, "phase16": 867, "raw_angle": 5363, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20266, "position": 21747, "speed": -3961}
+SAMPLE={"time_s": 36182.062, "phase16": 57883, "raw_angle": 4862, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20331, "position": 21246, "speed": -23537}
+SAMPLE={"time_s": 36182.14, "phase16": 48905, "raw_angle": 4646, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20400, "position": 21030, "speed": 541}
+SAMPLE={"time_s": 36182.203, "phase16": 39494, "raw_angle": 4252, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20472, "position": 20636, "speed": -4543}
+SAMPLE={"time_s": 36182.281, "phase16": 29821, "raw_angle": 4173, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20545, "position": 20557, "speed": -3278}
+SAMPLE={"time_s": 36182.343, "phase16": 22140, "raw_angle": 3598, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20604, "position": 19982, "speed": 2704}
+SAMPLE={"time_s": 36182.406, "phase16": 13476, "raw_angle": 3406, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20670, "position": 19790, "speed": -2049}
+SAMPLE={"time_s": 36182.468, "phase16": 4721, "raw_angle": 3102, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20737, "position": 19486, "speed": -119}
+SAMPLE={"time_s": 36182.531, "phase16": 61960, "raw_angle": 2885, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20800, "position": 19269, "speed": -10617}
+SAMPLE={"time_s": 36182.609, "phase16": 53571, "raw_angle": 2316, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20864, "position": 18700, "speed": -620}
+SAMPLE={"time_s": 36182.671, "phase16": 45602, "raw_angle": 2259, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20925, "position": 18643, "speed": -1326}
+SAMPLE={"time_s": 36182.734, "phase16": 36755, "raw_angle": 1839, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 20993, "position": 18223, "speed": -8353}
+SAMPLE={"time_s": 36182.796, "phase16": 27776, "raw_angle": 1453, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21061, "position": 17837, "speed": -18321}
+SAMPLE={"time_s": 36182.875, "phase16": 18732, "raw_angle": 1278, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21130, "position": 17662, "speed": 1272}
+SAMPLE={"time_s": 36182.937, "phase16": 10435, "raw_angle": 974, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21193, "position": 17358, "speed": 8642}
+SAMPLE={"time_s": 36183.0, "phase16": 1640, "raw_angle": 830, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21260, "position": 17214, "speed": -630}
+SAMPLE={"time_s": 36183.062, "phase16": 58919, "raw_angle": 8, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21323, "position": 16392, "speed": -18698}
+SAMPLE={"time_s": 36183.14, "phase16": 49783, "raw_angle": 16307, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21393, "position": 16307, "speed": -386}
+SAMPLE={"time_s": 36183.203, "phase16": 40346, "raw_angle": 15878, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21465, "position": 15878, "speed": -17524}
+SAMPLE={"time_s": 36183.265, "phase16": 32180, "raw_angle": 15865, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21527, "position": 15865, "speed": -2233}
+SAMPLE={"time_s": 36183.343, "phase16": 22651, "raw_angle": 15312, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21600, "position": 15312, "speed": -24950}
+SAMPLE={"time_s": 36183.421, "phase16": 13057, "raw_angle": 14913, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21673, "position": 14913, "speed": -1211}
+SAMPLE={"time_s": 36183.484, "phase16": 4681, "raw_angle": 14884, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21737, "position": 14884, "speed": -13}
+SAMPLE={"time_s": 36183.531, "phase16": 61842, "raw_angle": 14222, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21801, "position": 14222, "speed": -18243}
+SAMPLE={"time_s": 36183.593, "phase16": 54213, "raw_angle": 14110, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21859, "position": 14110, "speed": -149}
+SAMPLE={"time_s": 36183.671, "phase16": 46100, "raw_angle": 13702, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21921, "position": 13702, "speed": -2410}
+SAMPLE={"time_s": 36183.734, "phase16": 36951, "raw_angle": 13664, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 21991, "position": 13664, "speed": -1145}
+SAMPLE={"time_s": 36183.796, "phase16": 27868, "raw_angle": 13039, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22060, "position": 13039, "speed": -14826}
+SAMPLE={"time_s": 36183.859, "phase16": 19545, "raw_angle": 12959, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22124, "position": 12959, "speed": -594}
+SAMPLE={"time_s": 36183.937, "phase16": 12061, "raw_angle": 12447, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22181, "position": 12447, "speed": -8610}
+SAMPLE={"time_s": 36184.0, "phase16": 1090, "raw_angle": 12357, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22265, "position": 12357, "speed": -729}
+SAMPLE={"time_s": 36184.062, "phase16": 58277, "raw_angle": 11802, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22328, "position": 11802, "speed": -19695}
+SAMPLE={"time_s": 36184.125, "phase16": 50452, "raw_angle": 11599, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22388, "position": 11599, "speed": -5886}
+SAMPLE={"time_s": 36184.187, "phase16": 42456, "raw_angle": 11349, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22449, "position": 11349, "speed": -11968}
+SAMPLE={"time_s": 36184.25, "phase16": 34330, "raw_angle": 11188, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22511, "position": 11188, "speed": -603}
+SAMPLE={"time_s": 36184.296, "phase16": 26164, "raw_angle": 10615, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22573, "position": 10615, "speed": -14750}
+SAMPLE={"time_s": 36184.375, "phase16": 17906, "raw_angle": 10427, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22636, "position": 10427, "speed": 650}
+SAMPLE={"time_s": 36184.437, "phase16": 9426, "raw_angle": 10341, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22701, "position": 10341, "speed": -2379}
+SAMPLE={"time_s": 36184.5, "phase16": 1260, "raw_angle": 10005, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22763, "position": 10005, "speed": -2219}
+SAMPLE={"time_s": 36184.578, "phase16": 56664, "raw_angle": 9256, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22841, "position": 9256, "speed": -17938}
+SAMPLE={"time_s": 36184.64, "phase16": 47987, "raw_angle": 9138, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22907, "position": 9138, "speed": -3824}
+SAMPLE={"time_s": 36184.718, "phase16": 44475, "raw_angle": 9067, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 1, "elapsed_ms": 22974, "position": 9067, "speed": 47}
+DONE={"magic": 827216973, "abi": 1, "snapshot_seq": 704, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 9076, "speed": -32, "iq": 0, "target": -9832400, "session": 1129270833, "seq": 5, "accepted": 5, "rejected": 0, "elapsed_ms": 23039, "capabilities": 12, "index": 1}
+ANCHOR={"index": 2, "raw_angle": 9075, "phase": 46348}
+START={"index": 2, "ehz": 2.0, "duration_ms": 10000, "ma": 150}
+SAMPLE={"time_s": 36186.562, "phase16": 46348, "raw_angle": 9075, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 24826, "position": 9075, "speed": 0}
+SAMPLE={"time_s": 36186.64, "phase16": 46348, "raw_angle": 9075, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 24899, "position": 9075, "speed": 0}
+SAMPLE={"time_s": 36186.703, "phase16": 46348, "raw_angle": 9075, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 24963, "position": 9075, "speed": 0}
+SAMPLE={"time_s": 36186.765, "phase16": 46348, "raw_angle": 9075, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25031, "position": 9075, "speed": 0}
+SAMPLE={"time_s": 36186.828, "phase16": 46633, "raw_angle": 9075, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25099, "position": 9075, "speed": 0}
+SAMPLE={"time_s": 36186.906, "phase16": 49032, "raw_angle": 9082, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25167, "position": 9082, "speed": 117}
+SAMPLE={"time_s": 36186.984, "phase16": 54709, "raw_angle": 9119, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25244, "position": 9119, "speed": 801}
+SAMPLE={"time_s": 36187.046, "phase16": 61636, "raw_angle": 9614, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25307, "position": 9614, "speed": 12034}
+SAMPLE={"time_s": 36187.109, "phase16": 4051, "raw_angle": 9674, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25368, "position": 9674, "speed": 1088}
+SAMPLE={"time_s": 36187.171, "phase16": 12950, "raw_angle": 10379, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25436, "position": 10379, "speed": 2543}
+SAMPLE={"time_s": 36187.234, "phase16": 21103, "raw_angle": 10417, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25498, "position": 10417, "speed": -442}
+SAMPLE={"time_s": 36187.296, "phase16": 29793, "raw_angle": 10452, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25564, "position": 10452, "speed": 161}
+SAMPLE={"time_s": 36187.359, "phase16": 37920, "raw_angle": 11245, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25626, "position": 11245, "speed": 25464}
+SAMPLE={"time_s": 36187.437, "phase16": 47160, "raw_angle": 11426, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25697, "position": 11426, "speed": 5872}
+SAMPLE={"time_s": 36187.5, "phase16": 56230, "raw_angle": 11518, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25766, "position": 11518, "speed": 6119}
+SAMPLE={"time_s": 36187.578, "phase16": 64789, "raw_angle": 11868, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25831, "position": 11868, "speed": 3574}
+SAMPLE={"time_s": 36187.64, "phase16": 7852, "raw_angle": 12502, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25897, "position": 12502, "speed": 12321}
+SAMPLE={"time_s": 36187.703, "phase16": 16424, "raw_angle": 12557, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 25962, "position": 12557, "speed": 1111}
+SAMPLE={"time_s": 36187.765, "phase16": 25297, "raw_angle": 12850, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26030, "position": 12850, "speed": 11372}
+SAMPLE={"time_s": 36187.828, "phase16": 34630, "raw_angle": 13145, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26101, "position": 13145, "speed": -1329}
+SAMPLE={"time_s": 36187.906, "phase16": 42874, "raw_angle": 13385, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26164, "position": 13385, "speed": 12081}
+SAMPLE={"time_s": 36187.953, "phase16": 50765, "raw_angle": 13749, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26224, "position": 13749, "speed": 4246}
+SAMPLE={"time_s": 36188.031, "phase16": 59809, "raw_angle": 13932, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26293, "position": 13932, "speed": 225}
+SAMPLE={"time_s": 36188.093, "phase16": 2307, "raw_angle": 14636, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26355, "position": 14636, "speed": 20352}
+SAMPLE={"time_s": 36188.156, "phase16": 10552, "raw_angle": 14702, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26418, "position": 14702, "speed": 8452}
+SAMPLE={"time_s": 36188.218, "phase16": 19045, "raw_angle": 14971, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26482, "position": 14971, "speed": 2902}
+SAMPLE={"time_s": 36188.281, "phase16": 27761, "raw_angle": 15094, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26549, "position": 15094, "speed": -317}
+SAMPLE={"time_s": 36188.343, "phase16": 35888, "raw_angle": 15687, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26611, "position": 15687, "speed": 22978}
+SAMPLE={"time_s": 36188.406, "phase16": 44814, "raw_angle": 15987, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26679, "position": 15987, "speed": 2029}
+SAMPLE={"time_s": 36188.484, "phase16": 53255, "raw_angle": 16102, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26743, "position": 16102, "speed": 540}
+SAMPLE={"time_s": 36188.546, "phase16": 62509, "raw_angle": 118, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26814, "position": 16502, "speed": 4492}
+SAMPLE={"time_s": 36188.609, "phase16": 5623, "raw_angle": 538, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26880, "position": 16922, "speed": 19260}
+SAMPLE={"time_s": 36188.671, "phase16": 14169, "raw_angle": 907, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 26945, "position": 17291, "speed": -1669}
+SAMPLE={"time_s": 36188.75, "phase16": 23082, "raw_angle": 954, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27013, "position": 17338, "speed": 455}
+SAMPLE={"time_s": 36188.812, "phase16": 31969, "raw_angle": 1568, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27081, "position": 17952, "speed": 3735}
+SAMPLE={"time_s": 36188.875, "phase16": 40711, "raw_angle": 1616, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27148, "position": 18000, "speed": 3390}
+SAMPLE={"time_s": 36188.953, "phase16": 49624, "raw_angle": 2141, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27216, "position": 18525, "speed": -2655}
+SAMPLE={"time_s": 36189.015, "phase16": 58511, "raw_angle": 2309, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27283, "position": 18693, "speed": -1527}
+SAMPLE={"time_s": 36189.093, "phase16": 1678, "raw_angle": 2501, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27350, "position": 18885, "speed": 9368}
+SAMPLE={"time_s": 36189.14, "phase16": 10329, "raw_angle": 3208, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27416, "position": 19592, "speed": 652}
+SAMPLE={"time_s": 36189.218, "phase16": 18455, "raw_angle": 3291, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27478, "position": 19675, "speed": 1248}
+SAMPLE={"time_s": 36189.281, "phase16": 27263, "raw_angle": 3802, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27545, "position": 20186, "speed": 15070}
+SAMPLE={"time_s": 36189.343, "phase16": 36176, "raw_angle": 3869, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27613, "position": 20253, "speed": -67}
+SAMPLE={"time_s": 36189.421, "phase16": 45037, "raw_angle": 4390, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27681, "position": 20774, "speed": -5809}
+SAMPLE={"time_s": 36189.484, "phase16": 53399, "raw_angle": 4515, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27745, "position": 20899, "speed": 3290}
+SAMPLE={"time_s": 36189.562, "phase16": 62482, "raw_angle": 4740, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27814, "position": 21124, "speed": 4976}
+SAMPLE={"time_s": 36189.609, "phase16": 5623, "raw_angle": 5226, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27880, "position": 21610, "speed": 5519}
+SAMPLE={"time_s": 36189.671, "phase16": 13671, "raw_angle": 5551, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 27941, "position": 21935, "speed": 912}
+SAMPLE={"time_s": 36189.734, "phase16": 21536, "raw_angle": 5614, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28001, "position": 21998, "speed": 1155}
+SAMPLE={"time_s": 36189.812, "phase16": 30527, "raw_angle": 6229, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28070, "position": 22613, "speed": 11423}
+SAMPLE={"time_s": 36189.875, "phase16": 38981, "raw_angle": 6353, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28134, "position": 22737, "speed": 788}
+SAMPLE={"time_s": 36189.937, "phase16": 46819, "raw_angle": 6685, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28194, "position": 23069, "speed": 15548}
+SAMPLE={"time_s": 36190.0, "phase16": 55234, "raw_angle": 6923, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28258, "position": 23307, "speed": 2220}
+SAMPLE={"time_s": 36190.062, "phase16": 64186, "raw_angle": 6977, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28327, "position": 23361, "speed": 2002}
+SAMPLE={"time_s": 36190.14, "phase16": 7760, "raw_angle": 7627, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28396, "position": 24011, "speed": -9200}
+SAMPLE={"time_s": 36190.187, "phase16": 15598, "raw_angle": 7786, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28456, "position": 24170, "speed": 2663}
+SAMPLE={"time_s": 36190.25, "phase16": 23724, "raw_angle": 8188, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28518, "position": 24572, "speed": 7153}
+SAMPLE={"time_s": 36190.328, "phase16": 32886, "raw_angle": 8294, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28588, "position": 24678, "speed": 553}
+SAMPLE={"time_s": 36190.406, "phase16": 42900, "raw_angle": 9002, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28664, "position": 25386, "speed": -7409}
+SAMPLE={"time_s": 36190.484, "phase16": 52311, "raw_angle": 9094, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28736, "position": 25478, "speed": -1725}
+SAMPLE={"time_s": 36190.531, "phase16": 60857, "raw_angle": 9400, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28801, "position": 25784, "speed": 10372}
+SAMPLE={"time_s": 36190.593, "phase16": 3841, "raw_angle": 9719, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28866, "position": 26103, "speed": 2146}
+SAMPLE={"time_s": 36190.671, "phase16": 13081, "raw_angle": 10397, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 28937, "position": 26781, "speed": 4167}
+SAMPLE={"time_s": 36190.734, "phase16": 21378, "raw_angle": 10430, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29000, "position": 26814, "speed": -597}
+SAMPLE={"time_s": 36190.812, "phase16": 29898, "raw_angle": 10462, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29065, "position": 26846, "speed": -55}
+SAMPLE={"time_s": 36190.859, "phase16": 38260, "raw_angle": 11251, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29129, "position": 27635, "speed": 26402}
+SAMPLE={"time_s": 36190.937, "phase16": 47055, "raw_angle": 11408, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29196, "position": 27792, "speed": 9938}
+SAMPLE={"time_s": 36191.0, "phase16": 56257, "raw_angle": 11712, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29266, "position": 28096, "speed": 11131}
+SAMPLE={"time_s": 36191.078, "phase16": 64789, "raw_angle": 11818, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29331, "position": 28202, "speed": 2054}
+SAMPLE={"time_s": 36191.14, "phase16": 7694, "raw_angle": 12337, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29396, "position": 28721, "speed": 24350}
+SAMPLE={"time_s": 36191.203, "phase16": 15768, "raw_angle": 12528, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29457, "position": 28912, "speed": 7982}
+SAMPLE={"time_s": 36191.25, "phase16": 24157, "raw_angle": 12757, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29521, "position": 29141, "speed": 976}
+SAMPLE={"time_s": 36191.312, "phase16": 32428, "raw_angle": 13038, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29585, "position": 29422, "speed": 14996}
+SAMPLE={"time_s": 36191.39, "phase16": 41196, "raw_angle": 13572, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29651, "position": 29956, "speed": 2724}
+SAMPLE={"time_s": 36191.453, "phase16": 50581, "raw_angle": 13724, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29723, "position": 30108, "speed": 1178}
+SAMPLE={"time_s": 36191.531, "phase16": 59782, "raw_angle": 14094, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29793, "position": 30478, "speed": 12677}
+SAMPLE={"time_s": 36191.609, "phase16": 3474, "raw_angle": 14609, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29864, "position": 30993, "speed": 9127}
+SAMPLE={"time_s": 36191.671, "phase16": 12845, "raw_angle": 14908, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 29935, "position": 31292, "speed": 12810}
+SAMPLE={"time_s": 36191.75, "phase16": 21889, "raw_angle": 15093, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30004, "position": 31477, "speed": 5312}
+SAMPLE={"time_s": 36191.796, "phase16": 30671, "raw_angle": 15129, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30071, "position": 31513, "speed": 1527}
+SAMPLE={"time_s": 36191.875, "phase16": 39230, "raw_angle": 16020, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30136, "position": 32404, "speed": 4773}
+SAMPLE={"time_s": 36191.937, "phase16": 47750, "raw_angle": 16039, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30201, "position": 32423, "speed": 2209}
+SAMPLE={"time_s": 36192.015, "phase16": 56925, "raw_angle": 16275, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30271, "position": 32659, "speed": 10143}
+SAMPLE={"time_s": 36192.062, "phase16": 65314, "raw_angle": 161, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30335, "position": 32929, "speed": 1233}
+SAMPLE={"time_s": 36192.14, "phase16": 8808, "raw_angle": 984, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30404, "position": 33752, "speed": 14637}
+SAMPLE={"time_s": 36192.218, "phase16": 18193, "raw_angle": 942, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30476, "position": 33710, "speed": -157}
+SAMPLE={"time_s": 36192.281, "phase16": 26438, "raw_angle": 1052, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30539, "position": 33820, "speed": 5799}
+SAMPLE={"time_s": 36192.343, "phase16": 34603, "raw_angle": 1501, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30601, "position": 34269, "speed": 323}
+SAMPLE={"time_s": 36192.406, "phase16": 43516, "raw_angle": 2151, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30669, "position": 34919, "speed": 20073}
+SAMPLE={"time_s": 36192.484, "phase16": 53216, "raw_angle": 2280, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30743, "position": 35048, "speed": -460}
+SAMPLE={"time_s": 36192.546, "phase16": 61159, "raw_angle": 2329, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30804, "position": 35097, "speed": 803}
+SAMPLE={"time_s": 36192.593, "phase16": 2386, "raw_angle": 2576, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30855, "position": 35344, "speed": 12564}
+SAMPLE={"time_s": 36192.656, "phase16": 10486, "raw_angle": 3188, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30917, "position": 35956, "speed": -363}
+SAMPLE={"time_s": 36192.718, "phase16": 19517, "raw_angle": 3306, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 30986, "position": 36074, "speed": 1542}
+SAMPLE={"time_s": 36192.796, "phase16": 28954, "raw_angle": 3816, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31058, "position": 36584, "speed": 2524}
+SAMPLE={"time_s": 36192.859, "phase16": 37002, "raw_angle": 3875, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31119, "position": 36643, "speed": 790}
+SAMPLE={"time_s": 36192.921, "phase16": 45404, "raw_angle": 4370, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31183, "position": 37138, "speed": -7180}
+SAMPLE={"time_s": 36192.984, "phase16": 54133, "raw_angle": 4538, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31250, "position": 37306, "speed": 3882}
+SAMPLE={"time_s": 36193.046, "phase16": 62535, "raw_angle": 4736, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31314, "position": 37504, "speed": 4270}
+SAMPLE={"time_s": 36193.125, "phase16": 5283, "raw_angle": 5202, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31377, "position": 37970, "speed": 3835}
+SAMPLE={"time_s": 36193.187, "phase16": 13684, "raw_angle": 5556, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31441, "position": 38324, "speed": 1489}
+SAMPLE={"time_s": 36193.25, "phase16": 23344, "raw_angle": 5637, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31515, "position": 38405, "speed": 1536}
+SAMPLE={"time_s": 36193.328, "phase16": 32742, "raw_angle": 6346, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31587, "position": 39114, "speed": 7829}
+SAMPLE={"time_s": 36193.39, "phase16": 40633, "raw_angle": 6374, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31647, "position": 39142, "speed": 1417}
+SAMPLE={"time_s": 36193.437, "phase16": 47986, "raw_angle": 6845, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31703, "position": 39613, "speed": 18654}
+SAMPLE={"time_s": 36193.5, "phase16": 55837, "raw_angle": 6901, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31763, "position": 39669, "speed": -1206}
+SAMPLE={"time_s": 36193.578, "phase16": 64960, "raw_angle": 6999, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31833, "position": 39767, "speed": 2730}
+SAMPLE={"time_s": 36193.64, "phase16": 8926, "raw_angle": 7694, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31905, "position": 40462, "speed": 2410}
+SAMPLE={"time_s": 36193.703, "phase16": 17210, "raw_angle": 7900, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 31968, "position": 40668, "speed": 7793}
+SAMPLE={"time_s": 36193.781, "phase16": 26320, "raw_angle": 8324, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32038, "position": 41092, "speed": 10491}
+SAMPLE={"time_s": 36193.843, "phase16": 35337, "raw_angle": 8350, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32107, "position": 41118, "speed": 2743}
+SAMPLE={"time_s": 36193.906, "phase16": 43962, "raw_angle": 8967, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32172, "position": 41735, "speed": -2699}
+SAMPLE={"time_s": 36193.984, "phase16": 52285, "raw_angle": 9097, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32236, "position": 41865, "speed": 1756}
+SAMPLE={"time_s": 36194.031, "phase16": 60896, "raw_angle": 9377, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32302, "position": 42145, "speed": 11167}
+SAMPLE={"time_s": 36194.109, "phase16": 4496, "raw_angle": 9747, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32371, "position": 42515, "speed": 4049}
+SAMPLE={"time_s": 36194.171, "phase16": 13212, "raw_angle": 10228, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32438, "position": 42996, "speed": 646}
+SAMPLE={"time_s": 36194.25, "phase16": 22021, "raw_angle": 10475, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32505, "position": 43243, "speed": 5167}
+SAMPLE={"time_s": 36194.296, "phase16": 30527, "raw_angle": 10485, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32570, "position": 43253, "speed": 831}
+SAMPLE={"time_s": 36194.375, "phase16": 39532, "raw_angle": 11392, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32639, "position": 44160, "speed": 24299}
+SAMPLE={"time_s": 36194.437, "phase16": 47816, "raw_angle": 11456, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32702, "position": 44224, "speed": 7319}
+SAMPLE={"time_s": 36194.5, "phase16": 56073, "raw_angle": 11683, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32765, "position": 44451, "speed": 11227}
+SAMPLE={"time_s": 36194.578, "phase16": 79, "raw_angle": 11828, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32838, "position": 44596, "speed": 2088}
+SAMPLE={"time_s": 36194.64, "phase16": 8913, "raw_angle": 12563, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32905, "position": 45331, "speed": 26031}
+SAMPLE={"time_s": 36194.703, "phase16": 17197, "raw_angle": 12653, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 32968, "position": 45421, "speed": 10948}
+SAMPLE={"time_s": 36194.765, "phase16": 25612, "raw_angle": 12757, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33032, "position": 45525, "speed": 127}
+SAMPLE={"time_s": 36194.828, "phase16": 34368, "raw_angle": 13357, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33099, "position": 46125, "speed": 23185}
+SAMPLE={"time_s": 36194.89, "phase16": 41550, "raw_angle": 13584, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33154, "position": 46352, "speed": 2729}
+SAMPLE={"time_s": 36194.953, "phase16": 49860, "raw_angle": 13701, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33217, "position": 46469, "speed": -2513}
+SAMPLE={"time_s": 36195.015, "phase16": 58367, "raw_angle": 13953, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33282, "position": 46721, "speed": 10855}
+SAMPLE={"time_s": 36195.093, "phase16": 1914, "raw_angle": 14322, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33352, "position": 47090, "speed": 10124}
+SAMPLE={"time_s": 36195.156, "phase16": 11063, "raw_angle": 14719, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33422, "position": 47487, "speed": 920}
+SAMPLE={"time_s": 36195.218, "phase16": 19058, "raw_angle": 15059, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33482, "position": 47827, "speed": 1196}
+SAMPLE={"time_s": 36195.281, "phase16": 28286, "raw_angle": 15094, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33553, "position": 47862, "speed": 124}
+SAMPLE={"time_s": 36195.359, "phase16": 37421, "raw_angle": 15961, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33623, "position": 48729, "speed": 26297}
+SAMPLE={"time_s": 36195.421, "phase16": 45797, "raw_angle": 16002, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33686, "position": 48770, "speed": 1644}
+SAMPLE={"time_s": 36195.484, "phase16": 55090, "raw_angle": 16136, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33757, "position": 48904, "speed": 2248}
+SAMPLE={"time_s": 36195.562, "phase16": 63282, "raw_angle": 135, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33820, "position": 49287, "speed": 4843}
+SAMPLE={"time_s": 36195.625, "phase16": 6528, "raw_angle": 644, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33887, "position": 49796, "speed": 21687}
+SAMPLE={"time_s": 36195.687, "phase16": 15205, "raw_angle": 883, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 33953, "position": 50035, "speed": -4844}
+SAMPLE={"time_s": 36195.765, "phase16": 23502, "raw_angle": 963, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34016, "position": 50115, "speed": 38}
+SAMPLE={"time_s": 36195.828, "phase16": 32677, "raw_angle": 1550, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34086, "position": 50702, "speed": -516}
+SAMPLE={"time_s": 36195.875, "phase16": 40344, "raw_angle": 1781, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34145, "position": 50933, "speed": 11851}
+SAMPLE={"time_s": 36195.953, "phase16": 48667, "raw_angle": 2173, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34208, "position": 51325, "speed": 3487}
+SAMPLE={"time_s": 36196.0, "phase16": 56938, "raw_angle": 2296, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34272, "position": 51448, "speed": -1031}
+SAMPLE={"time_s": 36196.078, "phase16": 643, "raw_angle": 2453, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34342, "position": 51605, "speed": 5699}
+SAMPLE={"time_s": 36196.14, "phase16": 9175, "raw_angle": 3073, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34407, "position": 52225, "speed": -5431}
+SAMPLE={"time_s": 36196.203, "phase16": 17538, "raw_angle": 3297, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34471, "position": 52449, "speed": 2367}
+SAMPLE={"time_s": 36196.281, "phase16": 26425, "raw_angle": 3765, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34539, "position": 52917, "speed": 16916}
+SAMPLE={"time_s": 36196.343, "phase16": 35377, "raw_angle": 3885, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34607, "position": 53037, "speed": 7708}
+SAMPLE={"time_s": 36196.406, "phase16": 43425, "raw_angle": 4247, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34668, "position": 53399, "speed": -233}
+SAMPLE={"time_s": 36196.468, "phase16": 49624, "raw_angle": 4464, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34728, "position": 53616, "speed": -2101}
+SAMPLE={"time_s": 36196.531, "phase16": 49624, "raw_angle": 4450, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 2, "elapsed_ms": 34787, "position": 53602, "speed": -414}
+DONE={"magic": 827216973, "abi": 1, "snapshot_seq": 1040, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 53600, "speed": -8, "iq": 0, "target": 9832400, "session": 1129270833, "seq": 7, "accepted": 7, "rejected": 0, "elapsed_ms": 34837, "capabilities": 12, "index": 2}
+ANCHOR={"index": 3, "raw_angle": 4447, "phase": 47836}
+START={"index": 3, "ehz": -2.0, "duration_ms": 10000, "ma": 150}
+SAMPLE={"time_s": 36198.406, "phase16": 47836, "raw_angle": 4446, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 36660, "position": 53598, "speed": 0}
+SAMPLE={"time_s": 36198.468, "phase16": 47836, "raw_angle": 4446, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 36730, "position": 53598, "speed": 0}
+SAMPLE={"time_s": 36198.531, "phase16": 47836, "raw_angle": 4446, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 36791, "position": 53598, "speed": 0}
+SAMPLE={"time_s": 36198.609, "phase16": 47836, "raw_angle": 4448, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 36860, "position": 53600, "speed": 25}
+SAMPLE={"time_s": 36198.671, "phase16": 47665, "raw_angle": 4449, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 36924, "position": 53601, "speed": 16}
+SAMPLE={"time_s": 36198.718, "phase16": 45534, "raw_angle": 4442, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 36992, "position": 53594, "speed": -214}
+SAMPLE={"time_s": 36198.796, "phase16": 41024, "raw_angle": 4414, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37060, "position": 53566, "speed": -630}
+SAMPLE={"time_s": 36198.859, "phase16": 34482, "raw_angle": 4049, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37124, "position": 53201, "speed": -9531}
+SAMPLE={"time_s": 36198.921, "phase16": 26313, "raw_angle": 4013, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37188, "position": 53165, "speed": -1516}
+SAMPLE={"time_s": 36198.984, "phase16": 17768, "raw_angle": 3336, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37253, "position": 52488, "speed": 2683}
+SAMPLE={"time_s": 36199.062, "phase16": 8553, "raw_angle": 3237, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37323, "position": 52389, "speed": -2860}
+SAMPLE={"time_s": 36199.14, "phase16": 64429, "raw_angle": 2712, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37397, "position": 51864, "speed": -14963}
+SAMPLE={"time_s": 36199.203, "phase16": 56591, "raw_angle": 2664, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37457, "position": 51816, "speed": -1031}
+SAMPLE={"time_s": 36199.25, "phase16": 47940, "raw_angle": 2159, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37523, "position": 51311, "speed": 5450}
+SAMPLE={"time_s": 36199.312, "phase16": 40273, "raw_angle": 2104, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37581, "position": 51256, "speed": 3179}
+SAMPLE={"time_s": 36199.375, "phase16": 32343, "raw_angle": 1889, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37642, "position": 51041, "speed": -10882}
+SAMPLE={"time_s": 36199.437, "phase16": 24413, "raw_angle": 1358, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37702, "position": 50510, "speed": -1663}
+SAMPLE={"time_s": 36199.515, "phase16": 15369, "raw_angle": 1018, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37771, "position": 50170, "speed": -14159}
+SAMPLE={"time_s": 36199.578, "phase16": 7046, "raw_angle": 914, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37835, "position": 50066, "speed": 1518}
+SAMPLE={"time_s": 36199.625, "phase16": 64954, "raw_angle": 778, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37893, "position": 49930, "speed": -4768}
+SAMPLE={"time_s": 36199.687, "phase16": 56263, "raw_angle": 46, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 37959, "position": 49198, "speed": 2329}
+SAMPLE={"time_s": 36199.765, "phase16": 47639, "raw_angle": 16304, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38025, "position": 49072, "speed": 1698}
+SAMPLE={"time_s": 36199.843, "phase16": 36996, "raw_angle": 15877, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38106, "position": 48645, "speed": -5166}
+SAMPLE={"time_s": 36199.906, "phase16": 29512, "raw_angle": 15857, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38163, "position": 48625, "speed": -1403}
+SAMPLE={"time_s": 36199.953, "phase16": 21424, "raw_angle": 15353, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38225, "position": 48121, "speed": -24950}
+SAMPLE={"time_s": 36200.031, "phase16": 12158, "raw_angle": 14864, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38296, "position": 47632, "speed": -4601}
+SAMPLE={"time_s": 36200.093, "phase16": 4896, "raw_angle": 14864, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38351, "position": 47632, "speed": -2470}
+SAMPLE={"time_s": 36200.156, "phase16": 62017, "raw_angle": 14273, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38416, "position": 47041, "speed": -22989}
+SAMPLE={"time_s": 36200.234, "phase16": 53078, "raw_angle": 14101, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38484, "position": 46869, "speed": -44}
+SAMPLE={"time_s": 36200.296, "phase16": 43995, "raw_angle": 13726, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38553, "position": 46494, "speed": -3498}
+SAMPLE={"time_s": 36200.359, "phase16": 35161, "raw_angle": 13655, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38620, "position": 46423, "speed": -2064}
+SAMPLE={"time_s": 36200.421, "phase16": 27126, "raw_angle": 13118, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38682, "position": 45886, "speed": 1628}
+SAMPLE={"time_s": 36200.484, "phase16": 19131, "raw_angle": 12855, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38743, "position": 45623, "speed": -5517}
+SAMPLE={"time_s": 36200.531, "phase16": 11030, "raw_angle": 12577, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38805, "position": 45345, "speed": -1268}
+SAMPLE={"time_s": 36200.609, "phase16": 2052, "raw_angle": 12294, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38873, "position": 45062, "speed": -12489}
+SAMPLE={"time_s": 36200.687, "phase16": 58872, "raw_angle": 12159, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 38939, "position": 44927, "speed": 267}
+SAMPLE={"time_s": 36200.75, "phase16": 49959, "raw_angle": 11490, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39008, "position": 44258, "speed": 4479}
+SAMPLE={"time_s": 36200.796, "phase16": 41780, "raw_angle": 11294, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39070, "position": 44062, "speed": -4964}
+SAMPLE={"time_s": 36200.859, "phase16": 34545, "raw_angle": 11106, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39125, "position": 43874, "speed": -7201}
+SAMPLE={"time_s": 36200.921, "phase16": 25986, "raw_angle": 10861, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39190, "position": 43629, "speed": -5528}
+SAMPLE={"time_s": 36201.0, "phase16": 17335, "raw_angle": 10369, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39256, "position": 43137, "speed": -6367}
+SAMPLE={"time_s": 36201.062, "phase16": 9261, "raw_angle": 10230, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39318, "position": 42998, "speed": -7139}
+SAMPLE={"time_s": 36201.125, "phase16": 1121, "raw_angle": 10042, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39380, "position": 42810, "speed": -8735}
+SAMPLE={"time_s": 36201.187, "phase16": 57823, "raw_angle": 9592, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39447, "position": 42360, "speed": -3085}
+SAMPLE={"time_s": 36201.265, "phase16": 47233, "raw_angle": 9102, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39528, "position": 41870, "speed": -16887}
+SAMPLE={"time_s": 36201.328, "phase16": 38962, "raw_angle": 9069, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39591, "position": 41837, "speed": 3494}
+SAMPLE={"time_s": 36201.39, "phase16": 30442, "raw_angle": 8821, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39656, "position": 41589, "speed": -10330}
+SAMPLE={"time_s": 36201.453, "phase16": 22709, "raw_angle": 8171, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39715, "position": 40939, "speed": 560}
+SAMPLE={"time_s": 36201.515, "phase16": 14438, "raw_angle": 8084, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39778, "position": 40852, "speed": -751}
+SAMPLE={"time_s": 36201.578, "phase16": 6246, "raw_angle": 7651, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39841, "position": 40419, "speed": -5750}
+SAMPLE={"time_s": 36201.64, "phase16": 63263, "raw_angle": 7646, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39906, "position": 40414, "speed": -1949}
+SAMPLE={"time_s": 36201.718, "phase16": 54756, "raw_angle": 7015, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 39971, "position": 39783, "speed": -26841}
+SAMPLE={"time_s": 36201.765, "phase16": 46472, "raw_angle": 6720, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40034, "position": 39488, "speed": -8372}
+SAMPLE={"time_s": 36201.828, "phase16": 38660, "raw_angle": 6713, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40094, "position": 39481, "speed": -1520}
+SAMPLE={"time_s": 36201.89, "phase16": 31648, "raw_angle": 6476, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40147, "position": 39244, "speed": -13532}
+SAMPLE={"time_s": 36201.937, "phase16": 23535, "raw_angle": 5977, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40209, "position": 38745, "speed": -529}
+SAMPLE={"time_s": 36202.015, "phase16": 14648, "raw_angle": 5636, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40277, "position": 38404, "speed": -15247}
+SAMPLE={"time_s": 36202.093, "phase16": 5499, "raw_angle": 5542, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40347, "position": 38310, "speed": 513}
+SAMPLE={"time_s": 36202.14, "phase16": 62869, "raw_angle": 5373, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40409, "position": 38141, "speed": -2237}
+SAMPLE={"time_s": 36202.218, "phase16": 54127, "raw_angle": 4686, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40476, "position": 37454, "speed": 2078}
+SAMPLE={"time_s": 36202.281, "phase16": 45398, "raw_angle": 4602, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40542, "position": 37370, "speed": -708}
+SAMPLE={"time_s": 36202.343, "phase16": 36629, "raw_angle": 4244, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40609, "position": 37012, "speed": -3304}
+SAMPLE={"time_s": 36202.406, "phase16": 28175, "raw_angle": 3979, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40674, "position": 36747, "speed": -11773}
+SAMPLE={"time_s": 36202.484, "phase16": 19091, "raw_angle": 3581, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40743, "position": 36349, "speed": -3665}
+SAMPLE={"time_s": 36202.546, "phase16": 10349, "raw_angle": 3374, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40810, "position": 36142, "speed": -3150}
+SAMPLE={"time_s": 36202.625, "phase16": 964, "raw_angle": 3060, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40881, "position": 35828, "speed": 231}
+SAMPLE={"time_s": 36202.671, "phase16": 58230, "raw_angle": 2421, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 40944, "position": 35189, "speed": -12001}
+SAMPLE={"time_s": 36202.75, "phase16": 49985, "raw_angle": 2296, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41007, "position": 35064, "speed": 99}
+SAMPLE={"time_s": 36202.812, "phase16": 41033, "raw_angle": 2176, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41076, "position": 34944, "speed": -4108}
+SAMPLE={"time_s": 36202.875, "phase16": 32133, "raw_angle": 1831, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41143, "position": 34599, "speed": -2888}
+SAMPLE={"time_s": 36202.937, "phase16": 24164, "raw_angle": 1295, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41204, "position": 34063, "speed": 2374}
+SAMPLE={"time_s": 36203.015, "phase16": 14832, "raw_angle": 1084, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41275, "position": 33852, "speed": -10937}
+SAMPLE={"time_s": 36203.093, "phase16": 5342, "raw_angle": 898, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41348, "position": 33666, "speed": 3199}
+SAMPLE={"time_s": 36203.156, "phase16": 62044, "raw_angle": 420, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41415, "position": 33188, "speed": -16083}
+SAMPLE={"time_s": 36203.218, "phase16": 53380, "raw_angle": 22, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41481, "position": 32790, "speed": -4275}
+SAMPLE={"time_s": 36203.281, "phase16": 44664, "raw_angle": 16253, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41548, "position": 32637, "speed": -486}
+SAMPLE={"time_s": 36203.359, "phase16": 36498, "raw_angle": 15959, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41610, "position": 32343, "speed": 6122}
+SAMPLE={"time_s": 36203.406, "phase16": 27388, "raw_angle": 15795, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41680, "position": 32179, "speed": -2108}
+SAMPLE={"time_s": 36203.484, "phase16": 18449, "raw_angle": 15114, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41748, "position": 31498, "speed": 9200}
+SAMPLE={"time_s": 36203.546, "phase16": 10126, "raw_angle": 14909, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41811, "position": 31293, "speed": -1542}
+SAMPLE={"time_s": 36203.609, "phase16": 1331, "raw_angle": 14850, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41879, "position": 31234, "speed": -1800}
+SAMPLE={"time_s": 36203.687, "phase16": 57771, "raw_angle": 14149, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 41948, "position": 30533, "speed": 833}
+SAMPLE={"time_s": 36203.75, "phase16": 48530, "raw_angle": 13831, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42018, "position": 30215, "speed": -13479}
+SAMPLE={"time_s": 36203.828, "phase16": 40128, "raw_angle": 13718, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42082, "position": 30102, "speed": 477}
+SAMPLE={"time_s": 36203.875, "phase16": 31714, "raw_angle": 13410, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42147, "position": 29794, "speed": -7478}
+SAMPLE={"time_s": 36203.953, "phase16": 23233, "raw_angle": 13075, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42211, "position": 29459, "speed": -4734}
+SAMPLE={"time_s": 36204.0, "phase16": 15946, "raw_angle": 12643, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42267, "position": 29027, "speed": -4775}
+SAMPLE={"time_s": 36204.062, "phase16": 7505, "raw_angle": 12557, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42331, "position": 28941, "speed": -693}
+SAMPLE={"time_s": 36204.14, "phase16": 64298, "raw_angle": 12183, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42398, "position": 28567, "speed": 417}
+SAMPLE={"time_s": 36204.203, "phase16": 55516, "raw_angle": 11991, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42465, "position": 28375, "speed": -10485}
+SAMPLE={"time_s": 36204.265, "phase16": 46813, "raw_angle": 11563, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42531, "position": 27947, "speed": 2181}
+SAMPLE={"time_s": 36204.343, "phase16": 37953, "raw_angle": 11269, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42599, "position": 27653, "speed": -2164}
+SAMPLE={"time_s": 36204.406, "phase16": 29092, "raw_angle": 10924, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42667, "position": 27308, "speed": -13744}
+SAMPLE={"time_s": 36204.468, "phase16": 20874, "raw_angle": 10423, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42729, "position": 26807, "speed": -1516}
+SAMPLE={"time_s": 36204.531, "phase16": 12263, "raw_angle": 10387, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42795, "position": 26771, "speed": -640}
+SAMPLE={"time_s": 36204.609, "phase16": 2799, "raw_angle": 10032, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42867, "position": 26416, "speed": 1280}
+SAMPLE={"time_s": 36204.671, "phase16": 59160, "raw_angle": 9656, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 42937, "position": 26040, "speed": -17976}
+SAMPLE={"time_s": 36204.75, "phase16": 49513, "raw_angle": 9177, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43011, "position": 25561, "speed": -2187}
+SAMPLE={"time_s": 36204.812, "phase16": 40967, "raw_angle": 9062, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43076, "position": 25446, "speed": 64}
+SAMPLE={"time_s": 36204.875, "phase16": 32172, "raw_angle": 9002, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43143, "position": 25386, "speed": -1463}
+SAMPLE={"time_s": 36204.937, "phase16": 24413, "raw_angle": 8075, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43202, "position": 24459, "speed": -14056}
+SAMPLE={"time_s": 36205.0, "phase16": 16024, "raw_angle": 8105, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43266, "position": 24489, "speed": 2583}
+SAMPLE={"time_s": 36205.062, "phase16": 7727, "raw_angle": 7670, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43330, "position": 24054, "speed": -15604}
+SAMPLE={"time_s": 36205.125, "phase16": 427, "raw_angle": 7689, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43385, "position": 24073, "speed": -1440}
+SAMPLE={"time_s": 36205.187, "phase16": 56591, "raw_angle": 7467, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43457, "position": 23851, "speed": -11825}
+SAMPLE={"time_s": 36205.265, "phase16": 47416, "raw_angle": 6799, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43527, "position": 23183, "speed": -9394}
+SAMPLE={"time_s": 36205.343, "phase16": 38307, "raw_angle": 6708, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43596, "position": 23092, "speed": -1546}
+SAMPLE={"time_s": 36205.39, "phase16": 30233, "raw_angle": 6218, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43658, "position": 22602, "speed": -21541}
+SAMPLE={"time_s": 36205.468, "phase16": 22185, "raw_angle": 5970, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43719, "position": 22354, "speed": -1222}
+SAMPLE={"time_s": 36205.515, "phase16": 14019, "raw_angle": 5542, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43782, "position": 21926, "speed": -15886}
+SAMPLE={"time_s": 36205.578, "phase16": 5735, "raw_angle": 5556, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43845, "position": 21940, "speed": 684}
+SAMPLE={"time_s": 36205.656, "phase16": 62843, "raw_angle": 5373, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43909, "position": 21757, "speed": -2258}
+SAMPLE={"time_s": 36205.718, "phase16": 54101, "raw_angle": 4687, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 43976, "position": 21071, "speed": 2533}
+SAMPLE={"time_s": 36205.781, "phase16": 44821, "raw_angle": 4599, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44047, "position": 20983, "speed": -1112}
+SAMPLE={"time_s": 36205.843, "phase16": 35685, "raw_angle": 4232, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44116, "position": 20616, "speed": -2435}
+SAMPLE={"time_s": 36205.921, "phase16": 27506, "raw_angle": 3945, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44179, "position": 20329, "speed": -12188}
+SAMPLE={"time_s": 36205.984, "phase16": 18947, "raw_angle": 3596, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44244, "position": 19980, "speed": -3658}
+SAMPLE={"time_s": 36206.046, "phase16": 10126, "raw_angle": 3232, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44311, "position": 19616, "speed": -724}
+SAMPLE={"time_s": 36206.109, "phase16": 1384, "raw_angle": 3091, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44378, "position": 19475, "speed": -8556}
+SAMPLE={"time_s": 36206.187, "phase16": 58426, "raw_angle": 2667, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44443, "position": 19051, "speed": -1873}
+SAMPLE={"time_s": 36206.25, "phase16": 49369, "raw_angle": 2126, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44512, "position": 18510, "speed": -24646}
+SAMPLE={"time_s": 36206.312, "phase16": 40928, "raw_angle": 2017, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44576, "position": 18401, "speed": -7615}
+SAMPLE={"time_s": 36206.39, "phase16": 32290, "raw_angle": 1694, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44642, "position": 18078, "speed": -15358}
+SAMPLE={"time_s": 36206.437, "phase16": 24478, "raw_angle": 1439, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44702, "position": 17823, "speed": -763}
+SAMPLE={"time_s": 36206.515, "phase16": 15893, "raw_angle": 909, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44767, "position": 17293, "speed": -5704}
+SAMPLE={"time_s": 36206.562, "phase16": 6915, "raw_angle": 897, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44836, "position": 17281, "speed": -633}
+SAMPLE={"time_s": 36206.625, "phase16": 64036, "raw_angle": 825, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44900, "position": 17209, "speed": -2307}
+SAMPLE={"time_s": 36206.703, "phase16": 55529, "raw_angle": 0, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 44965, "position": 16384, "speed": 5880}
+SAMPLE={"time_s": 36206.765, "phase16": 47272, "raw_angle": 16299, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45028, "position": 16299, "speed": 2585}
+SAMPLE={"time_s": 36206.828, "phase16": 38438, "raw_angle": 15936, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45095, "position": 15936, "speed": 537}
+SAMPLE={"time_s": 36206.906, "phase16": 29367, "raw_angle": 15862, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45165, "position": 15862, "speed": -734}
+SAMPLE={"time_s": 36206.984, "phase16": 19288, "raw_angle": 14844, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45241, "position": 14844, "speed": -26040}
+SAMPLE={"time_s": 36207.046, "phase16": 9916, "raw_angle": 14915, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45313, "position": 14915, "speed": -1988}
+SAMPLE={"time_s": 36207.125, "phase16": 453, "raw_angle": 14835, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45385, "position": 14835, "speed": -2205}
+SAMPLE={"time_s": 36207.187, "phase16": 57771, "raw_angle": 14152, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45448, "position": 14152, "speed": 1596}
+SAMPLE={"time_s": 36207.25, "phase16": 48989, "raw_angle": 13873, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45515, "position": 13873, "speed": -12618}
+SAMPLE={"time_s": 36207.312, "phase16": 40495, "raw_angle": 13725, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45580, "position": 13725, "speed": 1253}
+SAMPLE={"time_s": 36207.39, "phase16": 31098, "raw_angle": 13329, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45651, "position": 13329, "speed": -11150}
+SAMPLE={"time_s": 36207.453, "phase16": 22499, "raw_angle": 13035, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45717, "position": 13035, "speed": -4824}
+SAMPLE={"time_s": 36207.515, "phase16": 13547, "raw_angle": 12579, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45785, "position": 12579, "speed": -3593}
+SAMPLE={"time_s": 36207.593, "phase16": 4726, "raw_angle": 12511, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45853, "position": 12511, "speed": -2336}
+SAMPLE={"time_s": 36207.656, "phase16": 61808, "raw_angle": 12155, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45917, "position": 12155, "speed": -3389}
+SAMPLE={"time_s": 36207.718, "phase16": 53563, "raw_angle": 11573, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 45980, "position": 11573, "speed": -26427}
+SAMPLE={"time_s": 36207.781, "phase16": 45031, "raw_angle": 11504, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46045, "position": 11504, "speed": -4128}
+SAMPLE={"time_s": 36207.843, "phase16": 36000, "raw_angle": 11208, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46114, "position": 11208, "speed": -7528}
+SAMPLE={"time_s": 36207.921, "phase16": 27270, "raw_angle": 10930, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46181, "position": 10930, "speed": -1951}
+SAMPLE={"time_s": 36207.984, "phase16": 18384, "raw_angle": 10447, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46248, "position": 10447, "speed": 989}
+SAMPLE={"time_s": 36208.062, "phase16": 9379, "raw_angle": 10258, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46317, "position": 10258, "speed": -5544}
+SAMPLE={"time_s": 36208.14, "phase16": 64298, "raw_angle": 9743, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46398, "position": 9743, "speed": -15389}
+SAMPLE={"time_s": 36208.203, "phase16": 56211, "raw_angle": 9505, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46460, "position": 9505, "speed": -6358}
+SAMPLE={"time_s": 36208.25, "phase16": 48727, "raw_angle": 9330, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46517, "position": 9330, "speed": -5646}
+SAMPLE={"time_s": 36208.328, "phase16": 44559, "raw_angle": 9078, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46582, "position": 9078, "speed": 3459}
+SAMPLE={"time_s": 36208.39, "phase16": 44559, "raw_angle": 9071, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 3, "elapsed_ms": 46648, "position": 9071, "speed": -476}
+DONE={"magic": 827216973, "abi": 1, "snapshot_seq": 1380, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 9073, "speed": -74, "iq": 0, "target": -9832400, "session": 1129270833, "seq": 9, "accepted": 9, "rejected": 0, "elapsed_ms": 46700, "capabilities": 12, "index": 3}
+FINAL={"motion": {"magic": 827216973, "abi": 1, "snapshot_seq": 1382, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 9074, "speed": 0, "iq": 0, "target": -9832400, "session": 1129270833, "seq": 9, "accepted": 9, "rejected": 0, "elapsed_ms": 47798, "capabilities": 12}, "encoderless": {"magic": 827084879, "abi": 1, "generation": 1382, "state": 2, "fault": 0, "qualified": 1, "polarity": 1, "order_packed": 131328, "counter": 199996, "phase": 44559, "electrical_mhz": -2000, "target_ma": 150, "probe_stage": 6, "peak_ma": 55, "primary_min_ma": 42, "primary_max_ma": 47}, "matrix": [37, -25, -18, -47, 23, 20, -36, 52, -20, 12, -43, 27, -27, -19, 43, 10, 24, -42], "mechanical_feedback": false, "peak_ma_source": "probe"}
+BOARD=[1, 0, 4, 0, 957878, 47855978, 3208, 775, 1512, 3250, 7986, 0, 5, 3594, 3606, 0]
+cadence=[56253, 957294, 3594, 3606, 3208, 3037, 1696, 0, 65537]
+motion_adc_trip=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+motion_board_first_fault=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+motion_pwm_callback_fault=[0]
+motion_voltage_residual_events=[9]
+CONTROL_FINAL=[44559, 6, -1, 54, 2, 893, 890, 910, false]
+HIGHZ=true
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.23.0
+      -------------------------------------------------------------------
+
+ST-LINK SN  : <redacted>
+ST-LINK FW  : V2J29S7
+Board       : --
+Voltage     : 3.22V
+SWD freq    : 100 KHz
+Connect mode: Normal
+Reset mode  : Software reset
+Device ID   : 0x410
+Revision ID : Rev X
+Device name : STM32F101/F102/F103 Medium-density
+NVM size    : 128 KBytes
+Device type : MCU
+Device CPU  : Cortex-M3
+BL Version  : --
+
+
+MCU Reset
+
+Software reset is performed

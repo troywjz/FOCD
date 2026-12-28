@@ -11,8 +11,10 @@
 #define ENCODERLESS_TICK_HZ 20000U
 #define ENCODERLESS_PROBE_TICKS 1440U
 #define ENCODERLESS_MAX_ELECTRICAL_MHZ 2000
-#define ENCODERLESS_MAX_DRIVE_MA 100U
-#define ENCODERLESS_MAX_DURATION_MS 3000U
+#define ENCODERLESS_MAX_DRIVE_MA 180U
+#define ENCODERLESS_MAX_ALIGN_MA 180U
+#define ENCODERLESS_MAX_VOLTAGE_MV 400U
+#define ENCODERLESS_MAX_DURATION_MS 30000U
 
 typedef enum { ENCODERLESS_IDLE=0, ENCODERLESS_PROBING, ENCODERLESS_QUALIFIED,
   ENCODERLESS_ROTATING, ENCODERLESS_DONE, ENCODERLESS_FAULT, ENCODERLESS_ALIGNING=6 } EncoderlessState;
@@ -23,7 +25,8 @@ typedef enum { ENCODERLESS_FAULT_NONE=0, ENCODERLESS_FAULT_LOW_SIGNAL,
   ENCODERLESS_FAULT_CANCELLED } EncoderlessFault;
 typedef struct { uint16_t phase; int32_t id_ref_ma; int32_t vd_mv;
   bool active, done, voltage_mode; } EncoderlessCommand;
-/* Exactly 16 words / 64 bytes, stable SWD snapshot schema. */
+/* Exactly 16 words / 64 bytes, stable SWD snapshot schema.
+ * peak_ma/primary_min_ma/primary_max_ma retain the last probe statistics. */
 typedef struct {
   uint32_t magic, abi, generation, state, fault, qualified;
   int32_t polarity; uint32_t order_packed, counter; int32_t phase, electrical_mhz;
@@ -35,6 +38,8 @@ typedef struct {
   uint32_t counter; uint16_t probe_voltage_mv; uint8_t probe_stage;
   int32_t probe_sum[6][3]; int32_t matrix[18]; /* 20 samples * <=150 mA. */
   int32_t electrical_mhz; uint32_t target_ma, duration_ticks;
+  /* Voltage rotation is explicit; target_ma remains zero in this mode. */
+  bool voltage_rotate;
   uint32_t align_ticks, ramp_ticks, stop_ticks; uint32_t phase_accum;
   /* Exact DDS increments. The ramp increment starts at factor 1 and advances
    * by factor 2; the constant increment is the factor 2*ramp_ticks value. */
@@ -49,6 +54,7 @@ void Encoderless_Init(Encoderless *e);
 bool Encoderless_StartProbe(Encoderless *e, uint16_t voltage_mv);
 bool Encoderless_ProbeStep(Encoderless *e, const int32_t raw_ma[3], EncoderlessCommand *out);
 bool Encoderless_StartRotate(Encoderless *e, int32_t electrical_mhz, uint16_t drive_ma, uint32_t duration_ms);
+bool Encoderless_StartVoltageRotate(Encoderless *e, int32_t electrical_mhz, uint16_t voltage_mv, uint32_t duration_ms);
 bool Encoderless_RotateStep(Encoderless *e, EncoderlessCommand *out);
 bool Encoderless_StartAlign(Encoderless *e, uint16_t phase, uint16_t drive_ma, uint32_t duration_ms);
 bool Encoderless_AlignStep(Encoderless *e, EncoderlessCommand *out);

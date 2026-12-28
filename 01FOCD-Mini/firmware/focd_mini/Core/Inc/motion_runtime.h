@@ -5,6 +5,9 @@
 #include "mini_spi.h"
 #include "motion_music.h"
 #include "encoderless.h"
+#define MOTION_WEAK_MAX_DELTA_COUNT 64U
+#define MOTION_WEAK_SPEED_FILTER_DIVIDER 8
+#define MOTION_WEAK_SPEED_INTEGRAL_SHIFT 3U
 
 /* Frame-driven integration kernel, no peripheral handles or enable writes.
  * Call once per fresh 50 us ADC/SSI frame. The caller must shut the bridge
@@ -18,6 +21,10 @@ typedef struct {
   bool calibration_valid;
   bool encoderless; /* Commanded electrical frame; mechanical feedback unavailable. */
   bool sensor_tracking; /* Validate and report SSI while retaining electrical-frame control. */
+  uint8_t control_divider; /* 0/1: 20 kHz; 2: FOC 10 kHz, ADC guards/STOP 20 kHz. */
+  uint16_t operating_zero[3]; /* PWM-active current zeros; cfg.adc remains the Hi-Z set. */
+  bool operating_zero_valid;
+  bool allow_weak_magnet; /* Explicit bounded bench mode; CRC/lost-track/jump gates remain. */
 } RuntimeConfig;
 typedef struct {
   uint32_t seq, time_us;
@@ -25,18 +32,37 @@ typedef struct {
   uint8_t ssi[3];
   bool fresh, driver_ok, calibration_valid;
   bool ssi_idle_high; /* Board observed deselected MISO high before this frame. */
+  bool pwm_active; /* Physical state captured with ADC; consumed after frame validation. */
+  bool ssi_updated; /* Divider 2: odd ADC sequence has a new SSI transfer. */
 } RuntimeInput;
 typedef struct {
   MiniFocOutput foc;
   int32_t position, speed, iq_ref_ma;
   bool valid, prime; /* Prime requests a neutral arm-only slot, no compare apply. */
 } RuntimeOutput;
+/* First ADC rejection, magic 0x4d415452 published last; init clears it.
+ * Currents/limits are mA, bus is mV, time is the runtime's relative us.
+ * raw[] keeps ADC order; current_ma[] uses the effective phase mapping. */
+typedef enum { MOTION_ADC_TRIP_CONVERT=1, MOTION_ADC_TRIP_PHASE=2,
+               MOTION_ADC_TRIP_RESIDUAL=3, MOTION_ADC_TRIP_BUS=4 } MotionAdcTripReason;
+typedef struct {
+  uint32_t magic, reason, seq, time_us;
+  uint32_t raw[4];
+  int32_t current_ma[3], residual_ma;
+  uint32_t bus_mv, phase_limit, residual_limit, motor_mode;
+} MotionAdcTrip;
+extern volatile MotionAdcTrip motion_adc_trip;
+/* Number of isolated residual samples replaced by neutral voltage frames. */
+extern volatile uint32_t motion_voltage_residual_events;
+extern volatile uint32_t motion_weak_magnet_frames;
 typedef struct {
   RuntimeConfig cfg;
   MiniAdcPrepared adc_prepared;
+  MiniAdcPrepared operating_adc_prepared;
   MotorMotion motor;
   MotionMailbox mailbox;
   MiniFoc foc;
+  MiniFocOutput held_output;
   MotionMusic music;
   Encoderless electrical;
   volatile MotionMusicUpload *music_upload;
@@ -46,10 +72,12 @@ typedef struct {
   MiniAdcResult adc_fault;
   MiniFocResult foc_fault;
   uint32_t previous_us, previous_seq, elapsed_ms, frames;
+  uint32_t control_seq;
   int32_t speed_q8;
   uint16_t previous_angle, speed_angle, previous_raw_angle, music_anchor, music_saturated;
-  uint8_t last_sensor_mg;
+  uint8_t last_sensor_mg, voltage_residual_streak;
   bool seen, foc_active, music_started, electrical_started, prime_pending, slow_started;
+  bool held_valid;
   bool music_prepare_in_main;
   volatile uint32_t music_prepare_fault;
 } MotionRuntime;

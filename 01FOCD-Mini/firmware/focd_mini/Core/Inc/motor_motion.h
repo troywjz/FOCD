@@ -4,10 +4,12 @@
 #include <stdint.h>
 
 /* 1 kHz outer loop. Mechanical position and velocity use 16384 counts/turn.
- * Output is q-axis current in mA for the existing 20 kHz current controller.
+ * Output is q-axis current in mA for mechanical modes. Electrical modes own
+ * their d-axis/voltage reference in the 20 kHz runtime (mode 10 uses mV).
  * Pure control policy: no RAM transport, peripheral access, or output enable. */
 typedef enum { MOT_DISABLED, MOT_CURRENT, MOT_VELOCITY, MOT_POSITION, MOT_RELATIVE, MOT_MUSIC,
-               MOT_OPENLOOP, MOT_STATOR_MUSIC, MOT_CURRENT_PROBE, MOT_ALIGN=9 } MotionMode;
+               MOT_OPENLOOP, MOT_STATOR_MUSIC, MOT_CURRENT_PROBE, MOT_ALIGN=9,
+               MOT_VOLTAGE_OPENLOOP=10 } MotionMode;
 enum { MOTION_MUSIC_MAX_MS=600000U };
 typedef enum { MOT_OK, MOT_CONFIG, MOT_ORDER, MOT_FEEDBACK, MOT_EXPIRED, MOT_TIMING,
                MOT_RANGE, MOT_TRACKING } MotionFault;
@@ -20,7 +22,7 @@ typedef struct {
 typedef struct {
   uint32_t seq;
   MotionMode mode;
-  int32_t target; /* mA, counts/s, absolute counts, or relative counts by mode */
+  int32_t target; /* mA/counts/s/counts by mode. Mode 10: signed ((mV<<16)|electrical_mHz). */
   uint32_t duration_ms;
 } MotionCommand;
 typedef struct {
@@ -39,6 +41,7 @@ typedef struct {
   int32_t target, velocity, iq;
   int64_t integral_q12, speed_fraction, current_fraction;
   bool seen, running, electrical_qualified;
+  uint8_t speed_integral_shift; /* Internal gain refinement: Ki / 2^shift; default 0. */
 } MotorMotion;
 MotionFault MotorMotion_Init(MotorMotion *m, const MotionConfig *cfg);
 MotionFault MotorMotion_Command(MotorMotion *m, uint32_t now, const MotionCommand *cmd,
