@@ -22,6 +22,9 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "bench_safety.h"
+#ifdef FOCD_CPU_BENCH
+#include "logic_bench_runner.h"
+#endif
 #ifdef FOCD_MOTION
 #include "motion_board.h"
 #endif
@@ -134,6 +137,13 @@ int main(void)
   MX_CAN_Init();
   MX_SPI1_Init();
   MX_TIM1_Init();
+#ifdef FOCD_CPU_BENCH
+  /* Physically disconnect TIM1 alternate functions during logic diagnostics. */
+  Drive_ForceOff();
+  GPIO_InitTypeDef logic_low={.Pin=PWM_UH_Pin|PWM_VH_Pin|PWM_WH_Pin,
+    .Mode=GPIO_MODE_OUTPUT_PP,.Pull=GPIO_NOPULL,.Speed=GPIO_SPEED_FREQ_LOW};
+  HAL_GPIO_Init(GPIOA,&logic_low);
+#endif
   MX_USART1_UART_Init();
   MX_IWDG_Init();
   /* USER CODE BEGIN 2 */
@@ -152,7 +162,10 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-#ifdef FOCD_MOTION
+#if defined(FOCD_CPU_BENCH)
+    BenchSafety_Poll(&hiwdg, HAL_GetTick());
+    LogicBench_Poll(HAL_GetTick());
+#elif defined(FOCD_MOTION)
     MotionBoard_Poll(&hiwdg, HAL_GetTick());
     if(!MotionBoard_OwnsControl())BenchSafety_Poll(&hiwdg, HAL_GetTick());
 #else

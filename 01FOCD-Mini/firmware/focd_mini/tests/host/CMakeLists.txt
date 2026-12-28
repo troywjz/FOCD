@@ -45,6 +45,7 @@ set(motion_core ../../Core/Src/motion_runtime.c ../../Core/Src/motion_mailbox.c
     ../../Core/Src/motion_music.c ../../Core/Src/mini_score.c ../../Core/Src/mini_tone.c ../../Core/Src/encoderless.c)
 mini_host_test(encoderless_runtime ${motion_core} rl_plant.c)
 mini_host_test(sensored_tracking ${motion_core})
+mini_host_test(motion_cpu_bench ${motion_core})
 if(NOT MSVC)
     target_link_libraries(test_encoderless_runtime PRIVATE m)
 endif()
