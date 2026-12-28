@@ -1,13 +1,16 @@
 # 常规 BLDC 运动控制
 
+> 当前状态更新：本轮已完成首发故障、主循环音乐生产者和逻辑供电时序诊断开发，详见 [逻辑供电推进记录](logic_power_progress.md)。远端电脑于本轮后段离线，板上最后确认的镜像为保持关断的 `logic_timing_final7`，最新正常待机候选尚未恢复。下面的 `logic_dma_v11` 记录属于较早停止点。四声部完整 IRQ 时序仍有待复测项，后续逻辑测试无需接电池，先恢复远端在线即可继续。
+
+
 ## 当前实板停止点与候选修复
 
-用户已通知离场并将供电切为电池断开、ST-LINK 3.3 V 供逻辑。此后停止板端访问与出力测试，继续离线开发；旋转、电角零点和声音验收需恢复电池供电后进行。板端最后写入的版本是 `sensor_v10`，SHA256 `e5e20087a39a36332b46bb097784de8adc0995d6d014c6fd41d6b9f4f78c1911`，它仍含下述母线读取故障。后续 DMA 修复候选尚未上板。
+用户已通知离场并将供电切为电池断开、ST-LINK 3.3 V 供逻辑。先完成离线修复，随后核对参考电压 3.188 V、MCU 运行及默认关断，再烧录 DMA 修正版 `logic_dma_v11`；写入与整段 Flash 读回通过。旋转、电角零点和声音验收等待恢复电池供电。早期 `sensor_v10`（SHA256 `e5e20087a39a36332b46bb097784de8adc0995d6d014c6fd41d6b9f4f78c1911`）的母线旧数据故障记录保留如下。
 
 - 本轮连接实测探针参考电压约 3.215 V，IDCODE=20036410，Flash 容量字低半字=0080，OBR=03FFFFFC、WRPR=FFFFFFFF。读取时 CPU 运行；这些值与用户提供的 STM32F103TBU6 丝印记录分别保留。
 - 六方向探测曾在第 21 个快环样本处触发预装载截止保护，最长已记录 ISR 为 3156 个时钟，回调拒绝点约 3102 个时钟，预算约 3027 个时钟。该次峰值相电流 40 mA；完整响应矩阵未形成，相映射未准入。随后改变 SRAM 布局的版本仍待完整出力复测。
 - 带 SSI 的高阻准备收到角度 9634，约 20 个运行帧后因母线读数 15600 mV 触发 board fault 18；报告中的 ADC 原始值为 1512。停止后直接读取 ADC_DR=781，按当时 VDDA=3250 mV 和 13:1 分压折算为约 8058 mV。ADC1 常规序列仍为通道 3；这组证据与共享 EOC 标志引入旧 DR 数据的代码路径一致。
-- 最后一次实板读回为 DRV_OFF 高、低边输入低、TIM1 CEN/MOE/CCER 关闭、CCR1–3 为零；选项字节未改动。上述关断读回发生在用户换电源之前。
+- 最新烧录后的读回仍为 DRV_OFF 高、低边输入低、TIM1 CEN/MOE/CCER 关闭、CCR1–3 为零；选项字节保持原值。7160 字节 SRAM 控制代码与镜像逐字节一致，SHA256 为 `c86bf22efa1623b979621e3b16db9aed7c9421f4e5feb1a50f1e39411e002c65`。间隔 2 秒的快照代数 2→4、DHCSR=01010000，未观察到复位或暂停；安装记录全零、能力位 0、驱动准备及出力命令数量均为零。供电来源沿用用户说明，本次探针参考电压约 3.183 V，未重新采样 VBAT。
 
 ST [RM0008 §11.12.1，第 237 页](https://www.st.com/resource/en/reference_manual/rm0008-stm32f101xx-stm32f102xx-stm32f103xx-advanced-arm-based-32-bit-mcus-stmicroelectronics.pdf#page=237) 定义 EOC 为常规或注入组转换结束；它缺少单独的母线完成语义。[§11.8，第 227 页](https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=227) 规定 ADC DMA 请求来自常规转换，DMA1 通道映射见 [图 50／表 78，第 281–282 页](https://www.st.com/resource/en/reference_manual/rm0008-stm32f103xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=281)。候选修复使用通道 1 的单次传输完成状态作为新母线数据的来源；保留母线范围与 2 ms 新鲜度检查。SPI 使用通道 2/3。
 
@@ -15,7 +18,26 @@ ST [RM0008 §11.12.1，第 237 页](https://www.st.com/resource/en/reference_man
 
 离线标定工具排除启动、空闲和电流收尾阶段；正反扫描用展开后的相位判断方向，默认斜率容差为 5%，覆盖用户标称 7 极对与相邻 6/8 极对的区分测试。SRAM 代码和分支布局的优化保留每帧完整 GPIO/TIM 配置核对、电流限制与既定截止；离线审查同时核对 SRAM 加载地址、启动复制范围、关键函数位置及栈/堆预留。
 
-最新完整 Flower Dance 联合模型仍消费 2441/2441 个保留事件，四声部编配省略 48 个起音，模拟 5626260 个控制帧后回到 idle／DONE、故障为零、模型输出关闭。使用按字节增加延迟的 SWD 传输模型；实际转动、音色、音量、温升和 20 kHz 执行时间继续实板验收。原始板测及模型结果在本地忽略目录 `build/board_validation_uszajwwr`。
+最新完整 Flower Dance 联合模型仍消费 2441/2441 个保留事件，四声部编配省略 48 个起音，模拟 5626260 个控制帧后回到 idle／DONE、故障为零、模型输出关闭。使用按字节增加延迟的 SWD 传输模型；实际转动、音色、音量、温升和 20 kHz 执行时间继续实板验收。原台架工作树的 `build/board_validation_uszajwwr` 保存原始命令、结果和 `logic_dma_v11_flash_and_idle.json`，独立工作树的 `build/resume_candidate/evidence` 保存本轮副本与模型摘要。
+
+DMA 修复候选已在独立工作树完成 67 组回归、26 个 Debug/Release 镜像构建、默认隔离及 SRAM 复制布局检查。Release BIN 为 42264 字节，SHA256 `2442636f8f8e91c72bba2af9fd1117bf6f3ed961756aced83cdf5f84cc3c9c87`；仍保留 `commissioned=false`，已烧录并完成上述待机检查，2S 运行待验收。构建证据目录为独立工作树的 `build/offline_9vf0m1kt`。原工作区发生并发分支切换后，完整改动从保存的 WIP 快照恢复到该独立工作树，原目录分支保持原样。
+
+### 带编码器采集入口
+
+`encoderless_control.py` 新增 `prepare-sensor`、`sensor-status` 和 `calibrate`。前两项分别请求 MOC1 高阻校零、读取同一代快照中的 SSI 观测值。标定要求实时能力位为 12、无故障、已有六方向相映射通过，再按相同 session 和递增 seq 执行 2 秒相位零保持、正 2 Hz 电角扫描 3 秒、负 2 Hz 电角扫描 3 秒。默认参考电流为 20 mA，通过 `--cal-ma` 指定；固定时限和扫描频率集中在工具模块常量中。每段结束及异常路径均执行 STOP，读回空闲状态和故障字段。
+
+以下命令在候选包目录中仅作本地校验，保留 `--check-files` 时不会打开探针或创建采集文件：
+
+```powershell
+python -B encoderless_control.py manifest.json prepare-sensor --check-files
+python -B encoderless_control.py manifest.json sensor-status --check-files
+python -B encoderless_control.py manifest.json probe --drive --voltage-mv 150 --check-files
+python -B encoderless_control.py manifest.json calibrate --drive --cal-ma 20 --poles 7 --output calibration_run.jsonl --check-files
+```
+
+实际采集须在电池供电和前述板级条件恢复后进行；按准备、状态检查、单次 probe、calibrate 的顺序调用对应操作。`calibrate` 使用已有相映射，三段命令各有 MCU 时限；发生故障时保留数据并结束该次采集。输出 JSONL 使用独占创建，连接前先写镜像 SHA256 与参数；随后逐条刷新原始样本、相映射矩阵、异常和停止读回。
+
+记录可用 `python -B sensored_calibration.py calibration_run.jsonl --direction 1 --poles 7` 离线重算，也保留旧 JSON 样本数组输入。工具自动尝试两种方向时要求恰有一个方向通过。保持角的抖动按极对数换算成电角度，默认范围为 2048/65536 圈，即 11.25° 电角度；扫描与保持零点的平均圆周偏差上限为 4096，即 22.5° 电角度。相差约 180° 的零点即使斜率正确也会拒绝。输出始终带 `provisional=true`、`installed=false`，安装记录及验收位保持原值。两组标定/CLI 回归共 40 项用例及全套 69 组回归通过，采集命令尚未上板执行。
 
 ## 已有集成与历史记录
 
