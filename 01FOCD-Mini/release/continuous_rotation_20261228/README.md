@@ -1,6 +1,6 @@
 # FOCD-Mini 连续旋转基线
 
-2026-12-28 实板验收，用户确认连续正反转的平顺程度可接受。固件默认关断。
+2026-12-28 实板验收，用户确认连续正反转的平顺程度可接受。固件默认关断。Git固定标签：`mini_motion_baseline_20261228`。
 
 | 项目 | 固定值 |
 |---|---|
@@ -27,7 +27,7 @@ python -B tools/verify_motion_baseline.py
 python -B tools/verify_motion_baseline.py --build
 ```
 
-默认命令核对BIN大小、SHA256和188个源码文件。`--build`使用`MotionBaseline`预设重建，复用SRAM布局校验，并要求生成相同SHA256。已核对的工具链为Arm GNU 14.3.1（ST 14.3.1+st.2）。常规构建仍默认150 mA截止；此台架预设显式固定200 mA截止及交错采样参数。
+默认命令核对BIN大小、SHA256、188个源码文件及运行清单/起始相位配置。`--build`使用`MotionBaseline`预设重建，复用SRAM布局校验，并要求生成相同SHA256。已核对的工具链为Arm GNU 14.3.1（ST 14.3.1+st.2）。常规构建仍默认150 mA截止；此台架预设显式固定200 mA截止及交错采样参数。
 
 ## 已验收操作入口
 

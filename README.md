@@ -25,14 +25,14 @@ The four stages are not one board grown larger step by step — they are four di
 
 | Stage | Folder | Focus | Hardware | Firmware | Status |
 |:-----:|--------|-------|:--------:|:--------:|:------:|
-| 01 | [`01FOCD-Mini`](01FOCD-Mini) | **Compact complete system** — 小型完整系统，软硬件齐备、可独立运行 | Planned | Planned | 🚧 WIP |
+| 01 | [`01FOCD-Mini`](01FOCD-Mini) | **Compact complete system** — 小型完整系统，软硬件齐备、可独立运行 | Prototype | Bench baseline | [Mini验收](01FOCD-Mini/release/continuous_rotation_20261228/README.md) |
 | 02 | [`02FOCD-Encoder`](02FOCD-Encoder) | **Standalone external encoder** — 独立外置编码器模块，配合外部驱动器使用 | Planned | Planned | 🚧 WIP |
 | 03 | [`03FOCD-Pro`](03FOCD-Pro) | **High-power drive** — 大功率电机驱动，更高电压 / 电流与散热能力 | Planned | Planned | 🚧 WIP |
 | 04 | [`04FOCD-Joint`](04FOCD-Joint) | **Integrated joint module** — 驱动 + 减速 + 编码器一体化关节 | Planned | Planned | 🚧 WIP |
 
 Stage by stage / 逐级说明：
 
-- **01 Mini — 小型完整系统.** 不是一块只验证控制时序的试验板，而是一套小而完整、拿到手就能独立运行的驱动系统：板上具备供电、主控、功率驱动与配套固件。它同时是后面几个阶段的参考平台。
+- **01 Mini — 小型完整系统.** 集成主控、供电、功率驱动与固件的完整原型系统：板上具备供电、主控、功率驱动与配套固件。它同时是后面几个阶段的参考平台。
 - **02 Encoder — 外置编码器模块.** 独立的反馈单元，自身不含功率级，需要与外部驱动器配合工作。它装在电机轴上输出角度 / 速度，为没有集成反馈的驱动器补上闭环能力；模块内另有自己的固件，负责传感器读取与角度输出。
 - **03 Pro — 大功率驱动.** 面向大功率电机：更高的母线电压与持续电流能力、更低损耗的功率级与针对大电流的采样方案，以及与之匹配的散热与保护设计。
 - **04 Joint — 一体化关节模组.** 把前述能力收进同一个机械单元：驱动器、减速机构与编码器共处一体，直接作为机械臂 / 足式机器人的关节执行器使用。
@@ -59,12 +59,16 @@ Each stage folder follows the same convention / 每个阶段目录结构一致�
 
 Hardware source files are published as editable project files where possible, together with exported PDF schematics and fabrication outputs so a board can be rebuilt without the original CAD tool. Firmware is plain C with per-stage build configs.
 
+## Mini verified baseline / Mini实测基线
+
+[固定版本与原始数值](01FOCD-Mini/release/continuous_rotation_20261228/README.md)：150 mA参考、±2电Hz，连续两组正反转各10秒通过；清理和重建须保持相同BIN。
+
 ## Getting started / 快速开始
 
 1. Pick a stage and read its folder README — it lists the board revision, pinout, and build prerequisites.
 2. **Hardware**: order the board from the released fabrication files, or open the source in KiCad and modify it. Check the BOM notes for part substitutions.
 3. **Firmware**: open the project with the toolchain noted in that stage's README, build, and flash.
-4. **Stage 2 is a feedback module, not a drive** — it needs an external driver to be useful. Wire it per that folder's README, and confirm the angle output before you close any loop.
+4. **Stage 2 provides external angle feedback.** Follow its folder README for wiring and calibration.
 5. **Tuning**: current-loop gains and observer parameters are stage-specific. Follow the tuning notes before connecting a load.
 
 ⚠️ These boards switch real current into a motor. Use a current-limited bench supply for first power-up, keep fingers clear, and never hot-plug motor phases.

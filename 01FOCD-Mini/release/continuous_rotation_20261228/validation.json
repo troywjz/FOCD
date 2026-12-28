@@ -1,0 +1,17 @@
+{
+  "host_checks": 78,
+  "arm_configurations": 26,
+  "full_offline_verification": "passed",
+  "exact_baseline_rebuild": "831a78b1aa169c6773d36d0bbfe6df58aaf38aaddd148ba738c84be203d597c7",
+  "clean_export_rebuild": "byte_identical",
+  "source_hashes_verified": 188,
+  "guard_rejects_changed_source": true,
+  "guard_rejects_changed_binary": true,
+  "hardware_activity_during_cleanup": "none",
+  "hardware_acceptance_trace": "rotation_trace.txt",
+  "cleanup_removed_bytes": 1022322774,
+  "cleanup_removed_files": 14768,
+  "archive_contents_sha256_verified": true,
+  "preserved_dirty_worktrees": 3,
+  "guard_rejects_changed_configuration": true
+}

@@ -34,6 +34,9 @@ def load_baseline() -> tuple[dict, Path]:
     sources = data.get("source_sha256")
     if not isinstance(sources, dict) or not sources:
         fail("baseline metadata needs a non-empty source_sha256 object")
+    configuration = data.get("configuration_sha256")
+    if not isinstance(configuration, dict) or not configuration:
+        fail("baseline metadata needs configuration_sha256")
     return data, BASELINE.parent / image["file"]
 
 
@@ -66,6 +69,17 @@ def verify_image(data: dict, image_path: Path) -> None:
         fail(f"image hash mismatch: expected={data['image']['sha256']} actual={digest}")
     if digest.lower() != EXPECTED_BIN_SHA256:
         fail(f"frozen baseline hash mismatch: expected={EXPECTED_BIN_SHA256} actual={digest}")
+
+
+def verify_configuration(data: dict) -> None:
+    """Pin the manifest and start-angle data consumed by the accepted host flow."""
+    for relative, expected in data["configuration_sha256"].items():
+        path = BASELINE.parent / relative
+        if path.parent.resolve() != BASELINE.parent.resolve():
+            fail(f"configuration must remain in the baseline directory: {relative}")
+        actual = normalized_source_hash(path)
+        if actual != expected:
+            fail(f"baseline configuration hash mismatch: {relative}")
 
 
 def run(args: list[str], cwd: Path) -> str:
@@ -114,7 +128,8 @@ def main() -> None:
     data, baseline_image = load_baseline()
     verify_sources(data)
     verify_image(data, baseline_image)
-    print(f"PASS offline: metadata, {len(data['source_sha256'])} source hashes, and baseline image")
+    verify_configuration(data)
+    print(f"PASS offline: {len(data['source_sha256'])} source hashes, locked configuration, and baseline image")
     if args.build:
         out = args.build_dir or (FIRMWARE / "build/motion_baseline_verify")
         build_and_verify(out, data)
