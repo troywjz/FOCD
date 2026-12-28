@@ -10,6 +10,84 @@
 #include "mini_foc.h"
 #include "mini_tone.h"
 
+/* Independent pre-optimization oracle. Widen every smoothstep intermediate so
+ * the reference also checks the exact truncation points without overflow. */
+static int32_t reference_next(MiniTone *tone)
+{
+    if (!tone || !tone->active) return 0;
+    uint32_t tail = tone->sample_count - 1U - tone->sample_index;
+    uint32_t dist = tone->sample_index < tail ? tone->sample_index : tail;
+    uint32_t amplitude = tone->peak_ma;
+    if (dist == 0U) amplitude = 0U;
+    else if (dist < tone->envelope_samples) {
+        uint64_t x = ((uint64_t)dist << 15) / tone->envelope_samples;
+        uint64_t x2 = (x * x) >> 15;
+        uint64_t envelope = (x2 * (98304U - 2U * x)) >> 15;
+        amplitude = (uint32_t)(((uint64_t)amplitude * envelope) >> 15);
+    }
+    int32_t sample = amplitude
+        ? MiniFoc_SinQ15((uint16_t)(tone->phase >> 16)) * (int32_t)amplitude : 0;
+    tone->phase += tone->phase_step;
+    if (++tone->sample_index == tone->sample_count) tone->active = false;
+    return sample / 32767;
+}
+
+static void assert_same_state(const MiniTone *actual, const MiniTone *expected)
+{
+    assert(actual->phase == expected->phase);
+    assert(actual->phase_step == expected->phase_step);
+    assert(actual->sample_index == expected->sample_index);
+    assert(actual->sample_count == expected->sample_count);
+    assert(actual->peak_ma == expected->peak_ma);
+    assert(actual->envelope_samples == expected->envelope_samples);
+    assert(actual->active == expected->active);
+}
+
+static void test_exact_reference_equivalence(void)
+{
+    static const uint32_t extra_durations[] = {400U, 2000U};
+    static const uint32_t steps[] = {
+        0U, 1U, 0x00010001U, 0x0E147AE1U, 0x7FFFFFFFU
+    };
+    static const uint32_t starts[] = {
+        0U, 1U, 0x12345678U, 0xFFFF0000U, 0xFFFFFFFEU
+    };
+    static const uint16_t peaks[] = {0U, 1U, 120U, 8000U, UINT16_MAX};
+    for (uint32_t duration = 2U; duration <= 201U; ++duration) {
+        for (unsigned p = 0; p < sizeof(peaks) / sizeof(peaks[0]); ++p) {
+            for (unsigned s = 0; s < sizeof(steps) / sizeof(steps[0]); ++s) {
+                for (unsigned phase = 0; phase < sizeof(starts) / sizeof(starts[0]); ++phase) {
+                    MiniTone actual, expected;
+                    uint32_t step = steps[s];
+                    uint16_t peak = peaks[p];
+                    if (step == 0U && peak != 0U) continue;
+                    assert(MiniTone_StartStep(&actual, step, duration, peak));
+                    expected = actual;
+                    actual.phase = expected.phase = starts[phase];
+                    while (expected.active) {
+                        assert(MiniTone_Next(&actual) == reference_next(&expected));
+                        assert_same_state(&actual, &expected);
+                    }
+                    assert(MiniTone_Next(&actual) == reference_next(&expected));
+                    assert_same_state(&actual, &expected);
+                }
+            }
+        }
+    }
+    for (unsigned d = 0; d < sizeof(extra_durations) / sizeof(extra_durations[0]); ++d) {
+        for (unsigned p = 0; p < sizeof(peaks) / sizeof(peaks[0]); ++p) {
+            MiniTone actual, expected;
+            assert(MiniTone_StartStep(&actual, 0x7FFFFFFFU, extra_durations[d], peaks[p]));
+            expected = actual;
+            actual.phase = expected.phase = 0xFFFFFFFEU;
+            while (expected.active) {
+                assert(MiniTone_Next(&actual) == reference_next(&expected));
+                assert_same_state(&actual, &expected);
+            }
+        }
+    }
+}
+
 static void test_length_and_peak(void)
 {
     const uint32_t frequencies[]={1,2,999,1000,78124,78125,78126,261626,9999999};
@@ -90,6 +168,7 @@ int main(void)
     test_length_and_peak();
     test_frequency_and_envelope();
     test_validation_and_silence();
+    test_exact_reference_equivalence();
     puts("mini_tone tests passed");
     return 0;
 }

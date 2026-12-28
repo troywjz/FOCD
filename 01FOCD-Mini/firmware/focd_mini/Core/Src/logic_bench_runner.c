@@ -3,6 +3,9 @@
 #include "motion_cpu_bench.h"
 #include "motion_export.h"
 #include "bench_safety.h"
+#ifdef FOCD_CPU_BENCH_SSI
+#include "logic_ssi_timing.h"
+#endif
 
 /* Dedicated image: no endpoint, commissioning or actuator callback is called.
  * Real ADC values are observations; synthetic current inputs stay in the CPU
@@ -76,6 +79,10 @@ void LogicBench_Poll(uint32_t now_ms)
     if(stage && !MotionCpuBench_BeginCase((MotionCpuBenchCase)(stage-1U)))
     {fail(30U+stage);return;}
     MotionCpuBench_SetExternalGuard(stage!=0U);
+#ifdef FOCD_CPU_BENCH_SSI
+    if(!LogicSsiTiming_Start(stage))
+    { (void)LogicSsiTiming_Finish(); fail(80U+stage);return; }
+#endif
     LogicAdcTiming_Start(stage ? frame_hook : 0);
     adc_started=true;
     return; /* Start/calibration can cross SysTick; poll with a fresh timestamp. */
@@ -84,13 +91,20 @@ void LogicBench_Poll(uint32_t now_ms)
   const volatile LogicAdcTimingReport *r=LogicAdcTiming_GetReport();
   if(r->state==LOGIC_ADC_TIMING_DONE || r->state==LOGIC_ADC_TIMING_FAULT)
   {
+    const bool adc_fault=(r->state==LOGIC_ADC_TIMING_FAULT);
     logic_bench_report.adc[stage]=*r;
     MotionCpuBench_SetExternalGuard(false);
     if(stage)logic_bench_report.cpu_irq[stage-1U]=motion_cpu_bench_report.rows[stage-1U];
-    if(r->state==LOGIC_ADC_TIMING_FAULT)++logic_bench_report.adc_faults;
+    if(adc_fault)++logic_bench_report.adc_faults;
     else ++logic_bench_report.adc_completed;
+#ifdef FOCD_CPU_BENCH_SSI
+    const bool ssi_finished=LogicSsiTiming_Finish();
+#endif
     /* A measured overrun is retained and ends the run, with all outputs off. */
-    if(r->state==LOGIC_ADC_TIMING_FAULT){fail(50U+stage);return;}
+    if(adc_fault){fail(50U+stage);return;}
+#ifdef FOCD_CPU_BENCH_SSI
+    if(!ssi_finished){fail(80U+stage);return;}
+#endif
     if(stage && motion_cpu_bench_report.status==MOTION_CPU_BENCH_FAULT)
     {fail(70U+stage);return;}
     MotionCpuBench_Finish();

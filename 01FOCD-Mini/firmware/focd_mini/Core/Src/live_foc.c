@@ -32,7 +32,7 @@ bool LiveFoc_Step(LiveControl *ctl, unsigned i, LiveFrame *f)
 {
   if (!ctl || !f || i >= LIVE_COUNT) return false;
   const uint16_t counts[4] = {f->raw[0], f->raw[1], f->raw[2], ctl->bus_raw};
-  MiniFocInput in;
+  MiniFocInput in={0};
   live_metrics.adc_rc = MiniAdc_Convert(&ctl->adc, counts, &in.adc);
   if (live_metrics.adc_rc != MINI_ADC_OK) return false;
   in.seq = i;

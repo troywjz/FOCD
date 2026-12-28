@@ -10,7 +10,6 @@ MOTION_SWDEXPORT volatile uint32_t motion_cpu_peak_sections[6][4];
 #include "motion_runtime.h"
 
 #define BENCH_MAX_STEP_CYCLES 100000U
-#define BENCH_CASE_FRAMES 2000U
 #define BENCH_BUS_COUNT 726U /* Synthetic 7.6 V at 3.3 V VDDA and 13:1 divider. */
 #ifndef CPU_BENCH_CYCLES
 #define CPU_BENCH_CYCLES() (DWT->CYCCNT)
@@ -29,18 +28,34 @@ static MotionUpload prepared_motion;
 static MotionMusicUpload prepared_music[4];
 static uint32_t frame_index, frame_limit, saved_demcr, saved_dwt_ctrl;
 static uint32_t overhead_cycles;
+static uint32_t sensor_next_frame;
+static unsigned sensor_next_index;
 static MotionCpuBenchCase active_case_id;
-static bool dwt_active, case_active;
+static bool dwt_active;
+static volatile bool case_active;
 static bool external_guard;
-void MotionCpuBench_SetExternalGuard(bool enabled){external_guard=enabled;}
+static bool motion_packet_published;
+static uint8_t music_packet_index;
+void MotionCpuBench_SetExternalGuard(bool enabled)
+{
+  external_guard=enabled;
+  if(enabled && case_active)
+  {
+    motion_cpu_bench_report.rows[active_case_id].min_cycles=0U;
+    motion_cpu_bench_report.reserved[2]|=1U; /* IRQ kernel timings unmeasured. */
+  }
+}
 /* Test-fixture injection is word-bounded. A nano-libc byte memcpy here would
  * add artificial core work that real host AHB writes do not execute. */
-static void inject_words(volatile void *dst,const void *src,unsigned words)
+static void publish_words_commit_last(volatile void *dst,const void *src,unsigned words)
 {
   typedef uint32_t Word __attribute__((may_alias));
   volatile Word *d=(volatile Word *)dst;
   const Word *s=(const Word *)src;
-  for(unsigned i=0;i<words;i++)d[i]=s[i];
+  d[0]=0U;
+  for(unsigned i=1;i<words;i++)d[i]=s[i];
+  __DMB();
+  d[0]=s[0];
 }
 
 static bool hardware_inert(void)
@@ -257,7 +272,8 @@ bool MotionCpuBench_BeginCase(MotionCpuBenchCase id)
   }
   runtime.music_prepare_in_main=true;
   frame_index = 0U;
-  frame_limit = BENCH_CASE_FRAMES;
+  sensor_next_frame=0U;sensor_next_index=0U;
+  frame_limit = MOTION_CPU_BENCH_FRAMES;
   input_frame = (RuntimeInput){.fresh=true, .driver_ok=true,
     .calibration_valid=true, .ssi_idle_high=true,
     .adc={2048U,2048U,2048U,BENCH_BUS_COUNT}};
@@ -269,6 +285,8 @@ bool MotionCpuBench_BeginCase(MotionCpuBenchCase id)
                              .min_cycles=UINT32_MAX,
                              .peak_frame=0U};
   motion_cpu_bench_report.reserved[0]=overhead_cycles;
+  motion_packet_published=false;
+  music_packet_index=1U;
   case_active = true;
   motion_cpu_bench_report.status = MOTION_CPU_BENCH_RUNNING;
   return true;
@@ -284,46 +302,45 @@ bool MotionCpuBench_StepFrame(void)
   }
   const MotionCpuBenchCase id = active_case_id;
   volatile MotionCpuBenchRow *row = &motion_cpu_bench_report.rows[id];
-  const uint32_t command_frame=id==MOTION_CPU_MUSIC_FOUR_VOICE_SYNTHETIC?119U:19U;
-  if(frame_index==command_frame && id!=MOTION_CPU_IDLE_SENSOR)inject_words(&mailbox_upload,&prepared_motion,8U);
-  if(id==MOTION_CPU_MUSIC_FOUR_VOICE_SYNTHETIC) {
-    if(frame_index==42U)inject_words(&music_upload,&prepared_music[1],26U);
-    if(frame_index==82U)inject_words(&music_upload,&prepared_music[2],26U);
-    if(frame_index==142U)inject_words(&music_upload,&prepared_music[3],26U);
-  }
-  set_probe_feedback();
+  if(id==MOTION_CPU_PROBE_SENSOR)set_probe_feedback();
   /* Bounded one-count 1kHz jitter exercises nonzero speed-filter arithmetic. */
-  unsigned sensor_index=(frame_index/20U)&1U;
-  input_frame.ssi[0]=prepared_ssi[sensor_index][0];
-  input_frame.ssi[1]=prepared_ssi[sensor_index][1];
-  input_frame.ssi[2]=prepared_ssi[sensor_index][2];
+  if(frame_index==sensor_next_frame)
+  {
+    input_frame.ssi[0]=prepared_ssi[sensor_next_index][0];
+    input_frame.ssi[1]=prepared_ssi[sensor_next_index][1];
+    input_frame.ssi[2]=prepared_ssi[sensor_next_index][2];
+    sensor_next_index^=1U;sensor_next_frame+=20U;
+  }
   input_frame.seq = frame_index;
   input_frame.time_us = frame_index * 50U;
-  const uint32_t before = CPU_BENCH_CYCLES();
+  const bool timed=!external_guard;
+  const uint32_t before = timed ? CPU_BENCH_CYCLES() : 0U;
   RuntimeFault fault = MotionRuntime_Step(&runtime, &input_frame,
       &mailbox_upload, &discarded_output);
-  const uint32_t elapsed = CPU_BENCH_CYCLES() - before;
+  const uint32_t elapsed = timed ? CPU_BENCH_CYCLES() - before : 0U;
+  if(timed) {
   if (elapsed > row->max_cycles) {row->max_cycles = elapsed;row->peak_frame=frame_index;
 #ifdef FOCD_CPU_PROFILE
     for(unsigned i=0;i<4;i++)motion_cpu_peak_sections[id][i]=motion_cpu_sections[i];
 #endif
   }
   if (elapsed < row->min_cycles) row->min_cycles = elapsed;
+  }
   if (!external_guard && !hardware_inert())
   {
     emergency_inhibit();
     return false;
   }
-  if (elapsed > BENCH_MAX_STEP_CYCLES || fault != RUN_OK)
+  /* Main retains the 100000-cycle kernel bound. The external ADC wrapper
+   * enforces the tighter unchanged 3300-cycle whole-body bound. */
+  if ((timed && elapsed > BENCH_MAX_STEP_CYCLES) || fault != RUN_OK)
   {
     row->fault = (fault == RUN_OK) ? 0x100U : (uint32_t)fault;
     emergency_inhibit();
     return false;
   }
-  if (elapsed < row->min_cycles) row->min_cycles = elapsed;
-  if (elapsed > row->max_cycles) row->max_cycles = elapsed;
-  /* IRQ composite timing keeps only min/max/frame counters. Detailed
-   * category telemetry is collected in the preceding main-context run. */
+  /* IRQ composite keeps fault/frame counters; kernel timing fields remain
+   * zero/unmeasured. Main-context timing above remains fully populated. */
   if(!external_guard) {
     if (frame_index == 0U) row->first_cycles = elapsed;
     if ((frame_index % 20U) == 19U && elapsed > row->outer_frame_max)
@@ -339,6 +356,17 @@ bool MotionCpuBench_StepFrame(void)
    * and the other commands reach steady FOC/music paths within this window. */
   if (frame_index >= frame_limit)
   {
+    /* End-to-end fixture acceptance, including the silent settling tail.
+     * This checks scratch state only; no actuator callback is linked. */
+    if(id==MOTION_CPU_MUSIC_FOUR_VOICE_SYNTHETIC &&
+       (runtime.music.state!=MOTION_MUSIC_DONE || runtime.music.tail_ticks ||
+        runtime.music.queue.consumed!=12U || runtime.motor.running ||
+        runtime.foc_active || discarded_output.valid))
+    {
+      row->fault=0x101U;
+      emergency_inhibit();
+      return false;
+    }
     case_active = false;
     ++motion_cpu_bench_report.completed_cases;
     motion_cpu_bench_report.status = motion_cpu_bench_report.completed_cases >=
@@ -350,6 +378,33 @@ bool MotionCpuBench_StepFrame(void)
 
 void MotionCpuBench_ServiceMain(void)
 {
+  if(case_active && !external_guard && !hardware_inert())
+  {
+    emergency_inhibit();
+    return;
+  }
+  if(case_active)
+  {
+    const volatile MotionCpuBenchRow *row=&motion_cpu_bench_report.rows[active_case_id];
+    const uint32_t completed_frames=row->frames; /* volatile reload after IRQ */
+    const uint32_t command_frame=
+      active_case_id==MOTION_CPU_MUSIC_FOUR_VOICE_SYNTHETIC?119U:19U;
+    if(active_case_id!=MOTION_CPU_IDLE_SENSOR && !motion_packet_published &&
+       completed_frames>=command_frame)
+    {
+      publish_words_commit_last(&mailbox_upload,&prepared_motion,8U);
+      motion_packet_published=true;
+    }
+    if(active_case_id==MOTION_CPU_MUSIC_FOUR_VOICE_SYNTHETIC && music_packet_index<4U)
+    {
+      static const uint32_t publish_after[4]={0U,42U,82U,142U};
+      if(completed_frames>=publish_after[music_packet_index])
+      {
+        publish_words_commit_last(&music_upload,&prepared_music[music_packet_index],26U);
+        ++music_packet_index;
+      }
+    }
+  }
   uint32_t before=CPU_BENCH_CYCLES();
   MotionRuntime_PrepareMusic(&runtime);
   uint32_t elapsed=CPU_BENCH_CYCLES()-before;

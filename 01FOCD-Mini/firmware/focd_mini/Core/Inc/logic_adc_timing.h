@@ -19,7 +19,8 @@ typedef enum {
   LOGIC_ADC_TIMING_FAULT_ADC = 5U,
   LOGIC_ADC_TIMING_FAULT_TIMEOUT = 6U,
   LOGIC_ADC_TIMING_FAULT_BUDGET = 7U,
-  LOGIC_ADC_TIMING_FAULT_REGISTER = 8U
+  LOGIC_ADC_TIMING_FAULT_REGISTER = 8U,
+  LOGIC_ADC_TIMING_FAULT_SSI = 9U
 } LogicAdcTimingFault;
 
 typedef struct {
@@ -43,6 +44,10 @@ typedef struct {
 void LogicAdcTiming_Start(void (*frame_hook)(void));
 void LogicAdcTiming_Poll(uint32_t now_ms);
 void LogicAdcTiming_AdcIRQ(void);
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+/* Diagnostic-only trigger edge, with TIM1 and all bridge pins inhibited. */
+void LogicAdcTiming_TimerIRQ(void);
+#endif
 const volatile LogicAdcTimingReport *LogicAdcTiming_GetReport(void);
 
 #endif

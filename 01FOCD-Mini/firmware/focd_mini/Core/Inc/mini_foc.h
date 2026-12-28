@@ -46,6 +46,11 @@ typedef struct {
   uint16_t last_phase;
   MiniFocInputMode input_mode;
   bool started;
+  /* Derived once from immutable cfg; the original dynamic limit is retained
+   * for ranges where minimum bus voltage cannot cover max_voltage_mv. */
+  uint16_t pwm_top;
+  bool fixed_voltage_limit;
+  int16_t sine_q15, cosine_q15; /* Exact last_phase transform, valid only while started. */
 } MiniFoc;
 
 typedef struct {
@@ -53,6 +58,7 @@ typedef struct {
   uint32_t seq;              /* Increment once per fresh sample, including wrap */
   uint16_t angle_count;
   bool valid;                /* Caller checked ADC, encoder CRC/Mg and freshness */
+  bool adc_checked;          /* Runtime alone sets after its per-frame current/bus gates. */
   int32_t id_ref_ma, iq_ref_ma;
   int32_t vd_ff_mv;           /* Optional, 0 unless a timed reference is known */
 } MiniFocInput;
