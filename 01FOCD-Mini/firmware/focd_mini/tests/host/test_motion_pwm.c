@@ -12,6 +12,8 @@
 static TIM_TypeDef mock_tim1, mock_tim3;
 static GPIO_TypeDef mock_gpioa, mock_gpiob;
 static AFIO_TypeDef mock_afio;
+static uint32_t mock_primask;
+static unsigned mock_irq_disables;
 
 #undef TIM1
 #undef TIM3
@@ -23,6 +25,16 @@ static AFIO_TypeDef mock_afio;
 #define GPIOA (&mock_gpioa)
 #define GPIOB (&mock_gpiob)
 #define AFIO (&mock_afio)
+
+#undef __get_PRIMASK
+#undef __disable_irq
+#undef __enable_irq
+#define __get_PRIMASK() mock_primask
+#define __disable_irq() do { mock_primask=1U; ++mock_irq_disables; } while (0)
+#define __enable_irq() do { mock_primask=0U; } while (0)
+#define MOTION_PWM_IRQ_SAVE() (__get_PRIMASK())
+#define MOTION_PWM_IRQ_DISABLE() __disable_irq()
+#define MOTION_PWM_IRQ_RESTORE(state) do { if ((state)==0U) __enable_irq(); } while (0)
 
 #undef __HAL_RCC_GPIOA_IS_CLK_ENABLED
 #undef __HAL_RCC_GPIOB_IS_CLK_ENABLED
@@ -71,6 +83,7 @@ static void prepare_highz(void)
 
 int main(void)
 {
+  motion_pwm_callback_fault=0U;mock_primask=0U;mock_irq_disables=0U;
   prepare_highz();
   const MotionActuator *act = MotionPwm_Bind(false);
   assert(act != NULL && !act->arm());
@@ -158,6 +171,18 @@ int main(void)
     if(late)
       assert((GPIOA->ODR&DRV_OFF_Pin) && !(TIM1->BDTR&TIM_BDTR_MOE) && !TIM1->CCER);
   }
+  commissioned=fault_latched=sample_permit=false;
+  motion_pwm_callback_fault=0U;
+  prepare_highz();act=MotionPwm_Bind(true);TIM3->CNT=950U;deadline_entry=900U;
+  reject_callback(5U);
+  assert(motion_pwm_callback_fault==((5U<<16)|50U));
+  assert(mock_irq_disables>0U && mock_primask==0U);
+  TIM3->CNT=975U;reject_callback(8U);
+  assert(motion_pwm_callback_fault==((5U<<16)|50U));
+  motion_pwm_callback_fault=0U;mock_primask=1U;
+  commissioned=fault_latched=sample_permit=false;prepare_highz();MotionPwm_Bind(true);
+  deadline_entry=900U;TIM3->CNT=925U;reject_callback(5U);
+  assert(motion_pwm_callback_fault==((5U<<16)|25U) && mock_primask==1U);
   /* Hardware counter keeps moving during ISR bookkeeping and validation.
    * Admission uses the actual JEOC-entry window, not the later CNT value. */
   commissioned=fault_latched=sample_permit=false;

@@ -144,10 +144,10 @@ static void off(void)
 static void fail(void)
 {
   revoked=true;
+  motion_endpoint_report.state=ENDPOINT_FAULT;
   off();
   if(!service.runtime.fault)service.runtime.fault=RUN_ACTUATOR;
   MotionService_StopDeferred(&service);
-  motion_endpoint_report.state=ENDPOINT_FAULT;
 }
 bool MotionEndpoint_Init(const RuntimeConfig *config,const MotionActuator *actuator,bool commissioned)
 {
@@ -222,8 +222,8 @@ void MotionEndpoint_Stop(void)
   ++control_epoch;
   __asm volatile("" ::: "memory");
   revoked=true;
-  off();
   motion_endpoint_report.state=ENDPOINT_FAULT;
+  off();
   __asm volatile("" ::: "memory");
   ++control_epoch;
   /* Runtime mutation is deferred to Step; no telemetry work runs in IRQ. */

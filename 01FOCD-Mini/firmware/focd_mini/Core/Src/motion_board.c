@@ -121,10 +121,14 @@ static void stop_sampling(void)
 }
 static void set_fault(uint32_t code)
 {
-  if(motion_board_report.state==MOTION_BOARD_FAULT)return;
+  const uint32_t mask=__get_PRIMASK();
+  __disable_irq();
+  if(motion_board_report.state==MOTION_BOARD_FAULT)
+  {if(!mask)__enable_irq();return;}
   /* Publish the terminal state before DRV_OFF creates its expected nFAULT edge. */
   motion_board_report.fault=code;
   motion_board_report.state=MOTION_BOARD_FAULT;
+  if(!mask)__enable_irq();
   stop_sampling();
   MotionEndpoint_Stop();
   MotionPwm_Fault();
@@ -213,7 +217,7 @@ static bool configure_sampling(void)
 {
   if(!isolated())return false;
   /* ADC1 regular conversions own DMA1 channel 1 in this board configuration.
-   * One halfword transfer per bus sample carries freshness independently of
+   * One 32-bit word transfer per bus sample carries freshness independently of
    * ADC_SR_EOC, which is shared by regular and injected conversions. */
   __HAL_RCC_DMA1_CLK_ENABLE();
   if(!bus_dma_claimed &&
@@ -559,7 +563,11 @@ void MotionBoard_FaultIRQ(void)
    * condition; all falling edges while sampling or armed remain fatal. */
   if(isolated() && (motion_board_report.state!=MOTION_BOARD_ACTIVE) &&
        motion_board_report.state!=MOTION_BOARD_ZERO_CAPTURE)return;
-  if(owns_control)set_fault(14);else BenchSafety_DriverFault();
+  if(owns_control)
+    /* Any latched PWM protection path precedes its DRV_OFF-induced nFAULT
+     * edge. The edge is secondary to that PWM/cadence failure (code 13). */
+    set_fault(MotionPwm_FaultLatched() || motion_endpoint_report.state==ENDPOINT_FAULT ? 13U : 14U);
+  else BenchSafety_DriverFault();
 }
 void MotionBoard_TimerIRQ(void)
 {
