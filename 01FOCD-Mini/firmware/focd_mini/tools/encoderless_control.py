@@ -1,10 +1,11 @@
-"""Explicit encoderless electrical control over a verified Mini motion image.
+"""Commanded electrical control and sensor commissioning for a verified image.
 
-All motion here is open-loop stator excitation. Reports contain no mechanical
-position or measured rotor speed.
+Optional SSI tracking supplies raw mechanical observations for calibration.
+Calibration fits retain provisional status until the installation is verified.
 """
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import secrets
@@ -26,6 +27,9 @@ MATRIX_BYTES = 72
 CAP_ENCODERLESS = 4
 MOL1 = 0x314C4F4D
 MODES = {"openloop": 6, "stator_music": 7, "current_probe": 8}
+CALIBRATION_HOLD_MS = 2000
+CALIBRATION_SWEEP_MS = 3000
+CALIBRATION_SWEEP_EHZ = 2.0
 
 class EncoderlessError(RuntimeError):
     pass
@@ -178,7 +182,8 @@ class EncoderlessClient:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("manifest", type=Path)
-    p.add_argument("action", choices=("prepare", "status", "probe", "jog", "tone", "music", "stop"))
+    p.add_argument("action", choices=("prepare", "status", "probe", "jog", "tone", "music", "stop",
+                                      "prepare-sensor", "sensor-status", "calibrate"))
     p.add_argument("--drive", action="store_true")
     p.add_argument("--check-files", action="store_true")
     p.add_argument("--ehz", type=float, default=.5)
@@ -187,14 +192,27 @@ def main(argv=None) -> int:
     p.add_argument("--voltage-mv", type=int, default=150)
     p.add_argument("--score", type=Path)
     p.add_argument("--reduce", action="store_true")
+    p.add_argument("--output", type=Path)
+    p.add_argument("--cal-ma", type=int, default=20)
+    p.add_argument("--poles", type=int, default=7)
+    p.add_argument("--direction", type=int, choices=(-1, 1))
     a = p.parse_args(argv)
     try:
-        active = a.action in ("probe", "jog", "tone", "music")
+        active = a.action in ("probe", "jog", "tone", "music", "calibrate")
         if a.drive != active:
-            raise ValueError("explicit --drive is required for probe, jog, tone and music only")
+            raise ValueError("explicit --drive is required for probe, jog, tone, music and calibrate only")
         if a.action == "jog": encode_jog(a.ehz, a.ma, a.duration_ms)
         if a.action == "probe": _current_target(a.voltage_mv)
         if a.action == "music" and a.score is None: raise ValueError("music requires --score")
+        if a.action == "calibrate":
+            if a.output is None: raise ValueError("calibrate requires --output JSONL")
+            if not 1 <= a.cal_ma <= 100: raise ValueError("calibration current must be in 1..100 mA")
+            if not 1 <= a.poles <= 32: raise ValueError("pole-pair count must be in 1..32")
+            encode_jog(CALIBRATION_SWEEP_EHZ, a.cal_ma, CALIBRATION_SWEEP_MS)
+            if a.output.exists(): raise FileExistsError(f"output already exists: {a.output}")
+            if not a.output.parent.is_dir(): raise ValueError("output parent directory must already exist")
+        elif a.output is not None:
+            raise ValueError("--output is only valid for calibrate")
         score=None
         if a.action=='music':
             if not 1<=a.ma<=100:raise ValueError('stator music current must be 1..100 mA')
@@ -203,30 +221,72 @@ def main(argv=None) -> int:
         required = {"encoderless_report", "encoderless_matrix", "encoderless_abi"}
         if not required.issubset(layout) or layout["encoderless_abi"] != ABI:
             raise EncoderlessError("manifest lacks encoderless report ABI")
+        if a.action in ("prepare-sensor", "sensor-status", "calibrate") and not {"sensor_report", "sensor_abi"}.issubset(layout):
+            raise EncoderlessError("manifest lacks sensor report ABI")
         if a.check_files:
             print("Encoderless image, interface and command inputs checked offline. No hardware accessed.")
             return 0
-        with motor_lab.connect() as probe:
-            transport = motion_stlink.StlinkMotionTransport(probe, image, layout)
-            transport.verify()
-            client = EncoderlessClient(transport, layout)
-            if a.action == "prepare": result = client.prepare()
-            elif a.action == "status": result = client.read_report()
-            elif a.action == "stop": result = client.stop()
-            else:
-                state = client.motion.report()
-                session = state["session"] or secrets.randbits(32) or 1
-                seq = ((state["seq"] + 1) & 0xffffffff) if state["accepted"] else 1
-                if a.action == "probe": result = client.probe(session=session, seq=seq, voltage_mv=a.voltage_mv)
-                elif a.action == "jog": result = client.jog(session=session, seq=seq, ehz=a.ehz, ma=a.ma, duration_ms=a.duration_ms)
-                elif a.action == "tone":result=client.tone(session=session,seq=seq)
+        log = None
+        try:
+            if a.action == "calibrate":
+                from sensored_calibration import CAPTURE_SCHEMA
+                # Exclusive create and durable metadata precede any USB connection.
+                log = a.output.open("x", encoding="utf-8", newline="\n")
+                _write_jsonl(log, {"event": "start", "schema": CAPTURE_SCHEMA,
+                                   "image_sha256": hashlib.sha256(image).hexdigest(),
+                                   "parameters": {"poles": a.poles, "direction": a.direction,
+                                                  "current_ma": a.cal_ma, "hold_ms": CALIBRATION_HOLD_MS,
+                                                  "sweep_hz": CALIBRATION_SWEEP_EHZ,
+                                                  "sweep_ms": CALIBRATION_SWEEP_MS}})
+            with motor_lab.connect() as probe:
+                transport = motion_stlink.StlinkMotionTransport(probe, image, layout)
+                transport.verify()
+                client = EncoderlessClient(transport, layout)
+                if a.action == "prepare": result = client.prepare()
+                elif a.action == "prepare-sensor":
+                    from sensored_calibration import SensorCalibrationClient
+                    result = SensorCalibrationClient(transport, layout, client.motion, encoderless=client).prepare_sensor()
+                elif a.action == "status": result = client.read_report()
+                elif a.action == "sensor-status":
+                    from sensored_calibration import SensorCalibrationClient
+                    state = client.read_report()
+                    sensor = SensorCalibrationClient(transport, layout, client.motion, encoderless=client)._sensor_sample(state["motion"])
+                    result = {"motion": state["motion"], "encoderless": state["encoderless"], "sensor": sensor,
+                              "mechanical_feedback": False}
+                elif a.action == "stop": result = client.stop()
+                elif a.action == "calibrate":
+                    from sensored_calibration import SensorCalibrationClient
+                    state = client.motion.report()
+                    session = state["session"] or secrets.randbits(32) or 1
+                    seq = ((state["seq"] + 1) & 0xffffffff) if state["accepted"] else 1
+                    sensor_client = SensorCalibrationClient(transport, layout, client.motion, encoderless=client)
+                    result = run_sensor_calibration(client, sensor_client, lambda row: _write_jsonl(log, row),
+                                                    session=session, seq=seq, poles=a.poles,
+                                                    direction=a.direction, ma=a.cal_ma)
+                    _write_jsonl(log, {"event": "result", "result": result})
+                    log.close(); log = None
+                    print(json.dumps(result, ensure_ascii=False, indent=2)); return 0
                 else:
-                    from motion_music import MotionMusicClient, load_score
-                    if not client.read_report()["encoderless"]["qualified"]: raise EncoderlessError("electrical phase mapping must be qualified before music")
-                    result = MotionMusicClient(transport, layout, motion=client.motion, mode_name="stator_music").play(score, a.ma, session=session)
-                    result = {"motion": result, "mechanical_feedback": False}
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 0
+                    state = client.motion.report()
+                    session = state["session"] or secrets.randbits(32) or 1
+                    seq = ((state["seq"] + 1) & 0xffffffff) if state["accepted"] else 1
+                    if a.action == "probe": result = client.probe(session=session, seq=seq, voltage_mv=a.voltage_mv)
+                    elif a.action == "jog": result = client.jog(session=session, seq=seq, ehz=a.ehz, ma=a.ma, duration_ms=a.duration_ms)
+                    elif a.action == "tone":result=client.tone(session=session,seq=seq)
+                    else:
+                        from motion_music import MotionMusicClient, load_score
+                        if not client.read_report()["encoderless"]["qualified"]: raise EncoderlessError("electrical phase mapping must be qualified before music")
+                        result = MotionMusicClient(transport, layout, motion=client.motion, mode_name="stator_music").play(score, a.ma, session=session)
+                        result = {"motion": result, "mechanical_feedback": False}
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        except BaseException as exc:
+            if log is not None:
+                try: _write_jsonl(log, {"event": "error", "type": type(exc).__name__, "message": str(exc)})
+                except BaseException: pass
+            raise
+        finally:
+            if log is not None: log.close()
     except KeyboardInterrupt:
         return 130
     except (OSError, ValueError, EncoderlessError, MotionError, motion_stlink.MotionError, motor_lab.LabError) as exc:
@@ -236,6 +296,77 @@ def main(argv=None) -> int:
 def compile_events_local(path, reduce):
     from motion_music import load_score
     return load_score(path, reduce)
+
+def _write_jsonl(stream, value):
+    stream.write(json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n")
+    stream.flush()
+
+
+def run_sensor_calibration(client, sensor_client, log_record, *, session: int, seq: int,
+                           poles: int = 7, direction: int | None = None, ma: int = 20) -> dict:
+    """Capture evidence and return a provisional fit; never installs calibration."""
+    from sensored_calibration import analyze, CAP_SENSOR_TRACK
+    records = []
+    primary_error = None
+    try:
+        if (type(poles) is not int or not 1 <= poles <= 32 or
+                (direction is not None and (type(direction) is not int or direction not in (-1, 1)))):
+            raise ValueError("invalid pole-pair count or direction")
+        encode_jog(CALIBRATION_SWEEP_EHZ, ma, CALIBRATION_SWEEP_MS)
+        initial = client.motion.report()
+        required_caps = CAP_ENCODERLESS | CAP_SENSOR_TRACK
+        if (initial.get("mode") or initial.get("motion_fault") or initial.get("runtime_fault") or
+                initial.get("capabilities", 0) & required_caps != required_caps):
+            raise EncoderlessError("idle motion report must carry CAP_ENCODERLESS|CAP_SENSOR_TRACK")
+        qualified = client.read_report()
+        enc = qualified.get("encoderless", {})
+        if enc.get("qualified") != 1 or enc.get("fault") != 0:
+            raise EncoderlessError("phase mapping must already be qualified before calibration")
+        log_record({"event": "phase_qualification", "report": qualified,
+                    "matrix": qualified.get("matrix")})
+        sensor_client.align(session=session, seq=seq, ma=ma, phase16=0,
+                            duration_ms=CALIBRATION_HOLD_MS,
+                            on_record=lambda r: (records.append(r), log_record({"event": "sample", "record": r})))
+        for offset, (label, hz) in enumerate((("positive", CALIBRATION_SWEEP_EHZ),
+                                             ("negative", -CALIBRATION_SWEEP_EHZ)), start=1):
+            sensor_client.capture_jog(ehz=hz, ma=ma, duration_ms=CALIBRATION_SWEEP_MS, session=session,
+                                      seq=(seq + offset) & 0xffffffff, trace=label,
+                                      on_record=lambda r: (records.append(r), log_record({"event": "sample", "record": r})))
+        candidates = []
+        for candidate_direction in ((direction,) if direction is not None else (-1, 1)):
+            try: candidates.append(analyze(records, direction=candidate_direction, poles=poles).as_dict())
+            except ValueError: pass
+        if len(candidates) != 1:
+            raise EncoderlessError("calibration fit must accept exactly one direction")
+        fit = candidates[0]
+        return {"event": "provisional_calibration_fit", "provisional": True,
+                "installed": False, "commissioned": False, "fit": fit}
+    except BaseException as exc:
+        primary_error = exc
+        try: log_record({"event": "error", "type": type(exc).__name__, "message": str(exc)})
+        except BaseException: pass
+        raise
+    finally:
+        try:
+            stopped_report = client.stop()
+        except BaseException as stop_exc:
+            try: log_record({"event": "stop_readback", "acknowledged": False,
+                             "type": type(stop_exc).__name__, "message": str(stop_exc)})
+            except BaseException: pass
+            if primary_error is None:
+                raise EncoderlessError(f"STOP/readback failed: {stop_exc}") from stop_exc
+        else:
+            motion = stopped_report.get("motion", {})
+            healthy = motion.get("mode") == 0 and not motion.get("motion_fault") and not motion.get("runtime_fault")
+            try:
+                log_record({"event": "stop_readback", "report": stopped_report,
+                            "acknowledged": True, "healthy": healthy})
+            except BaseException:
+                if primary_error is None:
+                    raise
+            if not healthy and primary_error is None:
+                raise EncoderlessError("STOP/readback returned a non-idle or faulted endpoint")
+
 
 if __name__ == "__main__": raise SystemExit(main())
 

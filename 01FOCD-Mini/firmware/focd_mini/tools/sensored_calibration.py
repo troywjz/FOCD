@@ -8,7 +8,7 @@ magnetic field, or weak/strong/lost for rejected sensor diagnostics.
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import math
 from pathlib import Path
@@ -26,9 +26,11 @@ ALIGN_MODE = "align"
 SENSOR_MAGIC = 0x31534E45
 SENSOR_ABI = 1
 SENSOR_REPORT_BYTES = 32
+CAPTURE_SCHEMA = "focd-sensor-calibration-v1"
 ALIGN_SETTLE_S = 0.350  # 250 ms current ramp plus 100 ms settling.
 ALIGN_TAIL_MARGIN_S = 0.150  # Exclude the 100 ms current ramp-down.
 POLE_SLOPE_TOLERANCE = 0.05
+HOLD_SWEEP_BIAS_LIMIT_PHASE = 4096.0  # 22.5 electrical degrees.
 
 
 class CalibrationError(ValueError):
@@ -48,6 +50,7 @@ class TraceFit:
     max_abs_error_phase: float
     electrical_coverage_turns: float
     mechanical_coverage_turns: float
+    anchor_bias_phase: float | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +69,8 @@ class CalibrationResult:
 
     def as_dict(self) -> dict:
         return {
+            "provisional": True,
+            "installed": False,
             "direction": self.direction,
             "poles": self.poles,
             "zero_count": self.zero_count,
@@ -206,8 +211,11 @@ def estimate_zero_count(records: Sequence[Mapping], *, direction: int, poles: in
         raise CalibrationError("direction must be +1 or -1")
     if type(poles) is not int or not 1 <= poles <= 32:
         raise CalibrationError("pole-pair count must be an integer in 1..32")
-    if len(records) < 8:
-        raise CalibrationError("insufficient hold samples: need at least 8")
+    if len(records) < 12:
+        raise CalibrationError("insufficient hold samples: need at least 12")
+    if isinstance(phase_tolerance, bool) or not isinstance(phase_tolerance, (int, float)) or \
+            not math.isfinite(phase_tolerance) or not 0 < phase_tolerance < PHASE_MODULUS / 4:
+        raise CalibrationError("invalid electrical hold tolerance")
     times, phases, raw = _validate_records(records, "hold")
     if max(times) - min(times) < 0.20:
         raise CalibrationError("hold duration is too short")
@@ -216,7 +224,7 @@ def estimate_zero_count(records: Sequence[Mapping], *, direction: int, poles: in
     if max(abs(e) for e in phase_errors) > phase_tolerance:
         raise CalibrationError("hold command phase is unstable")
     unwrapped = unwrap_circular(raw, RAW_MODULUS, max_step=2048)
-    if max(unwrapped) - min(unwrapped) > 1024:
+    if (max(unwrapped) - min(unwrapped)) * poles * 4 > phase_tolerance:
         raise CalibrationError("rotor moved during stator hold")
     # Circular mean handles a valid zero near the 14-bit wrap boundary.
     sx = sum(math.cos(2 * math.pi * v / RAW_MODULUS) for v in raw)
@@ -244,10 +252,11 @@ def analyze(records: Sequence[Mapping], *, direction: int, poles: int) -> Calibr
     fits = []
     sweep_signs = set()
     for group in grouped.values():
+        fit = fit_trace(group, direction=direction, poles=poles)
         phase_path = unwrap_circular((r["phase16"] for r in group), PHASE_MODULUS)
         sweep_sign = 1 if phase_path[-1] > phase_path[0] else -1
         sweep_signs.add(sweep_sign)
-        fits.append(fit_trace(group, direction=direction, poles=poles, sweep_direction=sweep_sign))
+        fits.append(fit)
     if sweep_signs != {-1, 1}:
         raise CalibrationError("forward and reverse sweep directions are required")
     for fit in fits:
@@ -262,6 +271,19 @@ def analyze(records: Sequence[Mapping], *, direction: int, poles: int) -> Calibr
     if not anchor:
         raise CalibrationError("a known phase16=0 D-axis hold is required to anchor zero")
     zero = estimate_zero_count(anchor, direction=direction, poles=poles)
+    anchored_fits = []
+    for group, fit in zip(grouped.values(), fits):
+        # A good slope also fits a trace shifted by 180 electrical degrees.
+        # Cross-check its circular phase against the independently held zero.
+        errors = [((r["phase16"] - (r["raw_angle"] - zero) * direction * poles * 4 +
+                    PHASE_MODULUS // 2) % PHASE_MODULUS) - PHASE_MODULUS // 2 for r in group]
+        sx = sum(math.cos(2 * math.pi * value / PHASE_MODULUS) for value in errors)
+        sy = sum(math.sin(2 * math.pi * value / PHASE_MODULUS) for value in errors)
+        bias = math.atan2(sy, sx) * PHASE_MODULUS / (2 * math.pi)
+        if math.hypot(sx, sy) < len(errors) * 0.60 or abs(bias) > HOLD_SWEEP_BIAS_LIMIT_PHASE:
+            raise CalibrationError("sweep phase disagrees with the fixed D-axis zero anchor")
+        anchored_fits.append(replace(fit, anchor_bias_phase=bias))
+    fits = anchored_fits
     total = sum(f.inlier_count for f in fits); count = sum(f.sample_count for f in fits)
     return CalibrationResult(direction, poles, zero, tuple(fits), total, count, total / count,
                              math.sqrt(sum(f.rmse_phase**2*f.inlier_count for f in fits)/total),
@@ -438,16 +460,51 @@ class SensorCalibrationClient:
         return records
 
 
+def load_records(path: Path) -> list[Mapping]:
+    """Read a legacy sample array or one complete-schema capture JSONL file.
+
+    Recompute the fit from samples; logged fit/result fields are never trusted.
+    Faulted captures remain useful for offline inspection, with no installation.
+    """
+    raw = Path(path).read_text(encoding="utf-8-sig")
+    if raw.lstrip().startswith("["):
+        data = json.loads(raw)
+        if not isinstance(data, list):
+            raise CalibrationError("input JSON must be an array of sample records")
+        return data
+    records, started = [], False
+    for number, line in enumerate(raw.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise CalibrationError(f"capture JSONL line {number} is incomplete or invalid") from exc
+        if not isinstance(event, dict) or not isinstance(event.get("event"), str):
+            raise CalibrationError(f"capture JSONL line {number} lacks an event")
+        if event["event"] == "start":
+            if started or records or event.get("schema") != CAPTURE_SCHEMA:
+                raise CalibrationError("capture has mixed sessions or an unsupported schema")
+            started = True
+        elif not started:
+            raise CalibrationError("capture must begin with its schema start event")
+        elif event["event"] == "sample":
+            if not isinstance(event.get("record"), dict):
+                raise CalibrationError(f"capture sample at line {number} is invalid")
+            records.append(event["record"])
+    if not started or not records:
+        raise CalibrationError("capture contains no sample evidence")
+    return records
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("records", type=Path, help="offline JSON array of captured records")
+    parser.add_argument("records", type=Path, help="offline sample JSON array or capture JSONL log")
     parser.add_argument("--direction", type=int, choices=(-1, 1), required=True)
     parser.add_argument("--poles", type=int, required=True, help="user-provided pole-pair count")
     args = parser.parse_args(argv)
     try:
-        data = json.loads(args.records.read_text(encoding="utf-8"))
-        if not isinstance(data, list):
-            raise CalibrationError("input JSON must be an array of sample records")
+        data = load_records(args.records)
         print(json.dumps(analyze(data, direction=args.direction, poles=args.poles).as_dict(), indent=2))
         return 0
     except (OSError, json.JSONDecodeError, CalibrationError, ValueError) as exc:

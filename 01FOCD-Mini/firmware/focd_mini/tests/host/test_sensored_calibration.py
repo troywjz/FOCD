@@ -1,7 +1,9 @@
 """Pure host tests for sensored calibration math and evidence rejection."""
 import math
+import json
 import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -108,6 +110,41 @@ class SensoredCalibrationTests(unittest.TestCase):
             with self.subTest(actual=actual), self.assertRaises(calibration.CalibrationError):
                 calibration.fit_trace(sweep("forward", 1, poles=actual), direction=1, poles=7)
 
+    def test_half_electrical_turn_anchor_mismatch_is_rejected(self):
+        zero = 4000
+        records = sweep("forward", 1, zero=zero) + sweep("reverse", -1, zero=zero)
+        half_electrical_turn = round(16384 / (2 * 7))
+        records += hold(zero=zero + half_electrical_turn)
+        with self.assertRaisesRegex(calibration.CalibrationError, "zero anchor"):
+            calibration.analyze(records, direction=1, poles=7)
+
+    def test_missing_phase_is_rejected_as_invalid_evidence(self):
+        records = sweep("forward", 1) + sweep("reverse", -1) + hold()
+        del records[0]["phase16"]
+        with self.assertRaisesRegex(calibration.CalibrationError, "phase16"):
+            calibration.analyze(records, direction=1, poles=7)
+
+    def test_hold_jitter_uses_electrical_not_mechanical_angle(self):
+        records = hold(zero=4000)
+        for i, record in enumerate(records):
+            record["raw_angle"] = 4000 + (73 if i % 2 else 0)
+        calibration.estimate_zero_count(records, direction=1, poles=7)
+        records[-1]["raw_angle"] = 4074
+        with self.assertRaisesRegex(calibration.CalibrationError, "rotor moved"):
+            calibration.estimate_zero_count(records, direction=1, poles=7)
+
+    def test_small_opposite_sweep_lags_are_recorded(self):
+        zero = 4000
+        records = []
+        for name, sign in (("forward", 1), ("reverse", -1)):
+            trace = sweep(name, sign, zero=zero)
+            for record in trace:
+                record["raw_angle"] = (record["raw_angle"] - sign * 50) % 16384
+            records += trace
+        result = calibration.analyze(records + hold(zero=zero), direction=1, poles=7)
+        self.assertGreater(result.fits[0].anchor_bias_phase, 0)
+        self.assertLess(result.fits[1].anchor_bias_phase, 0)
+
     def test_raw_status_bit_two_is_preserved_without_masking_fault_bits(self):
         records = sweep("forward", 1)
         for record in records:
@@ -117,6 +154,37 @@ class SensoredCalibrationTests(unittest.TestCase):
             records[0]["mg"] = fault
             with self.subTest(mg=fault), self.assertRaises(calibration.CalibrationError):
                 calibration.fit_trace(records, direction=1, poles=7)
+
+    def test_capture_jsonl_reanalysis_uses_samples_not_logged_result(self):
+        records = sweep("forward", 1) + sweep("reverse", -1) + hold()
+        events = [{"event": "start", "schema": calibration.CAPTURE_SCHEMA}]
+        events += [{"event": "sample", "record": row} for row in records]
+        events += [{"event": "result", "result": {"direction": -1, "zero_count": 999}}]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "capture.jsonl"
+            path.write_text("\n".join(map(json.dumps, events)), encoding="utf-8-sig")
+            decoded = calibration.load_records(path)
+            result = calibration.analyze(decoded, direction=1, poles=7).as_dict()
+            self.assertEqual(result["direction"], 1)
+            self.assertNotEqual(result["zero_count"], 999)
+            self.assertTrue(result["provisional"])
+            self.assertFalse(result["installed"])
+            path.write_text(json.dumps(records), encoding="utf-8")
+            self.assertEqual(calibration.load_records(path), records)
+
+    def test_mixed_truncated_and_schema_less_captures_are_rejected(self):
+        start = {"event": "start", "schema": calibration.CAPTURE_SCHEMA}
+        sample = {"event": "sample", "record": hold()[0]}
+        cases = [[sample], [start, sample, start], [dict(start, schema="other"), sample], [start]]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "capture.jsonl"
+            for case in cases:
+                path.write_text("\n".join(map(json.dumps, case)), encoding="utf-8")
+                with self.subTest(case=case), self.assertRaises(calibration.CalibrationError):
+                    calibration.load_records(path)
+            path.write_text(json.dumps(start) + '\n{"event":', encoding="utf-8")
+            with self.assertRaisesRegex(calibration.CalibrationError, "line 2"):
+                calibration.load_records(path)
 
 
 class FakeClock:

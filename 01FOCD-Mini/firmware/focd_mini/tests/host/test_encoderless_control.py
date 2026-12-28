@@ -50,6 +50,189 @@ class FakeTransport:
             self.motion.state["capabilities"] = ec.CAP_ENCODERLESS
 
 class EncoderlessControlTests(unittest.TestCase):
+    def test_sensor_calibration_success_order_and_provisional_tag(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        class Client:
+            def __init__(self):
+                self.calls=[]
+                self.motion=type("Motion", (), {"report":lambda _: {"mode":0,"motion_fault":0,"runtime_fault":0,"capabilities":ec.CAP_ENCODERLESS|8}})()
+            def read_report(self):
+                self.calls.append(("read_report", {})); return {"matrix": list(range(18)), "encoderless": {"qualified": 1, "fault":0}}
+            def stop(self): self.calls.append(("stop", {})); return {"motion": {"mode": 0}}
+        class Sensor:
+            def align(self, **kw):
+                self.calls.append(("align", kw)); kw["on_record"]({"stage":"hold", "phase16":0})
+            def capture_jog(self, **kw):
+                self.calls.append(("sweep", kw)); kw["on_record"]({"stage":"sweep", "trace":kw["trace"], "phase16":1})
+            def __init__(self): self.calls=[]
+        client, sensor, log = Client(), Sensor(), []
+        def one_direction(records, *, direction, poles):
+            if direction != 1: raise ValueError("reject opposite direction")
+            return SimpleNamespace(as_dict=lambda: {"stable": True})
+        with patch("sensored_calibration.analyze", side_effect=one_direction):
+            result = ec.run_sensor_calibration(client, sensor, log.append, session=8, seq=3)
+        self.assertTrue(result["provisional"])
+        self.assertFalse(result["installed"])
+        self.assertEqual([x[0] for x in sensor.calls], ["align", "sweep", "sweep"])
+        self.assertEqual([x[1]["seq"] for x in sensor.calls], [3, 4, 5])
+        self.assertEqual([x[1]["session"] for x in sensor.calls], [8, 8, 8])
+        self.assertEqual([x[1]["duration_ms"] for x in sensor.calls], [2000, 3000, 3000])
+        self.assertEqual([x[1]["ehz"] for x in sensor.calls[1:]], [2.0, -2.0])
+        self.assertEqual([x[0] for x in client.calls], ["read_report", "stop"])
+        self.assertEqual(log[0]["event"], "phase_qualification")
+        self.assertEqual(sum(x["event"] == "sample" for x in log), 3)
+        self.assertEqual(log[-1]["event"], "stop_readback")
+
+    def test_sensor_calibration_failure_stops_chain_and_logs_error(self):
+        class Client:
+            def __init__(self):
+                self.calls=[]
+                self.motion=type("Motion", (), {"report":lambda _: {"mode":0,"motion_fault":0,"runtime_fault":0,"capabilities":ec.CAP_ENCODERLESS|8}})()
+            def read_report(self): raise RuntimeError("qualification failed")
+            def stop(self): self.calls.append("stop"); return {"motion":{"mode":0}}
+        class Sensor:
+            def __init__(self): self.calls=[]
+            def align(self, **kw): self.calls.append("align")
+            def capture_jog(self, **kw): self.calls.append("sweep")
+        client, sensor, log = Client(), Sensor(), []
+        with self.assertRaisesRegex(RuntimeError, "qualification"):
+            ec.run_sensor_calibration(client, sensor, log.append, session=8, seq=1)
+        self.assertEqual(client.calls, ["stop"])
+        self.assertEqual(sensor.calls, [])
+        self.assertEqual([x["event"] for x in log], ["error", "stop_readback"])
+
+    def test_complete_synthetic_capture_reaches_real_fit_without_installing(self):
+        from types import SimpleNamespace
+        client = SimpleNamespace(
+            motion=SimpleNamespace(report=lambda: {"mode": 0, "capabilities": 12}),
+            read_report=lambda: {"encoderless": {"qualified": 1, "fault": 0}, "matrix": list(range(18))},
+            stop=lambda: {"motion": {"mode": 0}})
+        class Sensor:
+            def align(self, **kw):
+                for index in range(16):
+                    kw["on_record"]({"stage": "hold", "time_s": index * .03,
+                                     "phase16": 0, "raw_angle": 4000, "crc_ok": True, "mg": 0})
+            def capture_jog(self, **kw):
+                sign = 1 if kw["ehz"] > 0 else -1
+                for index in range(64):
+                    phase = round(sign * 2.75 * 65536 * index / 63)
+                    kw["on_record"]({"stage": "sweep", "trace": kw["trace"], "time_s": index * .03,
+                                     "phase16": phase % 65536,
+                                     "raw_angle": round(4000 + phase / 28) % 16384,
+                                     "crc_ok": True, "mg": 0})
+        log = []
+        result = ec.run_sensor_calibration(client, Sensor(), log.append, session=8, seq=1)
+        self.assertEqual((result["fit"]["direction"], result["fit"]["zero_count"]), (1, 4000))
+        self.assertFalse(result["installed"])
+        self.assertFalse(result["commissioned"])
+        self.assertEqual(sum(row["event"] == "sample" for row in log), 144)
+        self.assertTrue(log[-1]["healthy"])
+
+    def test_sensor_calibration_requires_existing_qualification_without_drive_retry(self):
+        class Client:
+            motion=type("Motion", (), {"report":lambda _: {"mode":0,"motion_fault":0,"runtime_fault":0,"capabilities":ec.CAP_ENCODERLESS|8}})()
+            def __init__(self): self.drives=[]
+            def read_report(self): return {"matrix":[], "encoderless":{"qualified":0,"fault":0}}
+            def probe(self, **kw): self.drives.append("probe")
+            def stop(self): self.drives.append("stop"); return {"motion":{"mode":0}}
+        class Sensor:
+            def align(self, **kw): self.fail("calibration hold must not start")
+            def capture_jog(self, **kw): self.fail("calibration sweep must not start")
+        client=Client(); log=[]
+        with self.assertRaisesRegex(ec.EncoderlessError, "already be qualified"):
+            ec.run_sensor_calibration(client, Sensor(), log.append, session=4, seq=7)
+        self.assertEqual(client.drives, ["stop"])
+        self.assertEqual([x["event"] for x in log], ["error", "stop_readback"])
+
+    def test_sensor_calibration_stop_failure_is_reported_and_logged(self):
+        class Client:
+            motion=type("Motion", (), {"report":lambda _: {"mode":0,"motion_fault":0,"runtime_fault":0,"capabilities":ec.CAP_ENCODERLESS|8}})()
+            def read_report(self): return {"matrix":[], "encoderless":{"qualified":1,"fault":0}}
+            def stop(self): raise OSError("stop timeout")
+        class Sensor:
+            def align(self, **kw): raise RuntimeError("sample failed")
+            def capture_jog(self, **kw): self.fail("later sweep must not run")
+        log=[]
+        with self.assertRaisesRegex(RuntimeError, "sample failed"):
+            ec.run_sensor_calibration(Client(), Sensor(), log.append, session=2, seq=1)
+        self.assertEqual(log[-1]["event"], "stop_readback")
+        self.assertFalse(log[-1]["acknowledged"])
+
+    def test_sensor_calibration_stop_failure_fails_successful_fit(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        class Client:
+            motion=type("Motion", (), {"report":lambda _: {"mode":0,"motion_fault":0,"runtime_fault":0,"capabilities":ec.CAP_ENCODERLESS|8}})()
+            def read_report(self): return {"matrix":[], "encoderless":{"qualified":1,"fault":0}}
+            def stop(self): raise OSError("stop timeout")
+        class Sensor:
+            def align(self, **kw): kw["on_record"]({"stage":"hold", "phase16":0})
+            def capture_jog(self, **kw): kw["on_record"]({"stage":"sweep", "trace":kw["trace"], "phase16":1})
+        log=[]
+        def one_direction(records, *, direction, poles):
+            if direction != 1: raise ValueError("reject opposite direction")
+            return SimpleNamespace(as_dict=lambda: {"stable":True})
+        with patch("sensored_calibration.analyze", side_effect=one_direction):
+            with self.assertRaisesRegex(ec.EncoderlessError, "STOP/readback failed"):
+                ec.run_sensor_calibration(Client(), Sensor(), log.append, session=2, seq=1)
+        self.assertEqual(log[-1]["event"], "stop_readback")
+
+    def test_idle_stop_with_latched_fault_rejects_the_fit(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        client = SimpleNamespace(
+            motion=SimpleNamespace(report=lambda: {"mode": 0, "capabilities": 12}),
+            read_report=lambda: {"encoderless": {"qualified": 1, "fault": 0}, "matrix": []},
+            stop=lambda: {"motion": {"mode": 0, "runtime_fault": 7}})
+        sensor = SimpleNamespace(align=lambda **kw: None, capture_jog=lambda **kw: None)
+        log = []
+        with patch("sensored_calibration.analyze", return_value=SimpleNamespace(as_dict=lambda: {})):
+            with self.assertRaisesRegex(ec.EncoderlessError, "faulted endpoint"):
+                ec.run_sensor_calibration(client, sensor, log.append, session=1, seq=1, direction=1)
+        self.assertTrue(log[-1]["acknowledged"])
+        self.assertFalse(log[-1]["healthy"])
+
+    def test_log_failure_during_hold_stops_before_any_sweep(self):
+        from types import SimpleNamespace
+        calls = []
+        client = SimpleNamespace(
+            motion=SimpleNamespace(report=lambda: {"mode": 0, "capabilities": 12}),
+            read_report=lambda: {"encoderless": {"qualified": 1, "fault": 0}, "matrix": []},
+            stop=lambda: calls.append("stop") or {"motion": {"mode": 0}})
+        def hold(**kw):
+            calls.append("hold")
+            kw["on_record"]({"stage": "hold"})
+        def logger(row):
+            if row["event"] == "sample":
+                raise OSError("log storage full")
+        sensor = SimpleNamespace(align=hold, capture_jog=lambda **kw: calls.append("sweep"))
+        with self.assertRaisesRegex(OSError, "storage full"):
+            ec.run_sensor_calibration(client, sensor, logger, session=1, seq=1)
+        self.assertEqual(calls, ["hold", "stop"])
+
+    def test_cli_metadata_is_saved_before_connect_and_preserves_connection_error(self):
+        import hashlib, json, tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "calibration.jsonl"
+            image = b"exact-verified-image"
+            layout = {"encoderless_report": 0x20000100, "encoderless_matrix": 0x20000200,
+                      "encoderless_abi": 1, "sensor_report": 0x20000300, "sensor_abi": 1}
+            def connect():
+                start = json.loads(output.read_text().splitlines()[0])
+                self.assertEqual(start["image_sha256"], hashlib.sha256(image).hexdigest())
+                self.assertEqual(start["parameters"]["sweep_hz"], 2.0)
+                raise OSError("offline connection failure")
+            with patch.object(ec.motion_stlink, "load_manifest", return_value=(image, layout)), \
+                    patch.object(ec.motor_lab, "connect", side_effect=connect) as probe:
+                result = ec.main(["unused.json", "calibrate", "--drive", "--output", str(output)])
+            self.assertEqual(result, 1)
+            probe.assert_called_once()
+            rows = [json.loads(line) for line in output.read_text().splitlines()]
+            self.assertEqual([row["event"] for row in rows], ["start", "error"])
+            self.assertEqual(rows[-1]["message"], "offline connection failure")
+
     def test_jog_encode_sign_limits(self):
         self.assertEqual(ec.encode_jog(.5, 80, 1500), (80 << 16) | 500)
         self.assertEqual(ec.encode_jog(-.5, 80, 1500), -((80 << 16) | 500))
@@ -135,6 +318,26 @@ class EncoderlessControlTests(unittest.TestCase):
             mpath.write_text(json.dumps(manifest), encoding="utf-8")
             with patch.object(ec.motor_lab, "connect", side_effect=AssertionError("USB opened")):
                 self.assertEqual(ec.main([str(mpath), "jog", "--drive", "--check-files"]), 0)
+
+    def test_calibrate_preflight_never_connects_or_creates_output(self):
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as td:
+            output = Path(td) / "calibration.jsonl"
+            with patch.object(ec.motion_stlink, "load_manifest", return_value=(b"image", {
+                    "encoderless_report": 1, "encoderless_matrix": 2, "encoderless_abi": 1,
+                    "sensor_report": 3, "sensor_abi": 1})), \
+                 patch.object(ec.motor_lab, "connect", side_effect=AssertionError("USB opened")):
+                self.assertEqual(ec.main(["manifest.json", "calibrate", "--drive", "--check-files",
+                                          "--output", str(output)]), 0)
+                self.assertFalse(output.exists())
+                self.assertEqual(ec.main(["manifest.json", "calibrate", "--drive", "--output",
+                                          str(output), "--cal-ma", "101"]), 1)
+                self.assertFalse(output.exists())
+                output.write_text("existing", encoding="utf-8")
+                self.assertEqual(ec.main(["manifest.json", "calibrate", "--drive", "--output",
+                                          str(output)]), 1)
+                self.assertEqual(output.read_text(encoding="utf-8"), "existing")
 
 
 if __name__=='__main__':unittest.main()
