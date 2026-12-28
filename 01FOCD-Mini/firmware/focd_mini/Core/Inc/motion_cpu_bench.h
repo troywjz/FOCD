@@ -8,8 +8,9 @@
  * RuntimeOutput is discarded; this harness has no actuator/endpoint reference. */
 enum {
   MOTION_CPU_BENCH_MAGIC = 0x3142434DU,
-  MOTION_CPU_BENCH_VERSION = 1U,
+  MOTION_CPU_BENCH_VERSION = 2U, /* reserved[2]&1: IRQ timing fields unmeasured. */
   MOTION_CPU_BENCH_CASES = 6U,
+  MOTION_CPU_BENCH_FRAMES = 2400U, /* 120 ms: score + startup + settling tail. */
   MOTION_CPU_BENCH_MAX_FRAMES = 6000U
 };
 

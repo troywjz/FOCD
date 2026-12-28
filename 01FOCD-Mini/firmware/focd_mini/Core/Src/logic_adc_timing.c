@@ -1,15 +1,26 @@
 #include "main.h"
 #include "bench_safety.h"
 #include "logic_adc_timing.h"
+#ifdef FOCD_CPU_BENCH_SSI
+#include "logic_ssi_timing.h"
+#endif
+#include "motion_cpu_bench.h"
+#include "motion_export.h"
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+#include "logic_ssi_dma.h"
+#endif
 
 extern ADC_HandleTypeDef hadc1;
 
-enum { FRAME_COUNT = 2000U, DMA_EVERY_FRAMES = 20U, STAGE_TIMEOUT_MS = 150U,
+enum { FRAME_COUNT = MOTION_CPU_BENCH_FRAMES, DMA_EVERY_FRAMES = 20U, STAGE_TIMEOUT_MS = 150U,
        MAX_IRQ_BODY_CYCLES = 3300U };
 #define GATE_A (PWM_UL_Pin | PWM_UH_Pin | PWM_VH_Pin | PWM_WH_Pin)
 #define GATE_B (PWM_VL_Pin | PWM_WL_Pin)
 #define DWT_CTRL_CYCCNTENA (1UL << 0)
 #define DEMCR_TRCENA (1UL << 24)
+#ifndef LOGIC_ADC_FIRST_FAULT_HOOK
+#define LOGIC_ADC_FIRST_FAULT_HOOK() ((void)0)
+#endif
 
 typedef struct {
   uint32_t cr1, cr2, smpr1, smpr2, sqr1, sqr2, sqr3, jsqr;
@@ -27,11 +38,22 @@ static volatile uint32_t dma_raw;
 static uint32_t saved_demcr, saved_dwt_ctrl;
 static uint32_t saved_adc_irq_enabled, saved_dma_clock, saved_tim2_clock;
 static uint32_t saved_adc_irq_priority;
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+static uint32_t saved_tim2_irq_enabled, saved_tim2_irq_priority;
+static volatile bool trigger_running;
+#endif
 static AdcSaved adc_saved;
 static TimSaved tim_saved;
 static DmaSaved dma_saved;
 static uint8_t snapshot_valid;
 static volatile uint8_t cleanup_pending;
+#ifdef FOCD_ADC_PROFILE
+typedef struct {
+  uint32_t magic,version,stage,frame,body,preempting_launches;
+  uint32_t capture,pre_guard,adc_dma,collect,compute,post_guard;
+} LogicAdcProfile;
+MOTION_SWDEXPORT volatile LogicAdcProfile logic_adc_profile={.magic=0x3150414cU,.version=1U};
+#endif
 
 static void force_outputs_off(void)
 {
@@ -77,7 +99,13 @@ static void capture_registers(void)
 static void restore_registers(void)
 {
   if (!snapshot_valid) return;
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  trigger_running=false;
+#endif
   CLEAR_BIT(TIM2->CR1, TIM_CR1_CEN);
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  CLEAR_BIT(TIM2->DIER,TIM_DIER_CC1IE);
+#endif
   CLEAR_BIT(ADC1->CR2, ADC_CR2_JEXTTRIG | ADC_CR2_EXTTRIG | ADC_CR2_DMA);
   CLEAR_BIT(DMA1_Channel1->CCR, DMA_CCR_EN);
   DMA1->IFCR = DMA_IFCR_CGIF1; /* Entry requires these flags clear. */
@@ -104,6 +132,11 @@ static void restore_registers(void)
   TIM2->CR1 = tim_saved.cr1;
   if (!saved_adc_irq_enabled) HAL_NVIC_DisableIRQ(ADC1_2_IRQn);
   NVIC_SetPriority(ADC1_2_IRQn, saved_adc_irq_priority);
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  HAL_NVIC_ClearPendingIRQ(TIM2_IRQn); /* Entry required no pending event. */
+  NVIC_SetPriority(TIM2_IRQn,saved_tim2_irq_priority);
+  if(!saved_tim2_irq_enabled)HAL_NVIC_DisableIRQ(TIM2_IRQn);
+#endif
   if (!saved_tim2_clock) __HAL_RCC_TIM2_CLK_DISABLE();
   if (!saved_dma_clock) __HAL_RCC_DMA1_CLK_DISABLE();
   CoreDebug->DEMCR = saved_demcr;
@@ -114,11 +147,25 @@ static void restore_registers(void)
 
 static void fail(LogicAdcTimingFault fault)
 {
-  force_outputs_off();
+  /* Publish first cause before a higher-priority trigger or nFAULT handler
+   * can observe shutdown. Preserve the incoming interrupt mask. */
+  const uint32_t primask=__get_PRIMASK();
+  __disable_irq();
+  LOGIC_ADC_FIRST_FAULT_HOOK();
   if(!report.fault)report.fault = (uint32_t)fault;
   /* Publish terminal FAULT only after main has restored the peripherals. */
   cleanup_pending = 1U;
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  trigger_running=false;
+  CLEAR_BIT(TIM2->DIER,TIM_DIER_CC1IE);
+#endif
   CLEAR_BIT(TIM2->CR1, TIM_CR1_CEN);
+  __DMB();
+  __set_PRIMASK(primask);
+  force_outputs_off();
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  LogicSsiTiming_Abort();
+#endif
   CLEAR_BIT(ADC1->CR2, ADC_CR2_JEXTTRIG | ADC_CR2_DMA);
   CLEAR_BIT(ADC1->CR1, ADC_CR1_JEOCIE);
 }
@@ -133,6 +180,7 @@ void LogicAdcTiming_Start(void (*frame_hook)(void))
   uint32_t dma_flags;
   if (report.state == LOGIC_ADC_TIMING_RUNNING || cleanup_pending) return;
   if (report.state == LOGIC_ADC_TIMING_FAULT) return;
+  report=(LogicAdcTimingReport){.period_min_cycles=UINT32_MAX,.vref_min=UINT32_MAX};
   if (!inhibited()) { force_outputs_off(); report.fault = LOGIC_ADC_TIMING_FAULT_INHIBIT;
     report.state = LOGIC_ADC_TIMING_FAULT; return; }
   if ((ADC1->CR2 & (ADC_CR2_JEXTTRIG|ADC_CR2_DMA|ADC_CR2_CONT)) || (TIM2->CR1 & TIM_CR1_CEN) ||
@@ -148,6 +196,17 @@ void LogicAdcTiming_Start(void (*frame_hook)(void))
   saved_adc_irq_enabled = (NVIC->ISER[(((uint32_t)ADC1_2_IRQn) >> 5U)] &
                            (1UL << (((uint32_t)ADC1_2_IRQn) & 0x1FU))) != 0U;
   saved_adc_irq_priority = NVIC_GetPriority(ADC1_2_IRQn);
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  if(NVIC_GetPendingIRQ(TIM2_IRQn) || TIM2->DIER)
+  {
+    report.fault=LOGIC_ADC_TIMING_FAULT_RESOURCE;
+    report.state=LOGIC_ADC_TIMING_FAULT;
+    force_outputs_off();return;
+  }
+  saved_tim2_irq_enabled=(NVIC->ISER[((uint32_t)TIM2_IRQn)>>5U]&
+                         (1UL<<(((uint32_t)TIM2_IRQn)&31U)))!=0U;
+  saved_tim2_irq_priority=NVIC_GetPriority(TIM2_IRQn);
+#endif
   saved_dma_clock = (RCC->AHBENR & RCC_AHBENR_DMA1EN) != 0U;
   saved_tim2_clock = (RCC->APB1ENR & RCC_APB1ENR_TIM2EN) != 0U;
   if (!saved_dma_clock) __HAL_RCC_DMA1_CLK_ENABLE();
@@ -193,7 +252,21 @@ void LogicAdcTiming_Start(void (*frame_hook)(void))
   TIM2->SMCR = 0U; TIM2->DIER = 0U; TIM2->PSC = 0U;
   TIM2->ARR = 3599U; TIM2->CNT = 0U; TIM2->SR = 0U;
   TIM2->CCER = 0U; TIM2->CCMR1 = 0U; TIM2->CCMR2 = 0U;
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  /* SPI compare is early; ADC TRGO remains the unshifted update event. */
+  TIM2->CCR1=LOGIC_SSI_DMA_TIMER_COMPARE;
+#endif
   TIM2->EGR = TIM_EGR_UG; TIM2->SR = 0U;
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  if(TIM2->PSC!=0U || TIM2->ARR!=3599U || TIM2->CR2!=TIM_CR2_MMS_1 ||
+     TIM2->CCER || TIM2->CCMR1 || TIM2->CCMR2 ||
+     TIM2->CCR1!=LOGIC_SSI_DMA_TIMER_COMPARE)
+  {
+    report.fault=LOGIC_ADC_TIMING_FAULT_REGISTER;
+    force_outputs_off();restore_registers();
+    report.state=LOGIC_ADC_TIMING_FAULT;return;
+  }
+#endif
   ADC1->CR2 |= ADC_CR2_JEXTTRIG;
 
   report.frames = 0U; report.period_min_cycles = UINT32_MAX;
@@ -206,9 +279,21 @@ void LogicAdcTiming_Start(void (*frame_hook)(void))
   CoreDebug->DEMCR |= DEMCR_TRCENA;
   DWT->CTRL |= DWT_CTRL_CYCCNTENA;
   if (!saved_adc_irq_enabled) HAL_NVIC_ClearPendingIRQ(ADC1_2_IRQn);
-  HAL_NVIC_SetPriority(ADC1_2_IRQn, 1U, 0U);
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  /* Trigger launch preempts ADC work; nFAULT retains higher priority 0. */
+  HAL_NVIC_SetPriority(ADC1_2_IRQn,2U,0U);
+  HAL_NVIC_SetPriority(TIM2_IRQn,1U,0U);
+  HAL_NVIC_ClearPendingIRQ(TIM2_IRQn);
+  TIM2->DIER=TIM_DIER_CC1IE;
+  HAL_NVIC_EnableIRQ(TIM2_IRQn);
+#else
+  HAL_NVIC_SetPriority(ADC1_2_IRQn,1U,0U);
+#endif
   HAL_NVIC_EnableIRQ(ADC1_2_IRQn);
   report.state = LOGIC_ADC_TIMING_RUNNING;
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  trigger_running=true;
+#endif
   TIM2->CR1 = TIM_CR1_CEN;
 }
 
@@ -217,6 +302,16 @@ void LogicAdcTiming_AdcIRQ(void)
   uint32_t entry, body;
   if (report.state != LOGIC_ADC_TIMING_RUNNING || cleanup_pending) return;
   entry = DWT->CYCCNT;
+#ifdef FOCD_ADC_PROFILE
+  uint32_t stamps[5];
+  const uint32_t launches_before=logic_ssi_dma_report.starts;
+#endif
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  const bool dma_ready_at_entry=LogicSsiTiming_CaptureEntry();
+#endif
+#ifdef FOCD_ADC_PROFILE
+  stamps[0]=DWT->CYCCNT;
+#endif
   if (report.frames) {
     uint32_t period = entry - last_entry;
     if (period < report.period_min_cycles) report.period_min_cycles = period;
@@ -224,6 +319,12 @@ void LogicAdcTiming_AdcIRQ(void)
   }
   last_entry = entry;
   if (!inhibited()) { fail(LOGIC_ADC_TIMING_FAULT_INHIBIT); return; }
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  if(!dma_ready_at_entry){fail(LOGIC_ADC_TIMING_FAULT_SSI);return;}
+#endif
+#ifdef FOCD_ADC_PROFILE
+  stamps[1]=DWT->CYCCNT;
+#endif
   report.inhibit_checks++;
   if (DMA1->ISR & DMA_ISR_TEIF1) { fail(LOGIC_ADC_TIMING_FAULT_DMA); return; }
   if (!(ADC1->SR & ADC_SR_JEOC)) { report.stale_updates++; fail(LOGIC_ADC_TIMING_FAULT_ADC); return; }
@@ -248,19 +349,83 @@ void LogicAdcTiming_AdcIRQ(void)
     ADC1->SQR1 = 0U; ADC1->SQR3 = 17U;
     ADC1->CR2 |= ADC_CR2_SWSTART;
   }
+#ifdef FOCD_CPU_BENCH_SSI
+#ifdef FOCD_ADC_PROFILE
+  stamps[2]=DWT->CYCCNT;
+#endif
+  if (!LogicSsiTiming_Frame()) { fail(LOGIC_ADC_TIMING_FAULT_SSI); return; }
+#endif
+#ifdef FOCD_ADC_PROFILE
+  stamps[3]=DWT->CYCCNT;
+#endif
+  if(cleanup_pending)return; /* A trigger fault may have preempted collection. */
   if (hook) hook();
+#ifdef FOCD_ADC_PROFILE
+  stamps[4]=DWT->CYCCNT;
+#endif
+  if(cleanup_pending)return;
   if (!inhibited()) { fail(LOGIC_ADC_TIMING_FAULT_INHIBIT); return; }
   report.frames++;
   body = DWT->CYCCNT - entry;
   if (body > report.body_max_cycles) report.body_max_cycles = body;
+#ifdef FOCD_ADC_PROFILE
+  const bool over_budget=body>MAX_IRQ_BODY_CYCLES;
+  if(over_budget)fail(LOGIC_ADC_TIMING_FAULT_BUDGET); /* Claim before profile stores. */
+  if(body>logic_adc_profile.body)
+  {
+    logic_adc_profile.stage=logic_ssi_timing_report.stage;
+    logic_adc_profile.frame=report.frames-1U;logic_adc_profile.body=body;
+    logic_adc_profile.preempting_launches=logic_ssi_dma_report.starts-launches_before;
+    logic_adc_profile.capture=stamps[0]-entry;
+    logic_adc_profile.pre_guard=stamps[1]-stamps[0];
+    logic_adc_profile.adc_dma=stamps[2]-stamps[1];
+    logic_adc_profile.collect=stamps[3]-stamps[2];
+    logic_adc_profile.compute=stamps[4]-stamps[3];
+    logic_adc_profile.post_guard=body-(stamps[4]-entry);
+  }
+  if(over_budget)return;
+#else
   if (body > MAX_IRQ_BODY_CYCLES) { fail(LOGIC_ADC_TIMING_FAULT_BUDGET); return; }
+#endif
   if (report.frames >= FRAME_COUNT) {
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+    trigger_running=false;
+#endif
+    cleanup_pending = 1U;
     CLEAR_BIT(TIM2->CR1, TIM_CR1_CEN);
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+    CLEAR_BIT(TIM2->DIER,TIM_DIER_CC1IE);
+    LogicSsiTiming_Abort();
+#endif
     CLEAR_BIT(ADC1->CR2, ADC_CR2_JEXTTRIG | ADC_CR2_DMA);
     CLEAR_BIT(ADC1->CR1, ADC_CR1_JEOCIE);
-    cleanup_pending = 1U;
   }
 }
+
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+MOTION_FASTCODE void LogicAdcTiming_TimerIRQ(void)
+{
+  if(!trigger_running)
+  {
+    CLEAR_BIT(TIM2->DIER,TIM_DIER_CC1IE);
+    TIM2->SR=(uint32_t)~TIM_SR_CC1IF;
+    return;
+  }
+  const uint32_t status=TIM2->SR;
+  TIM2->SR=(uint32_t)~TIM_SR_CC1IF;
+  /* Disabled CC channels can still latch compare flags at CNT=CCR=0. */
+  if(!(status&TIM_SR_CC1IF))
+  {fail(LOGIC_ADC_TIMING_FAULT_RESOURCE);return;}
+  /* DRV_OFF is an independent physical inhibit. Launch touches only encoder
+   * CS/SPI DMA; the complete timer check overlaps the transfer below. */
+  if(!(GPIOA->IDR&DRV_OFF_Pin))
+  {fail(LOGIC_ADC_TIMING_FAULT_INHIBIT);return;}
+  if(!LogicSsiTiming_Launch()) {fail(LOGIC_ADC_TIMING_FAULT_SSI);return;}
+  if(TIM2->DIER!=TIM_DIER_CC1IE || (TIM1->CR1&TIM_CR1_CEN) ||
+     (TIM1->BDTR&TIM_BDTR_MOE) || TIM1->CCER)
+    fail(LOGIC_ADC_TIMING_FAULT_INHIBIT);
+}
+#endif
 
 void LogicAdcTiming_Poll(uint32_t now_ms)
 {

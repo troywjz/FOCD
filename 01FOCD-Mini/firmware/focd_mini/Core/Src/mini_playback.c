@@ -100,7 +100,7 @@ static MiniPlayState step(MiniPlayback *p, const MiniFeedback *in, MiniCommand *
   if (in->encoder_seq != in->adc_seq || in->vbat_age_ticks > c->max_vbat_age_ticks)
     return finish(p, PLAY_STALE);
 
-  MiniFocInput sample;
+  MiniFocInput sample={0};
   sample.seq = in->adc_seq;
   sample.iq_ref_ma = 0;
   p->adc_result = MiniAdc_Convert(&c->adc, in->adc, &sample.adc);

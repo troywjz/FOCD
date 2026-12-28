@@ -1,5 +1,6 @@
 #include "mini_adc.h"
 #include "mini_memory.h"
+#include "motion_export.h"
 
 #define MINI_ADC_MAX_COUNT 4095U
 #define VBAT_DIVIDER 13U
@@ -105,6 +106,13 @@ MiniAdcResult MiniAdc_Prepare(const MiniAdcConfig *config,MiniAdcPrepared *prepa
   return MINI_ADC_OK;
 }
 
+#if defined(FOCD_MOTION_CONTROL_DIVIDER) && FOCD_MOTION_CONTROL_DIVIDER == 2
+/* Interleaved current control admits ADC guards every 50 us. Avoid Flash
+ * wait states on this shared acquisition path without changing its math. */
+#if defined(FOCD_MOTION_RAM) && (defined(__arm__) || defined(__thumb__))
+__attribute__((section(".RamFunc")))
+#endif
+#endif
 MiniAdcResult MiniAdc_ConvertPrepared(const MiniAdcPrepared *prepared,
                                       const uint16_t counts[4],MiniAdcSample *out)
 {

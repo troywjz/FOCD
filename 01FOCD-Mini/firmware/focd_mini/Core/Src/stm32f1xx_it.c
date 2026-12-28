@@ -255,9 +255,16 @@ void EXTI9_5_IRQHandler(void)
 
 /* USER CODE BEGIN 1 */
 #ifdef FOCD_MOTION
+#include "motion_export.h"
+/* TIM2 overflow/deadline can preempt ADC: keep this bounded path off Flash. */
+MOTION_FASTCODE
 void TIM2_IRQHandler(void)
 {
+#ifdef FOCD_CPU_BENCH_SSI_DMA
+  LogicAdcTiming_TimerIRQ();
+#else
   MotionBoard_TimerIRQ();
+#endif
 }
 #endif
 

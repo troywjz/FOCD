@@ -4,7 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Offline-only d-axis tone reference; one call represents one 20 kHz tick. */
+/* Numerical d-axis tone reference, without peripheral or enable writes.
+ * One call represents one 20 kHz tick. */
 typedef struct {
     uint32_t phase;
     uint32_t phase_step;
