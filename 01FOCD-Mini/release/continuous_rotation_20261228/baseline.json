@@ -225,5 +225,6 @@
     "image_sha256": "79defb7eacaabba557df7981abc7df004cea691c3544c89936fc0a2f04e6b9d3",
     "planned_ms": 15000,
     "observed_seconds": 4.05
-  }
+  },
+  "git_tag": "mini_motion_baseline_20261228"
 }
