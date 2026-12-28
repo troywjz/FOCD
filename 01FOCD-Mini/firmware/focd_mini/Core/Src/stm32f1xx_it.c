@@ -23,6 +23,9 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "bench_safety.h"
+#ifdef FOCD_CPU_BENCH
+#include "logic_adc_timing.h"
+#endif
 #ifdef FOCD_MOTION
 #include "motion_board.h"
 #endif
@@ -216,6 +219,10 @@ void SysTick_Handler(void)
 void ADC1_2_IRQHandler(void)
 {
   /* USER CODE BEGIN ADC1_2_IRQn 0 */
+#ifdef FOCD_CPU_BENCH
+  LogicAdcTiming_AdcIRQ();
+  return;
+#endif
 #ifdef FOCD_MOTION
   MotionBoard_AdcIRQ();
   return;

@@ -98,7 +98,8 @@ def verify_symbols(text, variant, mode):
                          "MotionBoard_TimerIRQ"}
             required |= {"main", "MotionRuntime_Step", "MotionPwm_SampleBeginAt",
                          "pwm_arm", "pwm_apply", "calculate"}
-        forbidden = names & {"CurrentSync_Poll", "BenchJog_Poll", "MotorPlayer_Poll",
+        forbidden = names & {"logic_bench_report", "motion_cpu_bench_report", "LogicBench_Poll",
+                             "CurrentSync_Poll", "BenchJog_Poll", "MotorPlayer_Poll",
                              "BoardCheck_Poll", "Shadow_Poll", "HAL_TIM_PWM_Start",
                              "HAL_FLASH_Program", "HAL_FLASHEx_Erase"}
         if forbidden or required - names:
@@ -111,7 +112,8 @@ def verify_symbols(text, variant, mode):
         r"^HAL_(TIM.*Start|ADC_Start|ADCEx_InjectedStart|CAN_Start|FLASH(Ex)?_(Program|Erase))", n)}
     forbidden |= names & {"MotionBoard_Init", "MotionEndpoint_Step", "motion_installation",
                           "motion_upload", "motion_report", "motion_snapshot", "motion_music_upload", "motion_music_report",
-                          "encoderless_report", "encoderless_matrix", "motion_sensor_report"}
+                          "encoderless_report", "encoderless_matrix", "motion_sensor_report",
+                          "logic_bench_report", "motion_cpu_bench_report", "LogicBench_Poll"}
     if variant in ("sync", "live", "music", "brake", "jog", "field", "step", "sweep", "player"):
         required |= {"CurrentSync_Poll", "sync_report", "TIM2_IRQHandler", "HAL_SPI_TransmitReceive",
                      "HAL_ADCEx_Calibration_Start"}
@@ -226,7 +228,8 @@ def main():
                                           "motion_board", "motion_profile", "motion_panel", "motion_prepare",
                                           "encoder_stream", "motion_music", "music_runtime", "motion_music_host", "motion_snapshot_native", "motion_launcher",
                                           "electrical_phase", "encoderless", "encoderless_control",
-                                          "sensored_tracking", "sensored_calibration", "mini_memory")):
+                                          "sensored_tracking", "sensored_calibration", "mini_memory",
+                                          "music_main_race", "motion_cpu_bench")):
         raise ValueError("required playback tests missing")
     print("\n".join(tests.strip().splitlines()[-3:]))
     digest = {}

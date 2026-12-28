@@ -89,6 +89,11 @@ option(FOCD_SWEEP_CHECK "Longer two-electrical-turn start test, motor can move" 
 option(FOCD_PLAYER "Fixed-axis, host-supervised melody fixture, motor can move" OFF)
 option(FOCD_MOTION "Commissioned, host-supervised closed-loop motion image" OFF)
 option(FOCD_RUNTIME_FLASH "Place the non-inlined runtime on the Flash instruction bus" OFF)
+option(FOCD_CPU_BENCH "Inhibited logic-only CPU and ADC timing diagnostic" OFF)
+option(FOCD_CPU_PROFILE "Instrument CPU diagnostic sub-sections" OFF)
+if(FOCD_CPU_BENCH AND NOT FOCD_MOTION)
+    message(FATAL_ERROR "FOCD_CPU_BENCH needs FOCD_MOTION kernels in a separate build tree")
+endif()
 if(FOCD_MOTION)
     if(FOCD_SHADOW OR FOCD_BOARD_CHECK OR FOCD_POR_CHECK OR FOCD_SYNC_CHECK OR
        FOCD_LIVE_CHECK OR FOCD_MUSIC_CHECK OR FOCD_PULSE_CHECK OR FOCD_BRAKE_CHECK OR
@@ -115,6 +120,16 @@ if(FOCD_MOTION)
         Core/Src/mini_frames.c Core/Src/mini_score.c Core/Src/mini_tone.c
         PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Release>:-O3>")
     set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME focd_mini_motion)
+    if(FOCD_CPU_BENCH)
+        if(FOCD_CPU_PROFILE)
+            target_compile_definitions(focd_motion_core PRIVATE FOCD_CPU_PROFILE=1)
+            target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE FOCD_CPU_PROFILE=1)
+        endif()
+        target_sources(${CMAKE_PROJECT_NAME} PRIVATE Core/Src/motion_cpu_bench.c
+            Core/Src/logic_adc_timing.c Core/Src/logic_bench_runner.c)
+        target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE FOCD_CPU_BENCH=1)
+        set_target_properties(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME focd_mini_logic_bench)
+    endif()
 endif()
 if(FOCD_PLAYER)
     if(FOCD_STEP_CHECK OR FOCD_SWEEP_CHECK OR FOCD_JOG_CHECK OR FOCD_FIELD_CHECK)
