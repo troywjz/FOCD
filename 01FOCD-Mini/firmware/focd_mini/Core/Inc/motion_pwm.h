@@ -19,6 +19,8 @@ bool MotionPwm_SampleBegin(void);
 bool MotionPwm_SampleBeginAt(uint16_t entry,uint16_t sample_count,
                              bool downcount,bool update_pending);
 extern volatile uint32_t motion_pwm_sample_fault;
+/* Sticky first callback cause: high 16 bits are reject reason, low 16 bits
+ * are elapsed TIM3 cycles from the installed deadline entry. */
 extern volatile uint32_t motion_pwm_callback_fault;
 
 /* Install this frame's independently measured TIM3 deadline after Begin.
@@ -29,5 +31,7 @@ bool MotionPwm_FrameComplete(void);
 
 /* EXTI/BKIN software fault path. Sticky until MCU reset; never auto-retried. */
 void MotionPwm_Fault(void);
+/* True after any PWM protection path has latched until MCU reset. */
+bool MotionPwm_FaultLatched(void);
 
 #endif

@@ -18,6 +18,11 @@
 #ifndef MOTION_TIM1_CLEAR_UIF
 #define MOTION_TIM1_CLEAR_UIF() (TIM1->SR = (uint32_t)~TIM_SR_UIF)
 #endif
+#ifndef MOTION_PWM_IRQ_SAVE
+#define MOTION_PWM_IRQ_SAVE() (__get_PRIMASK())
+#define MOTION_PWM_IRQ_DISABLE() __disable_irq()
+#define MOTION_PWM_IRQ_RESTORE(state) do { if ((state) == 0U) __enable_irq(); } while (0)
+#endif
 
 static volatile bool commissioned;
 static volatile bool fault_latched;
@@ -103,10 +108,22 @@ void MotionPwm_Fault(void)
   pwm_off();
 }
 
+bool MotionPwm_FaultLatched(void)
+{
+  /* An EXTI can arrive after the detail word is published but before the
+   * generic latch/store in MotionPwm_Fault(). That detail already owns first. */
+  return fault_latched || motion_pwm_callback_fault!=0U || motion_pwm_sample_fault!=0U;
+}
+
 static void reject_callback(uint32_t reason)
 {
+  /* Publish the first callback cause before DRV_OFF can assert nFAULT and
+   * preempt this callback through EXTI. Preserve the incoming PRIMASK. */
+  uint32_t primask=MOTION_PWM_IRQ_SAVE();
+  MOTION_PWM_IRQ_DISABLE();
   if(!motion_pwm_callback_fault)
     motion_pwm_callback_fault=(reason<<16)|(uint16_t)((uint16_t)TIM3->CNT-deadline_entry);
+  MOTION_PWM_IRQ_RESTORE(primask);
   MotionPwm_Fault();
 }
 

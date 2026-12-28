@@ -18,6 +18,7 @@ static IWDG_TypeDef iwdg;
 static DBGMCU_TypeDef debug_regs;
 static uint32_t ticks,total_us,feeds,closes,timer_resets;
 static bool irq_context,release_fault,encoder_fault,bus_stalled,bus_delay;
+static uint32_t mock_primask;
 static volatile uint32_t dma_bus_raw;
 uint32_t SystemCoreClock=72000000;
 ADC_HandleTypeDef hadc1;
@@ -135,6 +136,15 @@ static void reset_tim1(void)
 } while(0)
 #define MOTION_BOARD_BUS_DMA_RAW dma_bus_raw
 #define MOTION_BOARD_RESET_TIM1() reset_tim1()
+#undef __get_PRIMASK
+#undef __disable_irq
+#undef __enable_irq
+#define __get_PRIMASK() mock_primask
+#define __disable_irq() do { mock_primask=1U; } while (0)
+#define __enable_irq() do { mock_primask=0U; } while (0)
+#define MOTION_PWM_IRQ_SAVE() (__get_PRIMASK())
+#define MOTION_PWM_IRQ_DISABLE() __disable_irq()
+#define MOTION_PWM_IRQ_RESTORE(state) do { if ((state)==0U) __enable_irq(); } while (0)
 #include "../../Core/Src/motion_pwm.c"
 #include "../../Core/Src/motion_board.c"
 
@@ -192,10 +202,11 @@ static void fixture(void)
   rcc=(RCC_TypeDef){.APB2ENR=RCC_APB2ENR_IOPAEN|RCC_APB2ENR_IOPBEN|RCC_APB2ENR_AFIOEN|RCC_APB2ENR_TIM1EN,
                     .CSR=RCC_CSR_LSIRDY};
   iwdg=(IWDG_TypeDef){.PR=4,.RLR=624};
-  ticks=total_us=feeds=closes=timer_resets=0;irq_context=release_fault=encoder_fault=bus_stalled=bus_delay=false;
+  ticks=total_us=feeds=closes=timer_resets=0;irq_context=release_fault=encoder_fault=bus_stalled=bus_delay=false;mock_primask=0U;
   dma1=(DMA_TypeDef){0};dma1_channel1=(DMA_Channel_TypeDef){0};dma_bus_raw=0;
   /* Simulate a new MCU reset between independent test cases. */
   commissioned=fault_latched=sample_permit=deadline_set=false;
+  motion_pwm_callback_fault=0U;motion_pwm_sample_fault=0U;
   motion_report=(MotionReport){.magic=MOTION_REPORT_MAGIC,.abi=1};
   motion_snapshot=(MotionSnapshot){0};
   motion_endpoint_report=(MotionEndpointReport){0};
@@ -295,6 +306,46 @@ int main(void)
 {
   test_bus_dma_freshness();
   test_dma_channel1_collision();
+  fixture();prepare();
+  /* PWM reason is locked before DRV_OFF falls nFAULT and nests EXTI. */
+  TIM3->CNT=1000U;deadline_entry=900U;
+  reject_callback(5U);
+  assert(motion_board_report.state==MOTION_BOARD_FAULT);
+  assert(motion_board_report.fault==13U);
+  assert(motion_pwm_callback_fault==((5U<<16)|100U));
+  assert(isolated());
+  /* Higher-priority EXTI can also enter between detail publication and the
+   * generic PWM latch; the published software cause still owns first. */
+  fixture();prepare();
+  motion_pwm_callback_fault=(5U<<16)|101U;
+  assert(!fault_latched);
+  MotionBoard_FaultIRQ();
+  assert(motion_board_report.fault==13U && isolated());
+  /* Sample admission faults latch PWM before their nested DRV_OFF edge too. */
+  fixture();prepare();
+  assert(!MotionPwm_SampleBeginAt(0U,900U,false,true));
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==13U);
+  assert(motion_pwm_sample_fault!=0U&&motion_pwm_callback_fault==0U&&isolated());
+  /* Invalid installed deadline also keeps its PWM-first board attribution. */
+  fixture();prepare();
+  sample_permit=true;
+  assert(!MotionPwm_SetDeadline(0U,100U));
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==13U);
+  assert(motion_pwm_sample_fault==0U&&motion_pwm_callback_fault==0U&&isolated());
+  /* A physical nFAULT edge that arrives first remains the board first cause. */
+  fixture();prepare();
+  /* Runtime/config failure has no PWM callback cause, but endpoint publishes
+   * its fatal state before off() generates the nested nFAULT edge. */
+  frame(50U);frame(100U); /* Cadence claims its code before shutdown. */
+  assert(motion_board_report.fault==11U);
+  fixture();prepare();
+  MotionEndpoint_Step(NULL);
+  assert(motion_board_report.fault==13U && motion_endpoint_report.state==ENDPOINT_FAULT && isolated());
+  fixture();prepare();
+  gpio_a.IDR&=~DRV_FAULT_Pin;
+  MotionBoard_FaultIRQ();
+  assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==14U);
+  assert(motion_pwm_callback_fault==0U&&isolated());
   fixture();prepare_encoderless();
   MotionUpload denied={MOTION_COMMIT,91,1,MOT_OPENLOOP,(80<<16)|500,1000,1,0};
   denied.check=MotionMailbox_Check(&denied);motion_upload=denied;
