@@ -1,4 +1,15 @@
 #include "motion_export.h"
+#include "motion_cpu_profile.h"
+#include "motion_critical.h"
+#ifndef MOTION_MUSIC_BEFORE_PUBLISH
+#define MOTION_MUSIC_BEFORE_PUBLISH(m) ((void)0)
+#endif
+#ifndef MOTION_MUSIC_AFTER_SNAPSHOT
+#define MOTION_MUSIC_AFTER_SNAPSHOT(m) ((void)0)
+#endif
+#ifndef MOTION_MUSIC_BEFORE_INIT_CLAIM
+#define MOTION_MUSIC_BEFORE_INIT_CLAIM(m) ((void)0)
+#endif
 #include "motion_music.h"
 #include "mini_memory.h"
 #include <stddef.h>
@@ -34,13 +45,20 @@ void MotionMusic_Init(MotionMusic *m)
   }
 }
 
-static bool fail(MotionMusic *m, MotionMusicFault fault)
+#ifndef MOTION_MUSIC_BEFORE_FAULT
+#define MOTION_MUSIC_BEFORE_FAULT(m) ((void)0)
+#endif
+static bool fail_epoch(MotionMusic *m,MotionMusicFault fault,uint32_t epoch)
 {
-  m->fault=fault;
-  m->state=MOTION_MUSIC_FAULT;
-  MiniScore_Stop(&m->score);
-  return false;
+  MOTION_MUSIC_BEFORE_FAULT(m);
+  uint32_t mask=MotionCritical_Enter();
+  if(m->cancel_epoch!=epoch){MotionCritical_Exit(mask);return true;}
+  ++m->cancel_epoch;m->fault=fault;m->state=MOTION_MUSIC_FAULT;
+  MotionCritical_Exit(mask);
+  MiniScore_Stop(&m->score);return false;
 }
+static bool fail(MotionMusic *m,MotionMusicFault fault)
+{return fail_epoch(m,fault,m->cancel_epoch);}
 
 static bool event_valid(MotionMusicEventWord w,uint32_t end)
 {
@@ -49,84 +67,120 @@ static bool event_valid(MotionMusicEventWord w,uint32_t end)
     w.freq_mhz<MINI_FOC_HZ*500U && w.velocity>=1U && w.velocity<=127U;
 }
 
-MOTION_OUTLINE bool MotionMusic_Poll(MotionMusic *m,volatile MotionMusicUpload *u,bool idle)
+static void snapshot_upload(MotionMusicUpload *p,volatile MotionMusicUpload *u)
 {
-  if (!m || !u || m->state==MOTION_MUSIC_FAULT) return false;
-  uint32_t key=u->commit;
-  if (!key) return true; /* A partially written packet has no commit. */
-  MotionMusicUpload p;
-  p.commit=u->commit; p.session=u->session; p.seq=u->seq; p.op=u->op;
-  p.first=u->first; p.count=u->count; p.total=u->total; p.end_tick=u->end_tick;
-  p.budget=u->budget; p.check=u->check;
+  p->commit=u->commit; p->session=u->session; p->seq=u->seq; p->op=u->op;
+  p->first=u->first; p->count=u->count; p->total=u->total; p->end_tick=u->end_tick;
+  p->budget=u->budget; p->check=u->check;
   for (unsigned i=0;i<MOTION_MUSIC_MAX_BATCH;i++) {
-    p.events[i].start_tick=u->events[i].start_tick;
-    p.events[i].duration_ticks=u->events[i].duration_ticks;
-    p.events[i].freq_mhz=u->events[i].freq_mhz;
-    p.events[i].velocity=u->events[i].velocity;
+    p->events[i].start_tick=u->events[i].start_tick;
+    p->events[i].duration_ticks=u->events[i].duration_ticks;
+    p->events[i].freq_mhz=u->events[i].freq_mhz;
+    p->events[i].velocity=u->events[i].velocity;
   }
-  if (u->commit!=key || p.commit!=key) return fail(m,MOTION_MUSIC_FAULT_PACKET);
-  u->commit=0U;
-  if (key!=MOTION_MUSIC_COMMIT || !p.session || p.check!=MotionMusic_Check(&p))
-    return fail(m,MOTION_MUSIC_FAULT_PACKET);
-  if (p.op==1U)
+}
+static MOTION_FASTCODE bool apply_packet(MotionMusic *m,const MotionMusicUpload *p,bool idle,uint32_t epoch)
+{
+  if(m->cancel_epoch!=epoch)return true;
+  if (p->op==1U)
   {
     if (!idle || (m->state!=MOTION_MUSIC_IDLE && m->state!=MOTION_MUSIC_STOPPED &&
-                  m->state!=MOTION_MUSIC_DONE) || p.first || p.count || !p.total ||
-        p.total>MINI_EVENT_LIMIT || p.end_tick<2U ||
-        p.end_tick>MOTION_MUSIC_MAX_END_TICK ||
-        p.budget<127U || p.budget>MINI_VOICES*127U ||
-        (m->session && p.session!=m->session) ||
-        (m->session ? p.seq!=m->seq+1U : p.seq!=1U))
-      return fail(m,MOTION_MUSIC_FAULT_ORDER);
+                  m->state!=MOTION_MUSIC_DONE) || p->first || p->count || !p->total ||
+        p->total>MINI_EVENT_LIMIT || p->end_tick<2U ||
+        p->end_tick>MOTION_MUSIC_MAX_END_TICK ||
+        p->budget<127U || p->budget>MINI_VOICES*127U ||
+        (m->session && p->session!=m->session) ||
+        (m->session ? p->seq!=m->seq+1U : p->seq!=1U))
+      return fail_epoch(m,MOTION_MUSIC_FAULT_ORDER,epoch);
+    MOTION_MUSIC_BEFORE_INIT_CLAIM(m);
+    uint32_t claim=MotionCritical_Enter();
+    if(m->cancel_epoch!=epoch){MotionCritical_Exit(claim);return true;}
+    m->state=MOTION_MUSIC_IDLE;
+    MotionCritical_Exit(claim);
+    __asm volatile("" ::: "memory");
     MiniScore_Stop(&m->score);
-    if (!MiniQueue_Init(&m->queue,p.total,p.end_tick,(uint16_t)p.budget))
-      return fail(m,MOTION_MUSIC_FAULT_EVENT);
-    m->session=p.session; m->seq=p.seq; m->total=p.total;
-    m->end_tick=p.end_tick; m->budget=(uint16_t)p.budget;
+    if (!MiniQueue_Init(&m->queue,p->total,p->end_tick,(uint16_t)p->budget))
+      return fail_epoch(m,MOTION_MUSIC_FAULT_EVENT,epoch);
+    MOTION_MUSIC_BEFORE_PUBLISH(m);
+    uint32_t mask=MotionCritical_Enter();
+    if(m->cancel_epoch!=epoch){MotionCritical_Exit(mask);return true;}
+    m->session=p->session; m->seq=p->seq; m->total=p->total;
+    m->end_tick=p->end_tick; m->budget=(uint16_t)p->budget;
     m->tick=0U; m->tail_ticks=0U; m->peak_ma=0U; m->fault=MOTION_MUSIC_FAULT_NONE;
     m->state=MOTION_MUSIC_BUFFERING;
+    MotionCritical_Exit(mask);
     return true;
   }
-  if (p.op!=2U || (m->state!=MOTION_MUSIC_BUFFERING && m->state!=MOTION_MUSIC_PLAYING) ||
-      p.session!=m->session || p.seq!=m->seq+1U ||
-      p.first!=m->queue.loaded || !p.count || p.count>MOTION_MUSIC_MAX_BATCH ||
-      p.first>m->total || p.count>m->total-p.first ||
-      p.total!=m->total || p.end_tick!=m->end_tick || p.budget!=m->budget)
-    return fail(m,MOTION_MUSIC_FAULT_ORDER);
-  if (p.count>MINI_QUEUE_CAPACITY-(m->queue.loaded-m->queue.consumed))
-    return fail(m,MOTION_MUSIC_FAULT_CAPACITY);
+  if (p->op!=2U || (m->state!=MOTION_MUSIC_BUFFERING && m->state!=MOTION_MUSIC_PLAYING) ||
+      p->session!=m->session || p->seq!=m->seq+1U ||
+      p->first!=m->queue.loaded || !p->count || p->count>MOTION_MUSIC_MAX_BATCH ||
+      p->first>m->total || p->count>m->total-p->first ||
+      p->total!=m->total || p->end_tick!=m->end_tick || p->budget!=m->budget)
+    return fail_epoch(m,MOTION_MUSIC_FAULT_ORDER,epoch);
+  if (p->count>MINI_QUEUE_CAPACITY-(m->queue.loaded-m->queue.consumed))
+    return fail_epoch(m,MOTION_MUSIC_FAULT_CAPACITY,epoch);
   uint32_t latest=m->queue.latest_end, prev=m->queue.previous_start;
-  for (uint32_t i=0;i<p.count;i++) {
-    MotionMusicEventWord w=p.events[i];
-    if (!event_valid(w,p.end_tick) || (m->queue.loaded+i && w.start_tick<prev))
-      return fail(m,MOTION_MUSIC_FAULT_EVENT);
+  for (uint32_t i=0;i<p->count;i++) {
+    MotionMusicEventWord w=p->events[i];
+    if (!event_valid(w,p->end_tick) || (m->queue.loaded+i && w.start_tick<prev))
+      return fail_epoch(m,MOTION_MUSIC_FAULT_EVENT,epoch);
     if (w.start_tick+w.duration_ticks>latest) latest=w.start_tick+w.duration_ticks;
     prev=w.start_tick;
   }
-  if (p.first+p.count==p.total && latest!=p.end_tick)
-    return fail(m,MOTION_MUSIC_FAULT_EVENT);
-  for (uint32_t i=0;i<p.count;i++) {
-    MotionMusicEventWord w=p.events[i];
-    MiniEvent e={w.start_tick,w.duration_ticks,w.freq_mhz,(uint8_t)w.velocity};
-    if (!MiniQueue_Push(&m->queue,p.first+i,e))
-      return fail(m,MOTION_MUSIC_FAULT_EVENT);
+  if (p->first+p->count==p->total && latest!=p->end_tick)
+    return fail_epoch(m,MOTION_MUSIC_FAULT_EVENT,epoch);
+  if(m->queue.invalid || m->queue.count!=m->total || m->queue.end_tick!=m->end_tick ||
+     m->queue.velocity_budget!=m->budget)return fail_epoch(m,MOTION_MUSIC_FAULT_EVENT,epoch);
+  const uint32_t base=m->queue.loaded;
+  for(uint32_t i=0;i<p->count;i++) {
+    MotionMusicEventWord w=p->events[i];
+    m->queue.slots[(base+i)%MINI_QUEUE_CAPACITY]=
+      (MiniEvent){w.start_tick,w.duration_ticks,w.freq_mhz,(uint8_t)w.velocity};
+    m->queue.phase_steps[(base+i)%MINI_QUEUE_CAPACITY]=MiniTone_PhaseStep(w.freq_mhz);
   }
-  m->seq=p.seq;
+  MOTION_MUSIC_BEFORE_PUBLISH(m);
+  uint32_t mask=MotionCritical_Enter();
+  if(m->cancel_epoch!=epoch){MotionCritical_Exit(mask);return true;}
+  m->queue.previous_start=prev;m->queue.latest_end=latest;
+  __asm volatile("" ::: "memory");
+  m->queue.loaded=base+p->count; /* Publish the entire batch at once. */
+  m->seq=p->seq;
+  MotionCritical_Exit(mask);
   return true;
+}
+
+MOTION_OUTLINE bool MotionMusic_Poll(MotionMusic *m,volatile MotionMusicUpload *u,bool idle)
+{
+  if(!m || !u || m->state==MOTION_MUSIC_FAULT)return false;
+  const uint32_t epoch=m->cancel_epoch;
+  uint32_t key=u->commit;if(!key)return true;
+  MotionMusicUpload p;snapshot_upload(&p,u);
+  MOTION_MUSIC_AFTER_SNAPSHOT(m);
+  if(m->cancel_epoch!=epoch)return true;
+  if(u->commit!=key || p.commit!=key)return fail_epoch(m,MOTION_MUSIC_FAULT_PACKET,epoch);
+  u->commit=0U;
+  if(m->cancel_epoch!=epoch)return true;
+  bool valid=key==MOTION_MUSIC_COMMIT && p.session && p.check==MotionMusic_Check(&p);
+  if(m->cancel_epoch!=epoch)return true;
+  if(!valid)
+    return fail_epoch(m,MOTION_MUSIC_FAULT_PACKET,epoch);
+  return apply_packet(m,&p,idle,epoch);
 }
 
 bool MotionMusic_Start(MotionMusic *m,uint32_t session,uint16_t peak_ma)
 {
+  CPU_TIME_START(start_time);
   if (!m || m->state!=MOTION_MUSIC_BUFFERING || session!=m->session ||
       !m->queue.loaded || !peak_ma || peak_ma>120U) return false;
   MiniScoreState s=MiniScore_StartQueue(&m->score,&m->queue,peak_ma);
   if (s!=SCORE_PLAYING) { (void)fail(m,MOTION_MUSIC_FAULT_SCORE); return false; }
   m->peak_ma=peak_ma; m->tick=0U; m->tail_ticks=0U;
   m->state=MOTION_MUSIC_PLAYING;
+  CPU_TIME_END(1,start_time);
   return true;
 }
 
-MOTION_OUTLINE int32_t MotionMusic_Next(MotionMusic *m)
+MOTION_FASTCODE int32_t MotionMusic_Next(MotionMusic *m)
 {
   if (!m) return 0;
   if (m->state==MOTION_MUSIC_DONE) {
@@ -150,6 +204,7 @@ MOTION_OUTLINE int32_t MotionMusic_Next(MotionMusic *m)
 void MotionMusic_Stop(MotionMusic *m)
 {
   if (!m) return;
+  ++m->cancel_epoch;
   MiniScore_Stop(&m->score);
   if(m->fault || m->state==MOTION_MUSIC_FAULT)return;
   m->state=MOTION_MUSIC_STOPPED; m->peak_ma=0U; m->tail_ticks=0U;

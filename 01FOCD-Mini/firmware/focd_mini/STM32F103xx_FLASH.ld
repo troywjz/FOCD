@@ -152,33 +152,40 @@ SECTIONS
   _sidata = LOADADDR(.data);
 
   /* Initialized data sections goes into RAM, load LMA copy after code */
-  .data :
+  .data : ALIGN(8)
   {
-    . = ALIGN(4);
+    . = ALIGN(8);
     _sdata = .;        /* create a global symbol at data start */
     *(.data)           /* .data sections */
     *(.data*)          /* .data* sections */
-    . = ALIGN(4);
+    . = ALIGN(8);
   } >RAM AT> FLASH
 
   /* Keep RAM instructions separate so ELF data-symbol classes remain DATA.
      Startup still copies the contiguous _sdata.._edata load image. */
-  .RamFunc : ALIGN(4)
+  .RamFunc : ALIGN(8)
   {
     *(.RamFunc)
     *(.RamFunc*)
-    . = ALIGN(4);
+    . = ALIGN(8);
   } >RAM AT> FLASH
 
  /* Initialized TLS data section */
-  .tdata : ALIGN(4)
+  .tdata : ALIGN(8)
   {
     *(.tdata .tdata.* .gnu.linkonce.td.*)
-    . = ALIGN(4);
+    . = ALIGN(8);
     _edata = .;        /* define a global symbol at data end */
     PROVIDE(__data_end = .);
     PROVIDE(__tdata_end = .);
   } >RAM AT> FLASH
+
+  /* Reset_Handler copies one _sdata.._edata interval. Prevent a link if
+     alignment inserts different VMA/LMA gaps, which would shift SRAM code. */
+  ASSERT(SIZEOF(.RamFunc) == 0 || LOADADDR(.RamFunc) - LOADADDR(.data) == ADDR(.RamFunc) - ADDR(.data),
+         "SRAM code startup copy VMA/LMA mismatch")
+  ASSERT(SIZEOF(.tdata) == 0 || LOADADDR(.tdata) - LOADADDR(.data) == ADDR(.tdata) - ADDR(.data),
+         "TLS startup copy VMA/LMA mismatch")
 
   PROVIDE( __tdata_start = ADDR(.tdata) );
   PROVIDE( __tdata_size = __tdata_end - __tdata_start );

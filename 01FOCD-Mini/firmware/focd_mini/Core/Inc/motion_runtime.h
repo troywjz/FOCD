@@ -50,8 +50,11 @@ typedef struct {
   uint16_t previous_angle, speed_angle, previous_raw_angle, music_anchor, music_saturated;
   uint8_t last_sensor_mg;
   bool seen, foc_active, music_started, electrical_started, prime_pending, slow_started;
+  bool music_prepare_in_main;
+  volatile uint32_t music_prepare_fault;
 } MotionRuntime;
 RuntimeFault MotionRuntime_Init(MotionRuntime *r, const RuntimeConfig *cfg);
+void MotionRuntime_PrepareMusic(MotionRuntime *runtime);
 RuntimeFault MotionRuntime_Step(MotionRuntime *r, const RuntimeInput *in,
                                 volatile MotionUpload *upload, RuntimeOutput *out);
 #endif

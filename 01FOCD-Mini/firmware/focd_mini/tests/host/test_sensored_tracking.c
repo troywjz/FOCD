@@ -74,4 +74,25 @@ static void align(void)
   assert(MotorMotion_Init(&m,&mc)==MOT_OK);m.electrical_qualified=true;
   assert(MotorMotion_Command(&m,0,&cmd,&f)==MOT_OK);
 }
-int main(void){tracking();align();puts("PASS: sensor-tracking CRC, wrap direction, raw feedback, faults, stop and alignment ramp");}
+static void speed_filter_reference(void)
+{
+  for(unsigned wide=0;wide<2;wide++){
+    RuntimeConfig c=config();c.foc.max_delta_count=wide?512:128;
+    c.motion.min_position=-16000000;c.motion.max_position=16000000;
+    MotionRuntime r;RuntimeInput in={0};RuntimeOutput out;volatile MotionUpload u={0};
+    assert(MotionRuntime_Init(&r,&c)==RUN_OK);
+    int32_t angle=4000;
+    for(uint32_t n=0;n<16000;n++){
+      if(n)angle+=((n/4000U)&1U)?-(int)c.foc.max_delta_count:(int)c.foc.max_delta_count;
+      uint16_t raw=(uint16_t)angle&16383U,previous=r.speed_angle;
+      int32_t q8=r.speed_q8;
+      assert(step(&r,&in,&u,&out,n,raw,0)==RUN_OK);
+      if(r.slow_started && r.frames==1U){
+        int d=(int)raw-previous;if(d>8192)d-=16384;if(d< -8192)d+=16384;
+        int32_t expected=q8+(int32_t)(((int64_t)d*1000*256-q8)/8);
+        assert(r.speed_q8==expected);
+      }
+    }
+  }
+}
+int main(void){tracking();align();speed_filter_reference();puts("PASS: sensor-tracking CRC, wrap direction, raw feedback, faults, stop and alignment ramp");}

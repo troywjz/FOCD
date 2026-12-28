@@ -1,5 +1,6 @@
 #include "mini_score.h"
 #include "mini_memory.h"
+#include "motion_critical.h"
 #include <stddef.h>
 
 static bool valid_event(MiniEvent e, uint32_t end)
@@ -42,6 +43,8 @@ bool MiniQueue_Push(MiniEventQueue *q, uint32_t index, MiniEvent e)
     return false;
   }
   q->slots[index % MINI_QUEUE_CAPACITY] = e;
+  q->phase_steps[index % MINI_QUEUE_CAPACITY] = MiniTone_PhaseStep(e.freq_mhz);
+  MotionDataBarrier();
   ++q->loaded;
   return true;
 }
@@ -118,6 +121,7 @@ static const MiniEvent *peek(MiniScore *s)
     s->state = SCORE_STARVED;
     return NULL;
   }
+  MotionDataBarrier();
   return &s->queue->slots[s->next % MINI_QUEUE_CAPACITY];
 }
 
@@ -138,13 +142,18 @@ int32_t MiniScore_Next(MiniScore *s)
     if (!voice->active && e && e->start_tick == s->tick)
     {
       uint16_t amp = (uint16_t)((uint32_t)s->peak_ma * e->velocity / s->velocity_budget);
-      if (!MiniTone_StartTicks(voice, e->freq_mhz, e->duration_ticks, amp))
+      uint32_t step=s->queue ? s->queue->phase_steps[s->next % MINI_QUEUE_CAPACITY] : 0U;
+      if (!(step ? MiniTone_StartStep(voice,step,e->duration_ticks,amp) :
+                    MiniTone_StartTicks(voice,e->freq_mhz,e->duration_ticks,amp)))
       {
         s->state = SCORE_INVALID;
         return 0;
       }
       ++s->next;
-      if (s->queue) s->queue->consumed = s->next;
+      if (s->queue) {
+        MotionDataBarrier();
+        s->queue->consumed = s->next;
+      }
       e = peek(s);
       if (s->state == SCORE_STARVED) return 0;
     }

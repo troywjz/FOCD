@@ -55,6 +55,7 @@ static bool group_stable(uint32_t epoch)
  * all four groups are stable and their shared generation is made visible. */
 void MotionEndpoint_Publish(void)
 {
+  if(!revoked)MotionRuntime_PrepareMusic(&service.runtime);
   uint32_t request=motion_snapshot.request;
   if(request==motion_snapshot.ack)
   {
@@ -162,6 +163,7 @@ bool MotionEndpoint_Init(const RuntimeConfig *config,const MotionActuator *actua
   bool bound=board.arm && board.ready && board.apply && board.off && board.quiesce && commissioned;
   RuntimeFault r=MotionService_Init(&service,config,bound,false);
   service.runtime.music_upload=&motion_music_upload;
+  service.runtime.music_prepare_in_main=true;
   motion_music_upload=(MotionMusicUpload){0};
   motion_endpoint_report.state=bound && !r ? ENDPOINT_READY : ENDPOINT_UNBOUND;
   return motion_endpoint_report.state==ENDPOINT_READY;

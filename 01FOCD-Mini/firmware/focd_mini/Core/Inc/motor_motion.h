@@ -45,5 +45,7 @@ MotionFault MotorMotion_Command(MotorMotion *m, uint32_t now, const MotionComman
                                 const MotionFeedback *feedback);
 MotionFault MotorMotion_Heartbeat(MotorMotion *m, uint32_t now, uint32_t seq);
 MotionFault MotorMotion_Step(MotorMotion *m, uint32_t now, const MotionFeedback *f, MotionOutput *out);
+/* Same guarded state update, without materializing an unused output struct. */
+MotionFault MotorMotion_Update(MotorMotion *m,uint32_t now,const MotionFeedback *f);
 void MotorMotion_Stop(MotorMotion *m);
 #endif

@@ -12,6 +12,17 @@
 
 static void test_length_and_peak(void)
 {
+    const uint32_t frequencies[]={1,2,999,1000,78124,78125,78126,261626,9999999};
+    for(unsigned i=0;i<sizeof(frequencies)/sizeof(frequencies[0]);i++){
+        uint32_t f=frequencies[i];
+        uint32_t exact=(uint32_t)(((uint64_t)f*4294967296ULL+10000000ULL)/20000000ULL);
+        assert(MiniTone_PhaseStep(f)==exact);
+        MiniTone direct,cached;
+        assert(MiniTone_StartTicks(&direct,f,1000,1200));
+        assert(MiniTone_StartStep(&cached,exact,1000,1200));
+        for(unsigned t=0;t<1000;t++)assert(MiniTone_Next(&direct)==MiniTone_Next(&cached));
+        assert(direct.phase==cached.phase && !direct.active && !cached.active);
+    }
     MiniTone tone;
     uint32_t count = 0U;
     int32_t peak = 0;

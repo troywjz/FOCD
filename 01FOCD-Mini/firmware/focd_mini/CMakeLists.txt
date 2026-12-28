@@ -88,6 +88,7 @@ option(FOCD_STEP_CHECK "Bounded six-sector commissioning fixture, motor can move
 option(FOCD_SWEEP_CHECK "Longer two-electrical-turn start test, motor can move" OFF)
 option(FOCD_PLAYER "Fixed-axis, host-supervised melody fixture, motor can move" OFF)
 option(FOCD_MOTION "Commissioned, host-supervised closed-loop motion image" OFF)
+option(FOCD_RUNTIME_FLASH "Place the non-inlined runtime on the Flash instruction bus" OFF)
 if(FOCD_MOTION)
     if(FOCD_SHADOW OR FOCD_BOARD_CHECK OR FOCD_POR_CHECK OR FOCD_SYNC_CHECK OR
        FOCD_LIVE_CHECK OR FOCD_MUSIC_CHECK OR FOCD_PULSE_CHECK OR FOCD_BRAKE_CHECK OR
@@ -103,6 +104,9 @@ if(FOCD_MOTION)
     foreach(motion_target focd_motion_core focd_motion_stm32 ${CMAKE_PROJECT_NAME})
         target_compile_definitions(${motion_target} PRIVATE "$<$<CONFIG:Release>:FOCD_MOTION_RAM=1>")
     endforeach()
+    if(FOCD_RUNTIME_FLASH)
+        target_compile_definitions(focd_motion_core PRIVATE FOCD_RUNTIME_FLASH=1)
+    endif()
     target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE "$<$<CONFIG:Release>:-O3;-flto>")
     target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "$<$<CONFIG:Release>:-O3;-flto>")
     # The music ISR shares these units with the app target. Use speed-oriented
