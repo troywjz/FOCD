@@ -130,7 +130,7 @@ class StlinkMotionTransport:
               (a==self.upload+24 and len(data)==4)
         if 'installation' in self.layout:
             valid=valid or (a==self.layout['installation'] and len(data)==120) or \
-                  (a==self.layout['board_report']+4 and data in (struct.pack('<I',0x31544f4d),struct.pack('<I',0x314c4f4d),struct.pack('<I',0x31434f4d)))
+                  (a==self.layout['board_report']+4 and data in (struct.pack('<I',0x31544f4d),struct.pack('<I',0x314c4f4d),struct.pack('<I',0x31434f4d),struct.pack('<I',0x324c4f4d),struct.pack('<I',0x334c4f4d)))
         if 'snapshot' in self.layout:
             valid=valid or (a==self.layout['snapshot'] and len(data)==4)
         if 'music_upload' in self.layout:

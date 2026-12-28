@@ -46,6 +46,38 @@ static void plant(MotionMode mode,int target)
 }
 int main(void)
 {
+  {
+    MotorMotion legacy,refined;MotionOutput a,b;
+    MotionFeedback f={0,0,true,true,true,true};
+    assert(!MotorMotion_Init(&legacy,&config));refined=legacy;
+    refined.speed_integral_shift=3U;
+    MotionCommand c={1,MOT_VELOCITY,1000,500};
+    assert(!MotorMotion_Command(&legacy,0,&c,&f));
+    assert(!MotorMotion_Command(&refined,0,&c,&f));
+    for(unsigned t=1;t<=10;t++)
+    {
+      assert(!MotorMotion_Step(&legacy,t,&f,&a));
+      assert(!MotorMotion_Step(&refined,t,&f,&b));
+      assert(refined.integral_q12*8==legacy.integral_q12);
+      assert(refined.velocity==legacy.velocity && abs(b.iq_ma)<=config.max_current);
+    }
+    refined.speed_integral_shift=9U;
+    assert(MotorMotion_Step(&refined,11,&f,&b)==MOT_CONFIG&&!refined.running);
+  }
+  {
+    const int32_t targets[]={(100<<16)|1,-((400<<16)|2000),(99<<16)|1000,(401<<16)|1000,
+                             (150<<16),(150<<16)|2001,INT32_MIN};
+    MotionFeedback f=feedback;f.encoder_ok=false;
+    for(unsigned i=0;i<sizeof targets/sizeof targets[0];i++)
+    {
+      MotorMotion m;assert(MotorMotion_Init(&m,&config)==MOT_OK);m.electrical_qualified=true;
+      MotionCommand cmd={1,MOT_VOLTAGE_OPENLOOP,targets[i],1000};
+      assert((MotorMotion_Command(&m,0,&cmd,&f)==MOT_OK)==(i<2));
+    }
+    MotorMotion m;assert(MotorMotion_Init(&m,&config)==MOT_OK);
+    MotionCommand cmd={1,MOT_VOLTAGE_OPENLOOP,(150<<16)|1000,1000};
+    assert(MotorMotion_Command(&m,0,&cmd,&f)==MOT_FEEDBACK);
+  }
   plant(MOT_VELOCITY,1000);plant(MOT_VELOCITY,-1000);
   plant(MOT_POSITION,2000);plant(MOT_RELATIVE,-2000);
   {

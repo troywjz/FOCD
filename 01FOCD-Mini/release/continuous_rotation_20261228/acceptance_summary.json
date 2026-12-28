@@ -1,0 +1,118 @@
+{
+  "image_sha256": "831a78b1aa169c6773d36d0bbfe6df58aaf38aaddd148ba738c84be203d597c7",
+  "current_reference_ma": 150,
+  "phase_trip_ma": 200,
+  "voltage_limit_mv": 400,
+  "electrical_hz": [
+    2,
+    -2,
+    2,
+    -2
+  ],
+  "body_max_cycles": 3208,
+  "body_limit_cycles": 3300,
+  "residual_neutral_events": 9,
+  "highz": true,
+  "runs": [
+    {
+      "index": 0,
+      "duration_ms": 10000,
+      "net_turns": 2.71844482421875,
+      "done": {
+        "magic": 827216973,
+        "abi": 1,
+        "snapshot_seq": 364,
+        "mode": 0,
+        "motion_fault": 0,
+        "runtime_fault": 0,
+        "position": 53596,
+        "speed": 0,
+        "iq": 0,
+        "target": 9832400,
+        "session": 1129270833,
+        "seq": 3,
+        "accepted": 3,
+        "rejected": 0,
+        "elapsed_ms": 11229,
+        "capabilities": 12,
+        "index": 0
+      }
+    },
+    {
+      "index": 1,
+      "duration_ms": 10000,
+      "net_turns": -2.71728515625,
+      "done": {
+        "magic": 827216973,
+        "abi": 1,
+        "snapshot_seq": 704,
+        "mode": 0,
+        "motion_fault": 0,
+        "runtime_fault": 0,
+        "position": 9076,
+        "speed": -32,
+        "iq": 0,
+        "target": -9832400,
+        "session": 1129270833,
+        "seq": 5,
+        "accepted": 5,
+        "rejected": 0,
+        "elapsed_ms": 23039,
+        "capabilities": 12,
+        "index": 1
+      }
+    },
+    {
+      "index": 2,
+      "duration_ms": 10000,
+      "net_turns": 2.71759033203125,
+      "done": {
+        "magic": 827216973,
+        "abi": 1,
+        "snapshot_seq": 1040,
+        "mode": 0,
+        "motion_fault": 0,
+        "runtime_fault": 0,
+        "position": 53600,
+        "speed": -8,
+        "iq": 0,
+        "target": 9832400,
+        "session": 1129270833,
+        "seq": 7,
+        "accepted": 7,
+        "rejected": 0,
+        "elapsed_ms": 34837,
+        "capabilities": 12,
+        "index": 2
+      }
+    },
+    {
+      "index": 3,
+      "duration_ms": 10000,
+      "net_turns": -2.71759033203125,
+      "done": {
+        "magic": 827216973,
+        "abi": 1,
+        "snapshot_seq": 1380,
+        "mode": 0,
+        "motion_fault": 0,
+        "runtime_fault": 0,
+        "position": 9073,
+        "speed": -74,
+        "iq": 0,
+        "target": -9832400,
+        "session": 1129270833,
+        "seq": 9,
+        "accepted": 9,
+        "rejected": 0,
+        "elapsed_ms": 46700,
+        "capabilities": 12,
+        "index": 3
+      }
+    }
+  ],
+  "source_log": "rotation_trace.txt",
+  "host_tests": 78,
+  "arm_variants": 26,
+  "verification_note": "77 existing checks plus the frozen image/source baseline guard; 26 ARM variants."
+}

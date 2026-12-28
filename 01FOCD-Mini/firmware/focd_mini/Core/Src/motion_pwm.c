@@ -49,7 +49,7 @@ static bool gpio_structure_ok(void)
          (AFIO->MAPR & AFIO_MAPR_TIM1_REMAP) == AFIO_MAPR_TIM1_REMAP_PARTIALREMAP;
 }
 
-static bool timer_structure_ok(void)
+static MOTION_OUTLINE bool timer_structure_ok(void)
 {
   const uint32_t mode1 = TIM_CCMR1_OC1M | TIM_CCMR1_OC1PE | TIM_CCMR1_CC1S |
                          TIM_CCMR1_OC2M | TIM_CCMR1_OC2PE | TIM_CCMR1_CC2S;
@@ -221,7 +221,8 @@ static MOTION_FASTCODE bool pwm_ready(void)
     return false;
   }
   if (trip_if_fault()) return false;
-  /* Full configuration is checked at sample entry. This intermediate gate
+  /* Full static configuration is checked at arm and by main supervision.
+   * This intermediate gate
    * checks live enable/fault levels; apply also enforces the frame deadline. */
   if (!pins_safe_active() || TIM1->CCER!=MOTION_PHASE_CCER ||
       (TIM1->BDTR&(TIM_BDTR_MOE|TIM_BDTR_BKE|TIM_BDTR_BKP|TIM_BDTR_AOE))!=
@@ -236,8 +237,9 @@ static MOTION_FASTCODE bool pwm_ready(void)
 static MOTION_FASTCODE bool pwm_apply(const uint16_t compare[3])
 {
   if (compare == NULL || !sample_permit || !deadline_set || !pwm_ready() ||
-      /* The sample permit certifies the mux and complete timer setup for
-       * this ISR. Recheck live clock/enable/deadline state before stores. */
+      /* The sample permit certifies dynamic sample/output admission. Board
+       * ownership, arm and main supervise static mux/timer configuration.
+       * Recheck live clock/enable/deadline state before stores. */
       TIM1->ARR!=MINI_FOC_ARR || TIM1->PSC!=0U ||
       (TIM1->CR1&(TIM_CR1_CEN|TIM_CR1_CMS|TIM_CR1_ARPE|TIM_CR1_OPM|TIM_CR1_UDIS))!=
         (TIM_CR1_CEN|TIM_CR1_CMS_0|TIM_CR1_ARPE) ||
@@ -273,15 +275,26 @@ static MOTION_FASTCODE bool pwm_apply(const uint16_t compare[3])
   return true;
 }
 
+#if defined(FOCD_MOTION_CONTROL_DIVIDER) && FOCD_MOTION_CONTROL_DIVIDER == 2
+static MOTION_FASTCODE bool pwm_quiesce(void)
+#else
 static bool pwm_quiesce(void)
+#endif
 {
   /* TI SLVSH07 table 8-4: INL=0 selects Hi-Z in verified 3x PWM mode.
    * Keep DRV_OFF low so ADC and nFAULT remain valid while the shaft coasts. */
-  if(!commissioned || trip_if_fault() || !timer_structure_ok() || !gpio_structure_ok())
+  if(!commissioned || trip_if_fault()
+#if !defined(FOCD_MOTION_CONTROL_DIVIDER) || FOCD_MOTION_CONTROL_DIVIDER != 2
+     || !timer_structure_ok() || !gpio_structure_ok()
+#endif
+     )
   {
     MotionPwm_Fault();
     return false;
   }
+  /* Interleaved control already verifies static mux/timer configuration at
+   * arm and in main supervision. Quiesce prioritizes gate-off writes, with
+   * the complete physical Hi-Z readback still authoritative below. */
   MOTION_GPIO_CLEAR(GPIOA, PWM_UL_Pin);
   MOTION_GPIO_CLEAR(GPIOB, PWM_VL_Pin | PWM_WL_Pin);
   CLEAR_BIT(TIM1->BDTR, TIM_BDTR_MOE);
@@ -315,6 +328,11 @@ const MotionActuator *MotionPwm_Bind(bool is_commissioned)
   return &callbacks;
 }
 
+bool MotionPwm_ConfigurationValid(void)
+{
+  return timer_structure_ok() && gpio_structure_ok();
+}
+
 bool MotionPwm_SampleBegin(void)
 {
   const uint16_t entry=(uint16_t)TIM3->CNT;
@@ -333,7 +351,7 @@ MOTION_FASTCODE bool MotionPwm_SampleBeginAt(uint16_t entry,uint16_t count,bool 
     motion_pwm_sample_fault=0x01000000U|count;
     MotionPwm_Fault();return false;
   }
-  if (trip_if_fault() || !timer_structure_ok() || !gpio_structure_ok() ||
+  if (trip_if_fault() ||
       /* CCER selects the expected state. Active frames need no speculative
        * Hi-Z GPIO reads; both branches still validate their complete levels. */
       !(TIM1->CCER == 0U ? highz_levels_ok() : active_levels_ok()))

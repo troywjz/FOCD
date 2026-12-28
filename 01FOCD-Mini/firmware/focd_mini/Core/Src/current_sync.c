@@ -324,7 +324,7 @@ static void run_window(void)
   if (!power_ok) { active->state = SYNC_POWER; return; }
   if (!isolated()) { active->state = SYNC_GPIO; return; }
   uint32_t before[9] = {0}, configured[9] = {0}, final[9] = {0};
-  active->spi = MiniSpi_SyncDriver(before, configured);
+  active->spi = MiniSpi_SyncDriver(before, configured, SYNC_GAIN_MV_A);
   for (unsigned i = 0; i < 9; ++i)
   {
     active->pre[i] = before[i];

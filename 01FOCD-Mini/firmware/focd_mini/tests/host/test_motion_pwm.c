@@ -86,7 +86,9 @@ int main(void)
   motion_pwm_callback_fault=0U;mock_primask=0U;mock_irq_disables=0U;
   prepare_highz();
   const MotionActuator *act = MotionPwm_Bind(false);
-  assert(act != NULL && !act->arm());
+  assert(act != NULL);
+  assert(MotionPwm_ConfigurationValid());
+  assert(!sample_permit && !act->arm());
   prepare_highz();
   act = MotionPwm_Bind(true);
   assert(sample_begin());             /* JEOC entry, 1221 down-count */
@@ -138,14 +140,16 @@ int main(void)
     if(test==0)
     { assert(!act->arm());continue; } /* no ADC permit */
     if(test==1)
-    { TIM1->BDTR |= TIM_BDTR_BKP;assert(!sample_begin());continue; }
+    { TIM1->BDTR |= TIM_BDTR_BKP;assert(sample_begin());assert(!act->arm());continue; }
     if(test>=8)
     {
       if(test==8)TIM1->CCMR1 |= TIM_CCMR1_CC1S_0;
       if(test==9)TIM1->CCMR2 |= TIM_CCMR2_CC3S_0;
       if(test==10)TIM1->CR1 |= TIM_CR1_UDIS;
       if(test==11)TIM1->CR2 |= TIM_CR2_CCPC;
-      assert(!sample_begin());
+      assert(!MotionPwm_ConfigurationValid());
+      assert(!sample_permit && !deadline_set && !fault_latched);
+      assert(!act->arm());
       assert((mock_gpioa.ODR & DRV_OFF_Pin) && !(TIM1->BDTR&TIM_BDTR_MOE));
       continue;
     }
@@ -160,6 +164,30 @@ int main(void)
     else assert(!act->apply(first));
     assert((mock_gpioa.ODR & DRV_OFF_Pin) && !(TIM1->BDTR&TIM_BDTR_MOE) && !TIM1->CCER);
     assert(!TIM1->CCR1 && !TIM1->CCR2 && !TIM1->CCR3);
+  }
+  /* Supervisor validation checks timer and GPIO structures without changing
+   * registers or granting the one-frame sample permit. */
+  commissioned=fault_latched=sample_permit=false;prepare_highz();act=MotionPwm_Bind(true);
+  TIM1->SR|=TIM_SR_UIF;TIM1->CNT=1221U;
+  const uint32_t old_cr1=TIM1->CR1, old_sr=TIM1->SR, old_ccer=TIM1->CCER;
+  const uint32_t old_odr=GPIOA->ODR, old_bsrr=GPIOA->BSRR, old_brr=GPIOA->BRR;
+  const uint32_t old_gpioa_crl=GPIOA->CRL;
+  assert(MotionPwm_ConfigurationValid());
+  assert(TIM1->CR1==old_cr1 && TIM1->SR==old_sr && TIM1->CCER==old_ccer);
+  assert(GPIOA->CRL==old_gpioa_crl && GPIOA->ODR==old_odr &&
+         GPIOA->BSRR==old_bsrr && GPIOA->BRR==old_brr);
+  assert(!sample_permit && !deadline_set && !fault_latched);
+  for(unsigned i=0;i<4;i++)
+  {
+    commissioned=fault_latched=sample_permit=false;prepare_highz();act=MotionPwm_Bind(true);
+    if(i==0)GPIOA->CRL^=0x00100000U;
+    if(i==1)GPIOA->CRH^=0x00000001U;
+    if(i==2)GPIOB->CRL^=0x00000001U;
+    if(i==3)AFIO->MAPR=0U;
+    assert(!MotionPwm_ConfigurationValid());
+    assert(!sample_permit && !deadline_set && !fault_latched);
+    assert(sample_begin());
+    assert(!act->arm());
   }
   for(unsigned late=0;late<2;late++)
   {

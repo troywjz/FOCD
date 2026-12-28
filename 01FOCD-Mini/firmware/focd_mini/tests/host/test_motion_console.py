@@ -266,6 +266,22 @@ class MotionConsoleTests(unittest.TestCase):
         self.assertEqual([struct.unpack("<I", data)[0] for _, data in t.writes],
                          [0xffffffff, 0, 1])
 
+    def test_heartbeat_separates_slow_snapshot_and_observer_io(self):
+        c,t,clock=self.make();beats=[]
+        read,write=t.read,t.write
+        def slow_read(addr,n):
+            if addr==t.S and n==64:clock.sleep(.060)
+            return read(addr,n)
+        def record_write(addr,data):
+            if addr==t.U+24:beats.append(clock.t)
+            return write(addr,data)
+        t.read,t.write=slow_read,record_write
+        def observe(report):
+            if report['mode']:clock.sleep(.060)
+        c.execute('velocity',100,500,session=1,seq=1,on_report=observe)
+        self.assertGreater(len(beats),5)
+        self.assertLessEqual(max(b-a for a,b in zip(beats,beats[1:])),.071)
+
 
 if __name__ == "__main__":
     unittest.main()

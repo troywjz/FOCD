@@ -1,0 +1,442 @@
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.23.0
+      -------------------------------------------------------------------
+
+ST-LINK SN  : <redacted>
+ST-LINK FW  : V2J29S7
+Board       : --
+Voltage     : 3.22V
+SWD freq    : 100 KHz
+Connect mode: Normal
+Reset mode  : Software reset
+Device ID   : 0x410
+Revision ID : Rev X
+Device name : STM32F101/F102/F103 Medium-density
+NVM size    : 128 KBytes
+Device type : MCU
+Device CPU  : Cortex-M3
+BL Version  : --
+
+
+
+Opening and parsing file: focd_mini_motion.bin
+
+
+Memory Programming ...
+  File          : focd_mini_motion.bin
+  Size          : 48.38 KB
+  Address       : 0x08000000
+
+
+Erasing memory corresponding to segment 0:
+Erasing internal memory sectors [0 48]
+Download in Progress:
+�������������������������������������������������� 0%
+����������������� 35%������������������ 70%��������������� 100%
+
+File download complete
+Time elapsed during download operation: 00:00:10.851
+
+
+
+Verifying...
+
+
+Read progress:
+�������������������������������������������������� 50%
+�������������������������������������������������� 100%
+
+Time elapsed during verifying operation: 00:00:07.031
+
+
+Download verified successfully
+
+
+
+MCU Reset
+
+Software reset is performed
+INITIAL={"magic": 827216973, "abi": 1, "snapshot_seq": 2, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 0, "speed": 0, "iq": 0, "target": 0, "session": 0, "seq": 0, "accepted": 0, "rejected": 0, "elapsed_ms": 0, "capabilities": 0}
+PREPARED={"motion": {"magic": 827216973, "abi": 1, "snapshot_seq": 8, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 11568, "speed": 0, "iq": 0, "target": 0, "session": 0, "seq": 0, "accepted": 0, "rejected": 0, "elapsed_ms": 81, "capabilities": 12}, "encoderless": {"magic": 827084879, "abi": 1, "generation": 8, "state": 0, "fault": 0, "qualified": 0, "polarity": 0, "order_packed": 0, "counter": 0, "phase": 0, "electrical_mhz": 0, "target_ma": 0, "probe_stage": 0, "peak_ma": 0, "primary_min_ma": 0, "primary_max_ma": 0}, "matrix": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "mechanical_feedback": false, "peak_ma_source": "probe"}
+PROBE={"motion": {"magic": 827216973, "abi": 1, "snapshot_seq": 22, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 11571, "speed": 0, "iq": 0, "target": 150, "session": 1397575473, "seq": 1, "accepted": 1, "rejected": 0, "elapsed_ms": 413, "capabilities": 12}, "encoderless": {"magic": 827084879, "abi": 1, "generation": 22, "state": 2, "fault": 0, "qualified": 1, "polarity": 1, "order_packed": 131328, "counter": 1440, "phase": 0, "electrical_mhz": 0, "target_ma": 0, "probe_stage": 6, "peak_ma": 55, "primary_min_ma": 39, "primary_max_ma": 45}, "matrix": [32, -22, -15, -46, 26, 18, -36, 49, -17, 14, -41, 23, -28, -18, 44, 7, 22, -36], "mechanical_feedback": false, "peak_ma_source": "probe", "command_result": {"magic": 827216973, "abi": 1, "snapshot_seq": 20, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 11571, "speed": 2, "iq": 0, "target": 150, "session": 1397575473, "seq": 1, "accepted": 1, "rejected": 0, "elapsed_ms": 380, "capabilities": 12}}
+GRID_REQUEST={"index": 0, "phase": 5461, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33339.171, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 182, "iq_ma": 2, "vd_mv": 320, "vq_mv": 53, "ccr": [964, 916, 837], "saturated": false}}
+RECORD={"time_s": 33339.25, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 2, "vd_mv": 320, "vq_mv": 51, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33339.312, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 177, "iq_ma": -2, "vd_mv": 321, "vq_mv": 51, "ccr": [963, 917, 836], "saturated": false}}
+RECORD={"time_s": 33339.375, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 177, "iq_ma": 3, "vd_mv": 321, "vq_mv": 53, "ccr": [963, 917, 837], "saturated": false}}
+RECORD={"time_s": 33339.453, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 179, "iq_ma": 0, "vd_mv": 322, "vq_mv": 48, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33339.515, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 181, "iq_ma": -7, "vd_mv": 325, "vq_mv": 51, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33339.578, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 179, "iq_ma": 1, "vd_mv": 324, "vq_mv": 50, "ccr": [963, 917, 838], "saturated": false}}
+RECORD={"time_s": 33339.625, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 181, "iq_ma": -4, "vd_mv": 323, "vq_mv": 53, "ccr": [964, 918, 837], "saturated": false}}
+RECORD={"time_s": 33339.703, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 182, "iq_ma": 0, "vd_mv": 325, "vq_mv": 49, "ccr": [962, 917, 837], "saturated": false}}
+RECORD={"time_s": 33339.734, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 181, "iq_ma": -5, "vd_mv": 321, "vq_mv": 51, "ccr": [964, 917, 836], "saturated": false}}
+RECORD={"time_s": 33339.812, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 179, "iq_ma": 1, "vd_mv": 322, "vq_mv": 53, "ccr": [964, 916, 836], "saturated": false}}
+RECORD={"time_s": 33339.859, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 0, "vd_mv": 324, "vq_mv": 49, "ccr": [963, 917, 836], "saturated": false}}
+RECORD={"time_s": 33339.937, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 183, "iq_ma": 0, "vd_mv": 327, "vq_mv": 48, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33339.984, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 187, "iq_ma": 1, "vd_mv": 324, "vq_mv": 50, "ccr": [964, 917, 837], "saturated": false}}
+RECORD={"time_s": 33340.046, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 0, "vd_mv": 322, "vq_mv": 49, "ccr": [963, 917, 837], "saturated": false}}
+RECORD={"time_s": 33340.109, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 177, "iq_ma": 0, "vd_mv": 321, "vq_mv": 51, "ccr": [963, 917, 837], "saturated": false}}
+RECORD={"time_s": 33340.171, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 183, "iq_ma": -3, "vd_mv": 326, "vq_mv": 50, "ccr": [963, 918, 836], "saturated": false}}
+RECORD={"time_s": 33340.218, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 2, "vd_mv": 322, "vq_mv": 53, "ccr": [963, 918, 836], "saturated": false}}
+RECORD={"time_s": 33340.281, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 1, "vd_mv": 323, "vq_mv": 50, "ccr": [964, 916, 836], "saturated": false}}
+RECORD={"time_s": 33340.343, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 1, "vd_mv": 325, "vq_mv": 49, "ccr": [962, 917, 836], "saturated": false}}
+RECORD={"time_s": 33340.406, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 183, "iq_ma": 1, "vd_mv": 321, "vq_mv": 52, "ccr": [963, 917, 837], "saturated": false}}
+RECORD={"time_s": 33340.468, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 179, "iq_ma": -3, "vd_mv": 323, "vq_mv": 49, "ccr": [964, 918, 837], "saturated": false}}
+RECORD={"time_s": 33340.531, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 2, "vd_mv": 324, "vq_mv": 51, "ccr": [962, 918, 837], "saturated": false}}
+RECORD={"time_s": 33340.593, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 184, "iq_ma": 0, "vd_mv": 323, "vq_mv": 49, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33340.656, "phase16": 5461, "raw_angle": 12342, "crc_ok": true, "mg": 0, "stage": "hold", "index": 0, "control": {"phase": 5461, "id_ma": 179, "iq_ma": 2, "vd_mv": 325, "vq_mv": 51, "ccr": [964, 916, 837], "saturated": false}}
+GRID_DONE={"index": 0, "count": 25, "phase": 5461}
+GRID_REQUEST={"index": 1, "phase": 16384, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33341.375, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 180, "iq_ma": 3, "vd_mv": 312, "vq_mv": 11, "ccr": [898, 962, 839], "saturated": false}}
+RECORD={"time_s": 33341.421, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 181, "iq_ma": -3, "vd_mv": 311, "vq_mv": 6, "ccr": [896, 962, 838], "saturated": false}}
+RECORD={"time_s": 33341.484, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 175, "iq_ma": 2, "vd_mv": 314, "vq_mv": 5, "ccr": [899, 962, 839], "saturated": false}}
+RECORD={"time_s": 33341.546, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 181, "iq_ma": -1, "vd_mv": 311, "vq_mv": 2, "ccr": [898, 962, 839], "saturated": false}}
+RECORD={"time_s": 33341.625, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 181, "iq_ma": 1, "vd_mv": 315, "vq_mv": 5, "ccr": [898, 962, 839], "saturated": false}}
+RECORD={"time_s": 33341.671, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 175, "iq_ma": 1, "vd_mv": 314, "vq_mv": 11, "ccr": [897, 961, 838], "saturated": false}}
+RECORD={"time_s": 33341.734, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 182, "iq_ma": -1, "vd_mv": 311, "vq_mv": 8, "ccr": [898, 960, 839], "saturated": false}}
+RECORD={"time_s": 33341.796, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 183, "iq_ma": 0, "vd_mv": 311, "vq_mv": 11, "ccr": [897, 962, 839], "saturated": false}}
+RECORD={"time_s": 33341.843, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 182, "iq_ma": 0, "vd_mv": 314, "vq_mv": 8, "ccr": [898, 962, 839], "saturated": false}}
+RECORD={"time_s": 33341.921, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 180, "iq_ma": -5, "vd_mv": 315, "vq_mv": 1, "ccr": [898, 960, 838], "saturated": false}}
+RECORD={"time_s": 33341.984, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 184, "iq_ma": -1, "vd_mv": 314, "vq_mv": 4, "ccr": [898, 961, 839], "saturated": false}}
+RECORD={"time_s": 33342.031, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 178, "iq_ma": 0, "vd_mv": 314, "vq_mv": 7, "ccr": [898, 961, 839], "saturated": false}}
+RECORD={"time_s": 33342.093, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 180, "iq_ma": 1, "vd_mv": 314, "vq_mv": 11, "ccr": [896, 962, 839], "saturated": false}}
+RECORD={"time_s": 33342.156, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 179, "iq_ma": -3, "vd_mv": 311, "vq_mv": 11, "ccr": [898, 962, 839], "saturated": false}}
+RECORD={"time_s": 33342.218, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 181, "iq_ma": -2, "vd_mv": 312, "vq_mv": 0, "ccr": [899, 962, 838], "saturated": false}}
+RECORD={"time_s": 33342.281, "phase16": 16384, "raw_angle": 12572, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 187, "iq_ma": 2, "vd_mv": 314, "vq_mv": 11, "ccr": [896, 962, 838], "saturated": false}}
+RECORD={"time_s": 33342.343, "phase16": 16384, "raw_angle": 12571, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 176, "iq_ma": -1, "vd_mv": 313, "vq_mv": 1, "ccr": [899, 962, 839], "saturated": false}}
+RECORD={"time_s": 33342.421, "phase16": 16384, "raw_angle": 12571, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 184, "iq_ma": 0, "vd_mv": 315, "vq_mv": 4, "ccr": [898, 962, 838], "saturated": false}}
+RECORD={"time_s": 33342.468, "phase16": 16384, "raw_angle": 12571, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 178, "iq_ma": -3, "vd_mv": 315, "vq_mv": 10, "ccr": [897, 962, 839], "saturated": false}}
+RECORD={"time_s": 33342.531, "phase16": 16384, "raw_angle": 12571, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 183, "iq_ma": -2, "vd_mv": 314, "vq_mv": 4, "ccr": [898, 962, 838], "saturated": false}}
+RECORD={"time_s": 33342.593, "phase16": 16384, "raw_angle": 12571, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 180, "iq_ma": -6, "vd_mv": 314, "vq_mv": 8, "ccr": [898, 961, 839], "saturated": false}}
+RECORD={"time_s": 33342.656, "phase16": 16384, "raw_angle": 12571, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 180, "iq_ma": -3, "vd_mv": 314, "vq_mv": 8, "ccr": [897, 962, 838], "saturated": false}}
+RECORD={"time_s": 33342.703, "phase16": 16384, "raw_angle": 12571, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 177, "iq_ma": -3, "vd_mv": 316, "vq_mv": 3, "ccr": [899, 961, 838], "saturated": false}}
+RECORD={"time_s": 33342.765, "phase16": 16384, "raw_angle": 12571, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 181, "iq_ma": -4, "vd_mv": 313, "vq_mv": 6, "ccr": [899, 961, 838], "saturated": false}}
+RECORD={"time_s": 33342.828, "phase16": 16384, "raw_angle": 12571, "crc_ok": true, "mg": 0, "stage": "hold", "index": 1, "control": {"phase": 16384, "id_ma": 178, "iq_ma": 2, "vd_mv": 315, "vq_mv": 8, "ccr": [897, 961, 838], "saturated": false}}
+GRID_DONE={"index": 1, "count": 25, "phase": 16384}
+GRID_REQUEST={"index": 2, "phase": 27307, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33343.562, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 180, "iq_ma": -4, "vd_mv": 297, "vq_mv": 48, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33343.609, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 184, "iq_ma": 0, "vd_mv": 296, "vq_mv": 48, "ccr": [842, 958, 914], "saturated": false}}
+RECORD={"time_s": 33343.671, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 180, "iq_ma": 0, "vd_mv": 299, "vq_mv": 42, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33343.734, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 181, "iq_ma": 4, "vd_mv": 300, "vq_mv": 45, "ccr": [841, 959, 915], "saturated": false}}
+RECORD={"time_s": 33343.796, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 180, "iq_ma": 1, "vd_mv": 298, "vq_mv": 45, "ccr": [842, 958, 916], "saturated": false}}
+RECORD={"time_s": 33343.859, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 180, "iq_ma": -3, "vd_mv": 296, "vq_mv": 40, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33343.937, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 182, "iq_ma": -3, "vd_mv": 299, "vq_mv": 53, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33344.0, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 181, "iq_ma": -4, "vd_mv": 297, "vq_mv": 43, "ccr": [841, 959, 915], "saturated": false}}
+RECORD={"time_s": 33344.062, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 181, "iq_ma": 0, "vd_mv": 298, "vq_mv": 43, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33344.14, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 178, "iq_ma": 0, "vd_mv": 299, "vq_mv": 45, "ccr": [842, 958, 916], "saturated": false}}
+RECORD={"time_s": 33344.203, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 181, "iq_ma": 2, "vd_mv": 295, "vq_mv": 46, "ccr": [842, 958, 916], "saturated": false}}
+RECORD={"time_s": 33344.265, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 180, "iq_ma": 3, "vd_mv": 297, "vq_mv": 51, "ccr": [841, 959, 915], "saturated": false}}
+RECORD={"time_s": 33344.312, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 178, "iq_ma": -8, "vd_mv": 295, "vq_mv": 43, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33344.375, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 180, "iq_ma": 2, "vd_mv": 301, "vq_mv": 42, "ccr": [841, 959, 914], "saturated": false}}
+RECORD={"time_s": 33344.453, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 179, "iq_ma": -1, "vd_mv": 301, "vq_mv": 48, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33344.515, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 182, "iq_ma": 0, "vd_mv": 299, "vq_mv": 45, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33344.578, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 179, "iq_ma": 1, "vd_mv": 299, "vq_mv": 40, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33344.625, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 182, "iq_ma": 0, "vd_mv": 297, "vq_mv": 45, "ccr": [842, 958, 914], "saturated": false}}
+RECORD={"time_s": 33344.687, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 181, "iq_ma": 1, "vd_mv": 299, "vq_mv": 42, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33344.75, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 181, "iq_ma": 3, "vd_mv": 299, "vq_mv": 43, "ccr": [841, 959, 915], "saturated": false}}
+RECORD={"time_s": 33344.812, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 179, "iq_ma": 1, "vd_mv": 298, "vq_mv": 49, "ccr": [841, 959, 917], "saturated": false}}
+RECORD={"time_s": 33344.875, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 180, "iq_ma": -3, "vd_mv": 299, "vq_mv": 44, "ccr": [842, 958, 916], "saturated": false}}
+RECORD={"time_s": 33344.921, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 179, "iq_ma": -4, "vd_mv": 298, "vq_mv": 50, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33345.0, "phase16": 27307, "raw_angle": 13105, "crc_ok": true, "mg": 0, "stage": "hold", "index": 2, "control": {"phase": 27307, "id_ma": 179, "iq_ma": -1, "vd_mv": 296, "vq_mv": 45, "ccr": [842, 958, 917], "saturated": false}}
+GRID_DONE={"index": 2, "count": 24, "phase": 27307}
+GRID_REQUEST={"index": 3, "phase": 38229, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33345.765, "phase16": 38229, "raw_angle": 13521, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 181, "iq_ma": 2, "vd_mv": 310, "vq_mv": 46, "ccr": [841, 884, 959], "saturated": false}}
+RECORD={"time_s": 33345.828, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 181, "iq_ma": 2, "vd_mv": 303, "vq_mv": 47, "ccr": [840, 884, 959], "saturated": false}}
+RECORD={"time_s": 33345.89, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 177, "iq_ma": 0, "vd_mv": 302, "vq_mv": 46, "ccr": [841, 884, 960], "saturated": false}}
+RECORD={"time_s": 33345.953, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 180, "iq_ma": -1, "vd_mv": 305, "vq_mv": 47, "ccr": [840, 883, 959], "saturated": false}}
+RECORD={"time_s": 33346.015, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 183, "iq_ma": 1, "vd_mv": 303, "vq_mv": 50, "ccr": [841, 884, 960], "saturated": false}}
+RECORD={"time_s": 33346.078, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 174, "iq_ma": 3, "vd_mv": 308, "vq_mv": 46, "ccr": [840, 884, 960], "saturated": false}}
+RECORD={"time_s": 33346.125, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 181, "iq_ma": 0, "vd_mv": 307, "vq_mv": 47, "ccr": [840, 883, 960], "saturated": false}}
+RECORD={"time_s": 33346.187, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 172, "iq_ma": 0, "vd_mv": 304, "vq_mv": 48, "ccr": [840, 884, 960], "saturated": false}}
+RECORD={"time_s": 33346.25, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 184, "iq_ma": -2, "vd_mv": 302, "vq_mv": 51, "ccr": [841, 884, 960], "saturated": false}}
+RECORD={"time_s": 33346.312, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 180, "iq_ma": -2, "vd_mv": 301, "vq_mv": 48, "ccr": [841, 884, 959], "saturated": false}}
+RECORD={"time_s": 33346.39, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 180, "iq_ma": 1, "vd_mv": 298, "vq_mv": 47, "ccr": [841, 884, 959], "saturated": false}}
+RECORD={"time_s": 33346.437, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 181, "iq_ma": 1, "vd_mv": 302, "vq_mv": 46, "ccr": [841, 883, 959], "saturated": false}}
+RECORD={"time_s": 33346.5, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 177, "iq_ma": -1, "vd_mv": 308, "vq_mv": 51, "ccr": [841, 884, 959], "saturated": false}}
+RECORD={"time_s": 33346.578, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 180, "iq_ma": 0, "vd_mv": 305, "vq_mv": 51, "ccr": [841, 882, 959], "saturated": false}}
+RECORD={"time_s": 33346.64, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 183, "iq_ma": 3, "vd_mv": 302, "vq_mv": 48, "ccr": [841, 883, 960], "saturated": false}}
+RECORD={"time_s": 33346.687, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 183, "iq_ma": 1, "vd_mv": 306, "vq_mv": 48, "ccr": [840, 883, 959], "saturated": false}}
+RECORD={"time_s": 33346.75, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 181, "iq_ma": 0, "vd_mv": 302, "vq_mv": 47, "ccr": [841, 883, 959], "saturated": false}}
+RECORD={"time_s": 33346.812, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 182, "iq_ma": -1, "vd_mv": 302, "vq_mv": 48, "ccr": [841, 883, 959], "saturated": false}}
+RECORD={"time_s": 33346.875, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 180, "iq_ma": 3, "vd_mv": 306, "vq_mv": 45, "ccr": [840, 883, 960], "saturated": false}}
+RECORD={"time_s": 33346.937, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 180, "iq_ma": -1, "vd_mv": 304, "vq_mv": 47, "ccr": [841, 883, 960], "saturated": false}}
+RECORD={"time_s": 33347.0, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 186, "iq_ma": 2, "vd_mv": 303, "vq_mv": 47, "ccr": [841, 883, 960], "saturated": false}}
+RECORD={"time_s": 33347.062, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 177, "iq_ma": -1, "vd_mv": 306, "vq_mv": 47, "ccr": [839, 883, 959], "saturated": false}}
+RECORD={"time_s": 33347.125, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 179, "iq_ma": -1, "vd_mv": 300, "vq_mv": 48, "ccr": [840, 884, 960], "saturated": false}}
+RECORD={"time_s": 33347.187, "phase16": 38229, "raw_angle": 13524, "crc_ok": true, "mg": 0, "stage": "hold", "index": 3, "control": {"phase": 38229, "id_ma": 180, "iq_ma": 0, "vd_mv": 304, "vq_mv": 46, "ccr": [841, 884, 961], "saturated": false}}
+GRID_DONE={"index": 3, "count": 24, "phase": 38229}
+GRID_REQUEST={"index": 4, "phase": 49152, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33347.937, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 181, "iq_ma": 0, "vd_mv": 317, "vq_mv": 52, "ccr": [918, 839, 963], "saturated": false}}
+RECORD={"time_s": 33347.984, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 180, "iq_ma": -1, "vd_mv": 316, "vq_mv": 53, "ccr": [917, 839, 962], "saturated": false}}
+RECORD={"time_s": 33348.062, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 181, "iq_ma": -3, "vd_mv": 315, "vq_mv": 53, "ccr": [918, 838, 962], "saturated": false}}
+RECORD={"time_s": 33348.125, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 180, "iq_ma": 0, "vd_mv": 312, "vq_mv": 51, "ccr": [917, 838, 961], "saturated": false}}
+RECORD={"time_s": 33348.171, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 181, "iq_ma": 2, "vd_mv": 313, "vq_mv": 51, "ccr": [917, 838, 961], "saturated": false}}
+RECORD={"time_s": 33348.234, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 180, "iq_ma": 6, "vd_mv": 313, "vq_mv": 54, "ccr": [918, 838, 961], "saturated": false}}
+RECORD={"time_s": 33348.312, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 180, "iq_ma": -2, "vd_mv": 313, "vq_mv": 54, "ccr": [918, 839, 961], "saturated": false}}
+RECORD={"time_s": 33348.359, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 179, "iq_ma": -2, "vd_mv": 319, "vq_mv": 54, "ccr": [916, 838, 962], "saturated": false}}
+RECORD={"time_s": 33348.421, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 175, "iq_ma": 1, "vd_mv": 324, "vq_mv": 54, "ccr": [918, 838, 962], "saturated": false}}
+RECORD={"time_s": 33348.468, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 178, "iq_ma": -2, "vd_mv": 314, "vq_mv": 52, "ccr": [918, 838, 962], "saturated": false}}
+RECORD={"time_s": 33348.531, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 181, "iq_ma": 0, "vd_mv": 314, "vq_mv": 57, "ccr": [918, 839, 961], "saturated": false}}
+RECORD={"time_s": 33348.593, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 177, "iq_ma": 4, "vd_mv": 313, "vq_mv": 52, "ccr": [916, 837, 961], "saturated": false}}
+RECORD={"time_s": 33348.671, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 179, "iq_ma": -3, "vd_mv": 317, "vq_mv": 53, "ccr": [916, 837, 962], "saturated": false}}
+RECORD={"time_s": 33348.718, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 180, "iq_ma": -1, "vd_mv": 310, "vq_mv": 55, "ccr": [918, 838, 962], "saturated": false}}
+RECORD={"time_s": 33348.781, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 179, "iq_ma": 5, "vd_mv": 318, "vq_mv": 53, "ccr": [916, 837, 961], "saturated": false}}
+RECORD={"time_s": 33348.859, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 180, "iq_ma": -3, "vd_mv": 313, "vq_mv": 49, "ccr": [917, 838, 962], "saturated": false}}
+RECORD={"time_s": 33348.906, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 179, "iq_ma": -2, "vd_mv": 313, "vq_mv": 53, "ccr": [918, 839, 962], "saturated": false}}
+RECORD={"time_s": 33348.968, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 181, "iq_ma": 0, "vd_mv": 317, "vq_mv": 50, "ccr": [917, 838, 962], "saturated": false}}
+RECORD={"time_s": 33349.031, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 180, "iq_ma": -1, "vd_mv": 314, "vq_mv": 56, "ccr": [900, 862, 954], "saturated": false}}
+RECORD={"time_s": 33349.093, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 179, "iq_ma": -1, "vd_mv": 312, "vq_mv": 53, "ccr": [918, 838, 962], "saturated": false}}
+RECORD={"time_s": 33349.156, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 180, "iq_ma": 0, "vd_mv": 314, "vq_mv": 52, "ccr": [917, 837, 962], "saturated": false}}
+RECORD={"time_s": 33349.203, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 182, "iq_ma": -1, "vd_mv": 314, "vq_mv": 54, "ccr": [918, 837, 961], "saturated": false}}
+RECORD={"time_s": 33349.281, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 181, "iq_ma": -2, "vd_mv": 317, "vq_mv": 54, "ccr": [918, 837, 961], "saturated": false}}
+RECORD={"time_s": 33349.343, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 182, "iq_ma": 0, "vd_mv": 313, "vq_mv": 56, "ccr": [917, 838, 962], "saturated": false}}
+RECORD={"time_s": 33349.421, "phase16": 49152, "raw_angle": 13719, "crc_ok": true, "mg": 0, "stage": "hold", "index": 4, "control": {"phase": 49152, "id_ma": 180, "iq_ma": 3, "vd_mv": 314, "vq_mv": 52, "ccr": [916, 839, 962], "saturated": false}}
+GRID_DONE={"index": 4, "count": 25, "phase": 49152}
+GRID_REQUEST={"index": 5, "phase": 60075, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33350.093, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 179, "iq_ma": 1, "vd_mv": 315, "vq_mv": 34, "ccr": [961, 839, 889], "saturated": false}}
+RECORD={"time_s": 33350.171, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 178, "iq_ma": 0, "vd_mv": 314, "vq_mv": 34, "ccr": [962, 838, 890], "saturated": false}}
+RECORD={"time_s": 33350.218, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 177, "iq_ma": -3, "vd_mv": 316, "vq_mv": 37, "ccr": [963, 837, 888], "saturated": false}}
+RECORD={"time_s": 33350.296, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 175, "iq_ma": 0, "vd_mv": 319, "vq_mv": 36, "ccr": [961, 839, 889], "saturated": false}}
+RECORD={"time_s": 33350.359, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 179, "iq_ma": 4, "vd_mv": 314, "vq_mv": 29, "ccr": [962, 838, 891], "saturated": false}}
+RECORD={"time_s": 33350.421, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 182, "iq_ma": 1, "vd_mv": 314, "vq_mv": 34, "ccr": [962, 838, 889], "saturated": false}}
+RECORD={"time_s": 33350.484, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 182, "iq_ma": -1, "vd_mv": 316, "vq_mv": 33, "ccr": [961, 839, 889], "saturated": false}}
+RECORD={"time_s": 33350.562, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 178, "iq_ma": 7, "vd_mv": 319, "vq_mv": 30, "ccr": [962, 838, 889], "saturated": false}}
+RECORD={"time_s": 33350.625, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 181, "iq_ma": -2, "vd_mv": 314, "vq_mv": 30, "ccr": [962, 838, 890], "saturated": false}}
+RECORD={"time_s": 33350.671, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 178, "iq_ma": -1, "vd_mv": 314, "vq_mv": 38, "ccr": [962, 838, 889], "saturated": false}}
+RECORD={"time_s": 33350.734, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 181, "iq_ma": -2, "vd_mv": 318, "vq_mv": 31, "ccr": [962, 838, 889], "saturated": false}}
+RECORD={"time_s": 33350.796, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 179, "iq_ma": -1, "vd_mv": 319, "vq_mv": 35, "ccr": [962, 838, 890], "saturated": false}}
+RECORD={"time_s": 33350.859, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 181, "iq_ma": 0, "vd_mv": 316, "vq_mv": 32, "ccr": [963, 837, 890], "saturated": false}}
+RECORD={"time_s": 33350.921, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 181, "iq_ma": -2, "vd_mv": 317, "vq_mv": 35, "ccr": [962, 838, 889], "saturated": false}}
+RECORD={"time_s": 33350.968, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 178, "iq_ma": -2, "vd_mv": 315, "vq_mv": 33, "ccr": [962, 838, 890], "saturated": false}}
+RECORD={"time_s": 33351.031, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 177, "iq_ma": -1, "vd_mv": 318, "vq_mv": 32, "ccr": [961, 839, 889], "saturated": false}}
+RECORD={"time_s": 33351.093, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 182, "iq_ma": -1, "vd_mv": 317, "vq_mv": 34, "ccr": [962, 838, 890], "saturated": false}}
+RECORD={"time_s": 33351.14, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 180, "iq_ma": 6, "vd_mv": 320, "vq_mv": 33, "ccr": [960, 840, 891], "saturated": false}}
+RECORD={"time_s": 33351.203, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 180, "iq_ma": 6, "vd_mv": 319, "vq_mv": 34, "ccr": [962, 838, 890], "saturated": false}}
+RECORD={"time_s": 33351.281, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 178, "iq_ma": 4, "vd_mv": 318, "vq_mv": 30, "ccr": [962, 838, 887], "saturated": false}}
+RECORD={"time_s": 33351.328, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 178, "iq_ma": -2, "vd_mv": 316, "vq_mv": 32, "ccr": [961, 839, 889], "saturated": false}}
+RECORD={"time_s": 33351.39, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 179, "iq_ma": 2, "vd_mv": 318, "vq_mv": 34, "ccr": [962, 838, 889], "saturated": false}}
+RECORD={"time_s": 33351.468, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 179, "iq_ma": 2, "vd_mv": 317, "vq_mv": 30, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33351.531, "phase16": 60075, "raw_angle": 14269, "crc_ok": true, "mg": 0, "stage": "hold", "index": 5, "control": {"phase": 60075, "id_ma": 180, "iq_ma": 3, "vd_mv": 317, "vq_mv": 35, "ccr": [962, 838, 890], "saturated": false}}
+GRID_DONE={"index": 5, "count": 24, "phase": 60075}
+GRID_REQUEST={"index": 6, "phase": 5461, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33352.296, "phase16": 5461, "raw_angle": 14639, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 1, "vd_mv": 324, "vq_mv": 49, "ccr": [963, 916, 838], "saturated": false}}
+RECORD={"time_s": 33352.359, "phase16": 5461, "raw_angle": 14639, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 177, "iq_ma": -1, "vd_mv": 320, "vq_mv": 54, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33352.437, "phase16": 5461, "raw_angle": 14639, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 4, "vd_mv": 321, "vq_mv": 52, "ccr": [964, 918, 836], "saturated": false}}
+RECORD={"time_s": 33352.484, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 182, "iq_ma": -3, "vd_mv": 320, "vq_mv": 54, "ccr": [964, 918, 838], "saturated": false}}
+RECORD={"time_s": 33352.546, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 177, "iq_ma": -2, "vd_mv": 323, "vq_mv": 54, "ccr": [964, 917, 836], "saturated": false}}
+RECORD={"time_s": 33352.609, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 183, "iq_ma": -3, "vd_mv": 323, "vq_mv": 52, "ccr": [964, 918, 836], "saturated": false}}
+RECORD={"time_s": 33352.671, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 182, "iq_ma": -4, "vd_mv": 324, "vq_mv": 52, "ccr": [963, 919, 837], "saturated": false}}
+RECORD={"time_s": 33352.75, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 179, "iq_ma": -1, "vd_mv": 324, "vq_mv": 51, "ccr": [964, 918, 836], "saturated": false}}
+RECORD={"time_s": 33352.812, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 0, "vd_mv": 322, "vq_mv": 49, "ccr": [963, 916, 836], "saturated": false}}
+RECORD={"time_s": 33352.859, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 179, "iq_ma": 1, "vd_mv": 325, "vq_mv": 53, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33352.937, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 177, "iq_ma": 0, "vd_mv": 324, "vq_mv": 50, "ccr": [964, 918, 836], "saturated": false}}
+RECORD={"time_s": 33353.0, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 183, "iq_ma": -1, "vd_mv": 323, "vq_mv": 52, "ccr": [963, 917, 837], "saturated": false}}
+RECORD={"time_s": 33353.078, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 180, "iq_ma": 0, "vd_mv": 320, "vq_mv": 55, "ccr": [962, 917, 837], "saturated": false}}
+RECORD={"time_s": 33353.125, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 3, "vd_mv": 330, "vq_mv": 52, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33353.187, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 180, "iq_ma": -1, "vd_mv": 323, "vq_mv": 49, "ccr": [963, 918, 836], "saturated": false}}
+RECORD={"time_s": 33353.25, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 2, "vd_mv": 321, "vq_mv": 50, "ccr": [963, 918, 838], "saturated": false}}
+RECORD={"time_s": 33353.312, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 1, "vd_mv": 322, "vq_mv": 50, "ccr": [964, 916, 836], "saturated": false}}
+RECORD={"time_s": 33353.375, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 1, "vd_mv": 324, "vq_mv": 56, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33353.437, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 185, "iq_ma": 3, "vd_mv": 324, "vq_mv": 49, "ccr": [963, 917, 836], "saturated": false}}
+RECORD={"time_s": 33353.515, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 3, "vd_mv": 325, "vq_mv": 49, "ccr": [964, 918, 837], "saturated": false}}
+RECORD={"time_s": 33353.578, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 179, "iq_ma": 0, "vd_mv": 327, "vq_mv": 51, "ccr": [964, 918, 838], "saturated": false}}
+RECORD={"time_s": 33353.625, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 180, "iq_ma": -7, "vd_mv": 323, "vq_mv": 52, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33353.687, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 176, "iq_ma": -2, "vd_mv": 324, "vq_mv": 52, "ccr": [964, 918, 837], "saturated": false}}
+RECORD={"time_s": 33353.75, "phase16": 5461, "raw_angle": 14638, "crc_ok": true, "mg": 0, "stage": "hold", "index": 6, "control": {"phase": 5461, "id_ma": 179, "iq_ma": 0, "vd_mv": 320, "vq_mv": 52, "ccr": [963, 918, 836], "saturated": false}}
+GRID_DONE={"index": 6, "count": 24, "phase": 5461}
+GRID_REQUEST={"index": 7, "phase": 60075, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33354.5, "phase16": 60075, "raw_angle": 14295, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 174, "iq_ma": -2, "vd_mv": 316, "vq_mv": 28, "ccr": [962, 838, 890], "saturated": false}}
+RECORD={"time_s": 33354.562, "phase16": 60075, "raw_angle": 14295, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 178, "iq_ma": -1, "vd_mv": 314, "vq_mv": 32, "ccr": [961, 839, 889], "saturated": false}}
+RECORD={"time_s": 33354.625, "phase16": 60075, "raw_angle": 14295, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 177, "iq_ma": -2, "vd_mv": 316, "vq_mv": 25, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33354.687, "phase16": 60075, "raw_angle": 14295, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 180, "iq_ma": 1, "vd_mv": 313, "vq_mv": 33, "ccr": [961, 839, 890], "saturated": false}}
+RECORD={"time_s": 33354.734, "phase16": 60075, "raw_angle": 14295, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 185, "iq_ma": 0, "vd_mv": 317, "vq_mv": 28, "ccr": [961, 839, 889], "saturated": false}}
+RECORD={"time_s": 33354.812, "phase16": 60075, "raw_angle": 14295, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 178, "iq_ma": 2, "vd_mv": 318, "vq_mv": 33, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33354.859, "phase16": 60075, "raw_angle": 14295, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 181, "iq_ma": 1, "vd_mv": 316, "vq_mv": 36, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33354.906, "phase16": 60075, "raw_angle": 14295, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 177, "iq_ma": -2, "vd_mv": 315, "vq_mv": 36, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33354.984, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 182, "iq_ma": 2, "vd_mv": 316, "vq_mv": 35, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33355.046, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 177, "iq_ma": -1, "vd_mv": 310, "vq_mv": 30, "ccr": [962, 838, 889], "saturated": false}}
+RECORD={"time_s": 33355.093, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 184, "iq_ma": -1, "vd_mv": 315, "vq_mv": 33, "ccr": [961, 839, 889], "saturated": false}}
+RECORD={"time_s": 33355.156, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 178, "iq_ma": -2, "vd_mv": 317, "vq_mv": 32, "ccr": [963, 837, 888], "saturated": false}}
+RECORD={"time_s": 33355.218, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 182, "iq_ma": -4, "vd_mv": 319, "vq_mv": 37, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33355.281, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 182, "iq_ma": -2, "vd_mv": 316, "vq_mv": 28, "ccr": [961, 839, 890], "saturated": false}}
+RECORD={"time_s": 33355.328, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 179, "iq_ma": -3, "vd_mv": 318, "vq_mv": 32, "ccr": [961, 839, 891], "saturated": false}}
+RECORD={"time_s": 33355.39, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 183, "iq_ma": 0, "vd_mv": 318, "vq_mv": 34, "ccr": [962, 838, 891], "saturated": false}}
+RECORD={"time_s": 33355.453, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 179, "iq_ma": 1, "vd_mv": 318, "vq_mv": 37, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33355.531, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 179, "iq_ma": -2, "vd_mv": 313, "vq_mv": 35, "ccr": [961, 839, 888], "saturated": false}}
+RECORD={"time_s": 33355.578, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 179, "iq_ma": 0, "vd_mv": 319, "vq_mv": 29, "ccr": [962, 838, 890], "saturated": false}}
+RECORD={"time_s": 33355.625, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 178, "iq_ma": 2, "vd_mv": 315, "vq_mv": 29, "ccr": [962, 838, 889], "saturated": false}}
+RECORD={"time_s": 33355.703, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 181, "iq_ma": 1, "vd_mv": 317, "vq_mv": 38, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33355.765, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 182, "iq_ma": 0, "vd_mv": 316, "vq_mv": 40, "ccr": [962, 838, 887], "saturated": false}}
+RECORD={"time_s": 33355.812, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 177, "iq_ma": -1, "vd_mv": 317, "vq_mv": 35, "ccr": [962, 838, 889], "saturated": false}}
+RECORD={"time_s": 33355.89, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 182, "iq_ma": -1, "vd_mv": 318, "vq_mv": 29, "ccr": [962, 838, 888], "saturated": false}}
+RECORD={"time_s": 33355.937, "phase16": 60075, "raw_angle": 14294, "crc_ok": true, "mg": 0, "stage": "hold", "index": 7, "control": {"phase": 60075, "id_ma": 179, "iq_ma": -2, "vd_mv": 319, "vq_mv": 35, "ccr": [962, 838, 888], "saturated": false}}
+GRID_DONE={"index": 7, "count": 25, "phase": 60075}
+GRID_REQUEST={"index": 8, "phase": 49152, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33356.687, "phase16": 49152, "raw_angle": 13737, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 183, "iq_ma": 1, "vd_mv": 314, "vq_mv": 53, "ccr": [918, 839, 962], "saturated": false}}
+RECORD={"time_s": 33356.75, "phase16": 49152, "raw_angle": 13737, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 182, "iq_ma": 0, "vd_mv": 311, "vq_mv": 55, "ccr": [917, 837, 962], "saturated": false}}
+RECORD={"time_s": 33356.796, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 182, "iq_ma": -1, "vd_mv": 313, "vq_mv": 49, "ccr": [917, 839, 962], "saturated": false}}
+RECORD={"time_s": 33356.875, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 182, "iq_ma": -4, "vd_mv": 317, "vq_mv": 53, "ccr": [917, 838, 960], "saturated": false}}
+RECORD={"time_s": 33356.937, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 180, "iq_ma": -3, "vd_mv": 316, "vq_mv": 55, "ccr": [919, 838, 962], "saturated": false}}
+RECORD={"time_s": 33357.0, "phase16": 49152, "raw_angle": 13739, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 181, "iq_ma": 0, "vd_mv": 315, "vq_mv": 54, "ccr": [918, 838, 962], "saturated": false}}
+RECORD={"time_s": 33357.062, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 181, "iq_ma": -1, "vd_mv": 315, "vq_mv": 57, "ccr": [919, 839, 962], "saturated": false}}
+RECORD={"time_s": 33357.109, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 177, "iq_ma": 0, "vd_mv": 312, "vq_mv": 42, "ccr": [915, 838, 961], "saturated": false}}
+RECORD={"time_s": 33357.187, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 181, "iq_ma": -1, "vd_mv": 314, "vq_mv": 50, "ccr": [918, 839, 962], "saturated": false}}
+RECORD={"time_s": 33357.25, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 180, "iq_ma": -4, "vd_mv": 319, "vq_mv": 52, "ccr": [917, 838, 961], "saturated": false}}
+RECORD={"time_s": 33357.312, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 181, "iq_ma": -1, "vd_mv": 316, "vq_mv": 56, "ccr": [919, 838, 962], "saturated": false}}
+RECORD={"time_s": 33357.375, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 180, "iq_ma": 1, "vd_mv": 318, "vq_mv": 54, "ccr": [918, 838, 962], "saturated": false}}
+RECORD={"time_s": 33357.437, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 184, "iq_ma": 3, "vd_mv": 315, "vq_mv": 49, "ccr": [918, 838, 961], "saturated": false}}
+RECORD={"time_s": 33357.515, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 177, "iq_ma": 0, "vd_mv": 312, "vq_mv": 52, "ccr": [918, 838, 962], "saturated": false}}
+RECORD={"time_s": 33357.562, "phase16": 49152, "raw_angle": 13739, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 183, "iq_ma": -3, "vd_mv": 316, "vq_mv": 49, "ccr": [918, 839, 961], "saturated": false}}
+RECORD={"time_s": 33357.625, "phase16": 49152, "raw_angle": 13739, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 179, "iq_ma": 4, "vd_mv": 317, "vq_mv": 53, "ccr": [918, 838, 963], "saturated": false}}
+RECORD={"time_s": 33357.687, "phase16": 49152, "raw_angle": 13739, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 183, "iq_ma": -2, "vd_mv": 311, "vq_mv": 54, "ccr": [917, 838, 962], "saturated": false}}
+RECORD={"time_s": 33357.765, "phase16": 49152, "raw_angle": 13737, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 179, "iq_ma": 0, "vd_mv": 317, "vq_mv": 54, "ccr": [919, 838, 961], "saturated": false}}
+RECORD={"time_s": 33357.828, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 180, "iq_ma": -1, "vd_mv": 313, "vq_mv": 55, "ccr": [919, 838, 962], "saturated": false}}
+RECORD={"time_s": 33357.875, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 178, "iq_ma": -1, "vd_mv": 315, "vq_mv": 49, "ccr": [915, 839, 962], "saturated": false}}
+RECORD={"time_s": 33357.953, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 182, "iq_ma": 5, "vd_mv": 319, "vq_mv": 47, "ccr": [917, 838, 962], "saturated": false}}
+RECORD={"time_s": 33358.0, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 182, "iq_ma": -1, "vd_mv": 316, "vq_mv": 58, "ccr": [919, 839, 962], "saturated": false}}
+RECORD={"time_s": 33358.062, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 181, "iq_ma": 2, "vd_mv": 320, "vq_mv": 53, "ccr": [919, 838, 962], "saturated": false}}
+RECORD={"time_s": 33358.125, "phase16": 49152, "raw_angle": 13738, "crc_ok": true, "mg": 0, "stage": "hold", "index": 8, "control": {"phase": 49152, "id_ma": 181, "iq_ma": 1, "vd_mv": 315, "vq_mv": 56, "ccr": [918, 838, 961], "saturated": false}}
+GRID_DONE={"index": 8, "count": 24, "phase": 49152}
+GRID_REQUEST={"index": 9, "phase": 38229, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33358.875, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 181, "iq_ma": 4, "vd_mv": 304, "vq_mv": 46, "ccr": [841, 885, 959], "saturated": false}}
+RECORD={"time_s": 33358.921, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 180, "iq_ma": 0, "vd_mv": 311, "vq_mv": 50, "ccr": [840, 885, 959], "saturated": false}}
+RECORD={"time_s": 33358.984, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 179, "iq_ma": -1, "vd_mv": 299, "vq_mv": 47, "ccr": [840, 883, 959], "saturated": false}}
+RECORD={"time_s": 33359.046, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 185, "iq_ma": 0, "vd_mv": 300, "vq_mv": 44, "ccr": [840, 886, 959], "saturated": false}}
+RECORD={"time_s": 33359.093, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 176, "iq_ma": 2, "vd_mv": 302, "vq_mv": 48, "ccr": [841, 884, 959], "saturated": false}}
+RECORD={"time_s": 33359.156, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 175, "iq_ma": -2, "vd_mv": 301, "vq_mv": 48, "ccr": [841, 884, 959], "saturated": false}}
+RECORD={"time_s": 33359.218, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 179, "iq_ma": 2, "vd_mv": 305, "vq_mv": 47, "ccr": [840, 884, 959], "saturated": false}}
+RECORD={"time_s": 33359.281, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 179, "iq_ma": -1, "vd_mv": 305, "vq_mv": 48, "ccr": [840, 884, 959], "saturated": false}}
+RECORD={"time_s": 33359.343, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 179, "iq_ma": -2, "vd_mv": 304, "vq_mv": 49, "ccr": [841, 884, 960], "saturated": false}}
+RECORD={"time_s": 33359.406, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 181, "iq_ma": -3, "vd_mv": 308, "vq_mv": 47, "ccr": [841, 884, 960], "saturated": false}}
+RECORD={"time_s": 33359.453, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 185, "iq_ma": 0, "vd_mv": 304, "vq_mv": 46, "ccr": [841, 884, 959], "saturated": false}}
+RECORD={"time_s": 33359.515, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 181, "iq_ma": 3, "vd_mv": 300, "vq_mv": 50, "ccr": [840, 884, 959], "saturated": false}}
+RECORD={"time_s": 33359.562, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 183, "iq_ma": -1, "vd_mv": 300, "vq_mv": 48, "ccr": [841, 883, 960], "saturated": false}}
+RECORD={"time_s": 33359.625, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 183, "iq_ma": -2, "vd_mv": 304, "vq_mv": 46, "ccr": [840, 884, 959], "saturated": false}}
+RECORD={"time_s": 33359.687, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 179, "iq_ma": 0, "vd_mv": 301, "vq_mv": 44, "ccr": [841, 884, 959], "saturated": false}}
+RECORD={"time_s": 33359.75, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 181, "iq_ma": -1, "vd_mv": 307, "vq_mv": 48, "ccr": [840, 885, 959], "saturated": false}}
+RECORD={"time_s": 33359.812, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 180, "iq_ma": 4, "vd_mv": 303, "vq_mv": 47, "ccr": [841, 884, 960], "saturated": false}}
+RECORD={"time_s": 33359.875, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 185, "iq_ma": -1, "vd_mv": 301, "vq_mv": 47, "ccr": [841, 884, 959], "saturated": false}}
+RECORD={"time_s": 33359.953, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 179, "iq_ma": 2, "vd_mv": 306, "vq_mv": 47, "ccr": [841, 884, 960], "saturated": false}}
+RECORD={"time_s": 33360.015, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 180, "iq_ma": -2, "vd_mv": 302, "vq_mv": 46, "ccr": [840, 885, 959], "saturated": false}}
+RECORD={"time_s": 33360.078, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 172, "iq_ma": -2, "vd_mv": 305, "vq_mv": 50, "ccr": [840, 883, 960], "saturated": false}}
+RECORD={"time_s": 33360.14, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 181, "iq_ma": 1, "vd_mv": 303, "vq_mv": 47, "ccr": [841, 885, 958], "saturated": false}}
+RECORD={"time_s": 33360.203, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 179, "iq_ma": 0, "vd_mv": 302, "vq_mv": 45, "ccr": [841, 884, 960], "saturated": false}}
+RECORD={"time_s": 33360.281, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 182, "iq_ma": -2, "vd_mv": 302, "vq_mv": 47, "ccr": [841, 885, 958], "saturated": false}}
+RECORD={"time_s": 33360.328, "phase16": 38229, "raw_angle": 13543, "crc_ok": true, "mg": 0, "stage": "hold", "index": 9, "control": {"phase": 38229, "id_ma": 181, "iq_ma": 5, "vd_mv": 298, "vq_mv": 48, "ccr": [841, 884, 960], "saturated": false}}
+GRID_DONE={"index": 9, "count": 25, "phase": 38229}
+GRID_REQUEST={"index": 10, "phase": 27307, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33361.046, "phase16": 27307, "raw_angle": 13125, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 180, "iq_ma": 1, "vd_mv": 299, "vq_mv": 51, "ccr": [842, 958, 919], "saturated": false}}
+RECORD={"time_s": 33361.125, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 177, "iq_ma": 3, "vd_mv": 298, "vq_mv": 45, "ccr": [841, 959, 915], "saturated": false}}
+RECORD={"time_s": 33361.187, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 181, "iq_ma": 3, "vd_mv": 296, "vq_mv": 44, "ccr": [841, 959, 915], "saturated": false}}
+RECORD={"time_s": 33361.25, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 177, "iq_ma": -2, "vd_mv": 293, "vq_mv": 45, "ccr": [841, 959, 915], "saturated": false}}
+RECORD={"time_s": 33361.312, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 180, "iq_ma": 2, "vd_mv": 299, "vq_mv": 43, "ccr": [842, 958, 917], "saturated": false}}
+RECORD={"time_s": 33361.375, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 179, "iq_ma": 0, "vd_mv": 297, "vq_mv": 43, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33361.437, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 180, "iq_ma": -1, "vd_mv": 297, "vq_mv": 44, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33361.5, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 181, "iq_ma": -2, "vd_mv": 298, "vq_mv": 45, "ccr": [841, 959, 916], "saturated": false}}
+RECORD={"time_s": 33361.562, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 174, "iq_ma": 1, "vd_mv": 298, "vq_mv": 43, "ccr": [841, 959, 914], "saturated": false}}
+RECORD={"time_s": 33361.64, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 177, "iq_ma": -1, "vd_mv": 297, "vq_mv": 43, "ccr": [842, 958, 914], "saturated": false}}
+RECORD={"time_s": 33361.703, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 179, "iq_ma": 2, "vd_mv": 302, "vq_mv": 43, "ccr": [842, 958, 914], "saturated": false}}
+RECORD={"time_s": 33361.765, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 178, "iq_ma": 1, "vd_mv": 298, "vq_mv": 45, "ccr": [841, 959, 915], "saturated": false}}
+RECORD={"time_s": 33361.828, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 178, "iq_ma": 3, "vd_mv": 298, "vq_mv": 45, "ccr": [841, 959, 916], "saturated": false}}
+RECORD={"time_s": 33361.89, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 184, "iq_ma": 3, "vd_mv": 295, "vq_mv": 44, "ccr": [841, 959, 915], "saturated": false}}
+RECORD={"time_s": 33361.953, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 182, "iq_ma": 4, "vd_mv": 298, "vq_mv": 48, "ccr": [842, 958, 916], "saturated": false}}
+RECORD={"time_s": 33362.0, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 176, "iq_ma": 4, "vd_mv": 297, "vq_mv": 41, "ccr": [841, 959, 914], "saturated": false}}
+RECORD={"time_s": 33362.062, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 179, "iq_ma": 0, "vd_mv": 301, "vq_mv": 45, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33362.14, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 182, "iq_ma": 2, "vd_mv": 299, "vq_mv": 47, "ccr": [842, 958, 915], "saturated": false}}
+RECORD={"time_s": 33362.203, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 183, "iq_ma": 1, "vd_mv": 296, "vq_mv": 41, "ccr": [842, 958, 914], "saturated": false}}
+RECORD={"time_s": 33362.265, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 182, "iq_ma": 2, "vd_mv": 300, "vq_mv": 45, "ccr": [843, 957, 915], "saturated": false}}
+RECORD={"time_s": 33362.343, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 181, "iq_ma": -8, "vd_mv": 296, "vq_mv": 50, "ccr": [842, 958, 914], "saturated": false}}
+RECORD={"time_s": 33362.39, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 184, "iq_ma": 1, "vd_mv": 296, "vq_mv": 46, "ccr": [842, 958, 917], "saturated": false}}
+RECORD={"time_s": 33362.453, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 176, "iq_ma": 2, "vd_mv": 298, "vq_mv": 44, "ccr": [842, 958, 914], "saturated": false}}
+RECORD={"time_s": 33362.515, "phase16": 27307, "raw_angle": 13121, "crc_ok": true, "mg": 0, "stage": "hold", "index": 10, "control": {"phase": 27307, "id_ma": 180, "iq_ma": 0, "vd_mv": 296, "vq_mv": 50, "ccr": [842, 958, 916], "saturated": false}}
+GRID_DONE={"index": 10, "count": 24, "phase": 27307}
+GRID_REQUEST={"index": 11, "phase": 16384, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33363.25, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 178, "iq_ma": -2, "vd_mv": 312, "vq_mv": 9, "ccr": [898, 961, 839], "saturated": false}}
+RECORD={"time_s": 33363.328, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 178, "iq_ma": -5, "vd_mv": 314, "vq_mv": 7, "ccr": [897, 961, 838], "saturated": false}}
+RECORD={"time_s": 33363.39, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 185, "iq_ma": 0, "vd_mv": 314, "vq_mv": 3, "ccr": [897, 960, 838], "saturated": false}}
+RECORD={"time_s": 33363.453, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 182, "iq_ma": 2, "vd_mv": 311, "vq_mv": 6, "ccr": [898, 962, 838], "saturated": false}}
+RECORD={"time_s": 33363.531, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 177, "iq_ma": 1, "vd_mv": 313, "vq_mv": 2, "ccr": [899, 962, 839], "saturated": false}}
+RECORD={"time_s": 33363.578, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 180, "iq_ma": 3, "vd_mv": 314, "vq_mv": 3, "ccr": [897, 962, 838], "saturated": false}}
+RECORD={"time_s": 33363.656, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 177, "iq_ma": 2, "vd_mv": 313, "vq_mv": 9, "ccr": [898, 961, 839], "saturated": false}}
+RECORD={"time_s": 33363.703, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 177, "iq_ma": 4, "vd_mv": 308, "vq_mv": 11, "ccr": [897, 961, 839], "saturated": false}}
+RECORD={"time_s": 33363.765, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 177, "iq_ma": -2, "vd_mv": 313, "vq_mv": 9, "ccr": [898, 961, 838], "saturated": false}}
+RECORD={"time_s": 33363.843, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 181, "iq_ma": 3, "vd_mv": 314, "vq_mv": 6, "ccr": [898, 962, 839], "saturated": false}}
+RECORD={"time_s": 33363.906, "phase16": 16384, "raw_angle": 12702, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 182, "iq_ma": 5, "vd_mv": 314, "vq_mv": 6, "ccr": [897, 962, 838], "saturated": false}}
+RECORD={"time_s": 33363.953, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 181, "iq_ma": 2, "vd_mv": 316, "vq_mv": 6, "ccr": [899, 961, 838], "saturated": false}}
+RECORD={"time_s": 33364.031, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 179, "iq_ma": 2, "vd_mv": 313, "vq_mv": 7, "ccr": [897, 961, 838], "saturated": false}}
+RECORD={"time_s": 33364.093, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 180, "iq_ma": -5, "vd_mv": 317, "vq_mv": 11, "ccr": [897, 962, 839], "saturated": false}}
+RECORD={"time_s": 33364.14, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 182, "iq_ma": -1, "vd_mv": 314, "vq_mv": 10, "ccr": [898, 962, 838], "saturated": false}}
+RECORD={"time_s": 33364.203, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 179, "iq_ma": 0, "vd_mv": 319, "vq_mv": 8, "ccr": [898, 962, 838], "saturated": false}}
+RECORD={"time_s": 33364.25, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 183, "iq_ma": -3, "vd_mv": 315, "vq_mv": 4, "ccr": [896, 962, 839], "saturated": false}}
+RECORD={"time_s": 33364.312, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 181, "iq_ma": 1, "vd_mv": 317, "vq_mv": 3, "ccr": [899, 962, 838], "saturated": false}}
+RECORD={"time_s": 33364.375, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 182, "iq_ma": 0, "vd_mv": 316, "vq_mv": 9, "ccr": [898, 962, 838], "saturated": false}}
+RECORD={"time_s": 33364.421, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 180, "iq_ma": -2, "vd_mv": 313, "vq_mv": 11, "ccr": [899, 961, 838], "saturated": false}}
+RECORD={"time_s": 33364.484, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 179, "iq_ma": 0, "vd_mv": 314, "vq_mv": 5, "ccr": [899, 963, 838], "saturated": false}}
+RECORD={"time_s": 33364.546, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 178, "iq_ma": 1, "vd_mv": 318, "vq_mv": 6, "ccr": [897, 961, 839], "saturated": false}}
+RECORD={"time_s": 33364.593, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 184, "iq_ma": 1, "vd_mv": 315, "vq_mv": 9, "ccr": [897, 961, 838], "saturated": false}}
+RECORD={"time_s": 33364.656, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 176, "iq_ma": 4, "vd_mv": 311, "vq_mv": 9, "ccr": [897, 962, 838], "saturated": false}}
+RECORD={"time_s": 33364.718, "phase16": 16384, "raw_angle": 12701, "crc_ok": true, "mg": 0, "stage": "hold", "index": 11, "control": {"phase": 16384, "id_ma": 182, "iq_ma": 3, "vd_mv": 318, "vq_mv": 8, "ccr": [898, 963, 838], "saturated": false}}
+GRID_DONE={"index": 11, "count": 25, "phase": 16384}
+GRID_REQUEST={"index": 12, "phase": 5461, "ma": 180, "duration_ms": 2000}
+RECORD={"time_s": 33365.437, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 179, "iq_ma": -2, "vd_mv": 326, "vq_mv": 49, "ccr": [963, 920, 836], "saturated": false}}
+RECORD={"time_s": 33365.515, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 2, "vd_mv": 321, "vq_mv": 50, "ccr": [963, 917, 836], "saturated": false}}
+RECORD={"time_s": 33365.578, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 182, "iq_ma": -3, "vd_mv": 326, "vq_mv": 51, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33365.656, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 183, "iq_ma": -2, "vd_mv": 325, "vq_mv": 50, "ccr": [963, 917, 837], "saturated": false}}
+RECORD={"time_s": 33365.703, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 4, "vd_mv": 319, "vq_mv": 52, "ccr": [964, 918, 837], "saturated": false}}
+RECORD={"time_s": 33365.75, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 2, "vd_mv": 325, "vq_mv": 50, "ccr": [964, 918, 837], "saturated": false}}
+RECORD={"time_s": 33365.812, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 177, "iq_ma": -2, "vd_mv": 325, "vq_mv": 54, "ccr": [963, 917, 836], "saturated": false}}
+RECORD={"time_s": 33365.89, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 180, "iq_ma": 0, "vd_mv": 324, "vq_mv": 50, "ccr": [963, 918, 836], "saturated": false}}
+RECORD={"time_s": 33365.937, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 186, "iq_ma": 1, "vd_mv": 324, "vq_mv": 53, "ccr": [964, 918, 838], "saturated": false}}
+RECORD={"time_s": 33365.984, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 180, "iq_ma": -4, "vd_mv": 324, "vq_mv": 53, "ccr": [964, 918, 837], "saturated": false}}
+RECORD={"time_s": 33366.062, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 0, "vd_mv": 325, "vq_mv": 50, "ccr": [963, 918, 836], "saturated": false}}
+RECORD={"time_s": 33366.125, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 183, "iq_ma": -3, "vd_mv": 322, "vq_mv": 52, "ccr": [964, 916, 836], "saturated": false}}
+RECORD={"time_s": 33366.187, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 180, "iq_ma": 3, "vd_mv": 326, "vq_mv": 51, "ccr": [964, 918, 838], "saturated": false}}
+RECORD={"time_s": 33366.25, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 179, "iq_ma": 1, "vd_mv": 324, "vq_mv": 52, "ccr": [964, 918, 837], "saturated": false}}
+RECORD={"time_s": 33366.312, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 181, "iq_ma": -1, "vd_mv": 327, "vq_mv": 54, "ccr": [964, 918, 836], "saturated": false}}
+RECORD={"time_s": 33366.375, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 1, "vd_mv": 322, "vq_mv": 55, "ccr": [962, 919, 836], "saturated": false}}
+RECORD={"time_s": 33366.437, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 178, "iq_ma": 2, "vd_mv": 326, "vq_mv": 57, "ccr": [964, 918, 836], "saturated": false}}
+RECORD={"time_s": 33366.5, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 177, "iq_ma": -1, "vd_mv": 323, "vq_mv": 53, "ccr": [964, 918, 836], "saturated": false}}
+RECORD={"time_s": 33366.578, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 180, "iq_ma": 0, "vd_mv": 324, "vq_mv": 54, "ccr": [963, 917, 837], "saturated": false}}
+RECORD={"time_s": 33366.64, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 186, "iq_ma": 0, "vd_mv": 327, "vq_mv": 51, "ccr": [963, 918, 836], "saturated": false}}
+RECORD={"time_s": 33366.687, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 176, "iq_ma": -1, "vd_mv": 326, "vq_mv": 51, "ccr": [963, 918, 837], "saturated": false}}
+RECORD={"time_s": 33366.75, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 176, "iq_ma": -2, "vd_mv": 323, "vq_mv": 52, "ccr": [964, 918, 836], "saturated": false}}
+RECORD={"time_s": 33366.812, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 183, "iq_ma": 1, "vd_mv": 325, "vq_mv": 53, "ccr": [963, 919, 837], "saturated": false}}
+RECORD={"time_s": 33366.89, "phase16": 5461, "raw_angle": 12365, "crc_ok": true, "mg": 0, "stage": "hold", "index": 12, "control": {"phase": 5461, "id_ma": 181, "iq_ma": 0, "vd_mv": 324, "vq_mv": 51, "ccr": [964, 918, 837], "saturated": false}}
+GRID_DONE={"index": 12, "count": 24, "phase": 5461}
+FINAL={"motion": {"magic": 827216973, "abi": 1, "snapshot_seq": 1054, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 12374, "speed": 5, "iq": 0, "target": 11801941, "session": 1397575473, "seq": 14, "accepted": 14, "rejected": 0, "elapsed_ms": 28971, "capabilities": 12}, "encoderless": {"magic": 827084879, "abi": 1, "generation": 1054, "state": 2, "fault": 0, "qualified": 1, "polarity": 1, "order_packed": 131328, "counter": 39996, "phase": 5461, "electrical_mhz": 0, "target_ma": 180, "probe_stage": 6, "peak_ma": 55, "primary_min_ma": 39, "primary_max_ma": 45}, "matrix": [32, -22, -15, -46, 26, 18, -36, 49, -17, 14, -41, 23, -28, -18, 44, 7, 22, -36], "mechanical_feedback": false, "peak_ma_source": "probe"}
+SENSOR_REPORT=[827543109, 1, 1054, 12374, 0, 0, 5461, 579406]
+SSI_LAST_RAW="c15c0d"
+CONTROL_FINAL={"phase": 5461, "id_ma": 7, "iq_ma": 3, "vd_mv": 67, "vq_mv": -21, "ccr": [913, 893, 887], "saturated": false}
+BOARD=[1, 0, 4, 0, 581733, 29049583, 3262, 775, 1512, 3250, 8006, 0, 5, 3552, 3648, 0]
+motion_weak_magnet_frames=[0]
+motion_voltage_residual_events=[19]
+motion_zero_report=[2075, 2074, 2077, 2071, 2067, 2069, 3, 5]
+motion_adc_trip=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+motion_board_first_fault=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+motion_pwm_callback_fault=[0]
+motion_pwm_sample_fault=[0]
+cadence=[65381, 581922, 3552, 3648, 3262, 3050, 2478, 0, 1]
+HIGHZ=true
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.23.0
+      -------------------------------------------------------------------
+
+ST-LINK SN  : <redacted>
+ST-LINK FW  : V2J29S7
+Board       : --
+Voltage     : 3.22V
+SWD freq    : 100 KHz
+Connect mode: Normal
+Reset mode  : Software reset
+Device ID   : 0x410
+Revision ID : Rev X
+Device name : STM32F101/F102/F103 Medium-density
+NVM size    : 128 KBytes
+Device type : MCU
+Device CPU  : Cortex-M3
+BL Version  : --
+
+
+MCU Reset
+
+Software reset is performed

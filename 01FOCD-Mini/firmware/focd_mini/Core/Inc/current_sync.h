@@ -48,7 +48,7 @@ typedef struct {
 extern volatile SyncReport sync_report;
 extern SyncSamples sync_samples;
 SyncState CurrentStats_Analyze(const SyncSamples *samples, SyncStats *out);
-MiniSpiResult MiniSpi_SyncDriver(uint32_t before[9], uint32_t after[9]);
+MiniSpiResult MiniSpi_SyncDriver(uint32_t before[9], uint32_t after[9], uint16_t gain_mv_a);
 MiniSpiResult MiniSpi_SyncRead(uint32_t snapshot[9]);
 void CurrentSync_Poll(void);
 void CurrentSync_AdcIRQ(void);

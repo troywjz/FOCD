@@ -293,10 +293,11 @@ def analyze(records: Sequence[Mapping], *, direction: int, poles: int) -> Calibr
 
 class SensorCalibrationClient:
     """Explicit runtime adapter; construction performs no device I/O."""
-    def __init__(self, transport, layout: Mapping, motion, *, encoderless=None,
+    def __init__(self, transport, layout: Mapping, motion, *, encoderless=None, allow_weak=False,
                  clock=time.monotonic, sleep=time.sleep):
         self.transport, self.layout, self.motion = transport, layout, motion
         self.encoderless = encoderless
+        self.allow_weak = allow_weak
         self.clock, self.sleep = clock, sleep
 
     def prepare_sensor(self, timeout: float = 2.0) -> dict:
@@ -355,11 +356,12 @@ class SensorCalibrationClient:
             raise CalibrationError("sensor report magic or ABI mismatch")
         if generation != report.get("snapshot_seq"):
             raise CalibrationError("motion and sensor snapshot generations differ")
-        if status != 0:
+        accepted_weak=self.allow_weak and status==12 and mg&0xB==2
+        if status != 0 and not accepted_weak:
             raise CalibrationError(f"sensor decode status is {status}")
         if angle >= RAW_MODULUS or phase >= PHASE_MODULUS:
             raise CalibrationError("sensor angle or commanded phase is outside its count range")
-        if mg & 0xB:
+        if mg & 0xB and not accepted_weak:
             raise CalibrationError("sensor magnetic-field diagnostic indicates weak, strong, or lost field")
         return {"raw_angle": angle, "mg": mg, "phase16": phase, "frame_seq": frame_seq}
 
@@ -391,8 +393,8 @@ class SensorCalibrationClient:
 
     def align(self, *, session: int, seq: int, ma: int = 20, phase16: int = 0,
               duration_ms: int = 2000, on_record=None) -> list[dict]:
-        if type(ma) is not int or not 1 <= ma <= 100:
-            raise ValueError("current target must be an integer in 1..100 mA")
+        if type(ma) is not int or not 1 <= ma <= 180:
+            raise ValueError("alignment current must be an integer in 1..180 mA")
         if type(phase16) is not int or not 0 <= phase16 < PHASE_MODULUS:
             raise ValueError("D-axis hold phase must be an integer in 0..65535")
         if type(duration_ms) is not int or not 500 <= duration_ms <= 3000:
@@ -428,10 +430,10 @@ class SensorCalibrationClient:
             raise ValueError("trace label must be a non-empty string")
         if isinstance(ehz, bool) or not isinstance(ehz, (int, float)) or not 0.001 <= abs(ehz) <= 2:
             raise ValueError("electrical frequency must be signed and 0.001..2 Hz")
-        if type(ma) is not int or not 1 <= ma <= 100:
-            raise ValueError("current target must be an integer in 1..100 mA")
-        if type(duration_ms) is not int or not 500 <= duration_ms <= 3000:
-            raise ValueError("duration must be 500..3000 ms")
+        if type(ma) is not int or not 1 <= ma <= 180:
+            raise ValueError("current target must be an integer in 1..180 mA")
+        if type(duration_ms) is not int or not 500 <= duration_ms <= 30000:
+            raise ValueError("duration must be 500..30000 ms")
         self._require_qualified()
         from encoderless_control import encode_jog
         target = encode_jog(ehz, ma, duration_ms)

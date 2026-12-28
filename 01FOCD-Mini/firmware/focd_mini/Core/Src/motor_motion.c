@@ -1,5 +1,6 @@
 #include "motion_export.h"
 #include "motor_motion.h"
+#include "encoderless.h"
 #include <stddef.h>
 #include "mini_memory.h"
 
@@ -8,7 +9,7 @@ static bool healthy(const MotionFeedback *f,MotionMode mode,bool electrical_qual
   bool electrical=mode>=MOT_OPENLOOP;
   return f && f->calibrated && f->driver_ok && f->current_ok &&
          (electrical ? !f->encoder_ok : f->encoder_ok) &&
-         (mode!=MOT_ALIGN || electrical_qualified);
+         ((mode!=MOT_ALIGN && mode!=MOT_VOLTAGE_OPENLOOP) || electrical_qualified);
 }
 static int32_t clip(int64_t x, int32_t lo, int32_t hi)
 { return x < lo ? lo : x > hi ? hi : (int32_t)x; }
@@ -44,7 +45,7 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
   if (!m) return MOT_CONFIG;
   if (c && c->mode==MOT_DISABLED) { MotorMotion_Stop(m); return m->fault; }
   if (m->fault) return m->fault;
-  if (!c || c->mode<MOT_CURRENT || (c->mode>MOT_CURRENT_PROBE && c->mode!=MOT_ALIGN) || (m->seen && c->seq-m->seq!=1U))
+  if (!c || c->mode<MOT_CURRENT || c->mode>MOT_VOLTAGE_OPENLOOP || (m->seen && c->seq-m->seq!=1U))
     return trip(m,MOT_ORDER);
   if (!healthy(f,c->mode,m->electrical_qualified)) return trip(m,MOT_FEEDBACK);
   if (m->running && (m->mode>=MOT_MUSIC || c->mode>=MOT_MUSIC))return trip(m,MOT_ORDER);
@@ -57,18 +58,23 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
   int64_t target=c->target;
   if (c->mode==MOT_RELATIVE) target+=f->position;
   if(music && (target<1 || target>m->cfg.max_current))return trip(m,MOT_RANGE);
-  if(c->mode==MOT_OPENLOOP)
+  if(c->mode==MOT_OPENLOOP || c->mode==MOT_VOLTAGE_OPENLOOP)
   {
     uint32_t packed=(uint32_t)(target<0?-target:target);
-    uint32_t freq=packed&65535U,current=packed>>16;
-    if(!freq || freq>2000 || !current || current>100 || current>m->cfg.max_current ||
-       c->duration_ms<500 || c->duration_ms>3000)return trip(m,MOT_RANGE);
+    uint32_t freq=packed&65535U,amplitude=packed>>16;
+    if(!freq || freq>2000 || c->duration_ms<500 ||
+       c->duration_ms>(c->mode==MOT_OPENLOOP?ENCODERLESS_MAX_DURATION_MS:3000U))
+      return trip(m,MOT_RANGE);
+    if(c->mode==MOT_OPENLOOP && (!amplitude || amplitude>ENCODERLESS_MAX_DRIVE_MA || amplitude>m->cfg.max_current))
+      return trip(m,MOT_RANGE);
+    if(c->mode==MOT_VOLTAGE_OPENLOOP && (amplitude<100 || amplitude>ENCODERLESS_MAX_VOLTAGE_MV))
+      return trip(m,MOT_RANGE);
   }
   if(c->mode==MOT_CURRENT_PROBE && (target<100 || target>200 || c->duration_ms<80 || c->duration_ms>500))
     return trip(m,MOT_RANGE);
   if(c->mode==MOT_ALIGN) {
     uint32_t packed=(uint32_t)target,ma=packed>>16;
-    if(target<0 || ma==0U || ma>100U || ma>m->cfg.max_current || c->duration_ms<500U || c->duration_ms>3000U)
+    if(target<0 || ma==0U || ma>ENCODERLESS_MAX_ALIGN_MA || ma>m->cfg.max_current || c->duration_ms<500U || c->duration_ms>3000U)
       return trip(m,MOT_RANGE);
   }
   int32_t limit=c->mode==MOT_CURRENT ? m->cfg.max_current : (int32_t)m->cfg.max_speed;
@@ -124,6 +130,7 @@ static MOTION_OUTLINE MotionFault step_core(MotorMotion *m,uint32_t now,const Mo
     if(out){out->position_target=f->position;out->valid=true;}
     return MOT_OK;
   }
+  if(m->speed_integral_shift>8U)return trip(m,MOT_CONFIG);
   int32_t requested=m->target;
   if (m->mode>=MOT_POSITION)
   {
@@ -138,7 +145,13 @@ static MOTION_OUTLINE MotionFault step_core(MotorMotion *m,uint32_t now,const Mo
     int64_t err=(int64_t)m->velocity-f->speed;
     if (err>m->cfg.max_error || err< -(int32_t)m->cfg.max_error) return trip(m,MOT_TRACKING);
     int64_t lim=(int64_t)m->cfg.max_current*4096;
-    int64_t candidate=clip(m->integral_q12+err*m->cfg.speed_ki_q12,-lim,lim);
+    /* |err|<=65535 and Ki<=4096: the product fits int32. Explicit signed
+     * truncation avoids an out-of-line 64-bit divide in the 1 kHz slot. */
+    int32_t increment=(int32_t)err*m->cfg.speed_ki_q12;
+    if(m->speed_integral_shift)
+      increment=increment>=0?increment>>m->speed_integral_shift:
+                            -((-increment)>>m->speed_integral_shift);
+    int64_t candidate=clip(m->integral_q12+increment,-lim,lim);
     int64_t demand=err*m->cfg.speed_kp_q12+candidate;
     if ((demand<=lim && demand>=-lim) || (demand>lim && err<0) || (demand< -lim && err>0))
       m->integral_q12=candidate;

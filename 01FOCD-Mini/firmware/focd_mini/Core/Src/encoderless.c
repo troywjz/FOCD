@@ -7,7 +7,12 @@
 MOTION_SWDEXPORT volatile EncoderlessReport encoderless_report;
 MOTION_SWDEXPORT volatile int32_t encoderless_matrix[ENCODERLESS_MATRIX_WORDS];
 static const uint16_t phases[6] = {0U,32768U,21845U,54613U,43690U,10922U};
-static void clear_command(EncoderlessCommand *o) { if(o)MiniMemory_Clear(o,sizeof(*o)); }
+static inline __attribute__((always_inline)) void clear_command(EncoderlessCommand *o)
+{
+  /* Fixed control payload: direct stores keep the hot frame off the
+   * compiler-outlined generic Flash clear routine. */
+  if(o){o->phase=0;o->id_ref_ma=o->vd_mv=0;o->active=o->done=o->voltage_mode=false;}
+}
 static void trip(Encoderless *e, EncoderlessFault f) {
   if (e->fault == ENCODERLESS_FAULT_NONE) e->fault=f;
   e->state=ENCODERLESS_FAULT; e->qualified=false;
@@ -16,7 +21,7 @@ void Encoderless_Init(Encoderless *e) { if(e) memset(e,0,sizeof(*e)); }
 MOTION_OUTLINE bool Encoderless_StartProbe(Encoderless *e,uint16_t mv) {
   if(!e || e->fault!=ENCODERLESS_FAULT_NONE || mv<100U || mv>200U) { if(e && e->fault==ENCODERLESS_FAULT_NONE) trip(e,ENCODERLESS_FAULT_CONFIG); return false; }
   const bool clean=e->state==ENCODERLESS_IDLE && e->counter==0U && e->probe_voltage_mv==0U;
-  e->state=ENCODERLESS_PROBING; e->qualified=false; e->counter=0; e->probe_stage=0; e->probe_voltage_mv=mv;
+  e->voltage_rotate=false;e->state=ENCODERLESS_PROBING; e->qualified=false; e->counter=0; e->probe_stage=0; e->probe_voltage_mv=mv;
   /* Volatile typed stores avoid a byte-at-a-time nano-libc memset in the ISR. */
   if(!clean)
   {
@@ -33,9 +38,11 @@ static bool evaluate(Encoderless *e) {
   for(unsigned l=0;l<3;l++) {
     int best=0,bestidx=-1; int32_t vals[3];
     for(unsigned p=0;p<3;p++) {
-      int64_t d=((int64_t)e->matrix[(2*l)*3+p]-e->matrix[(2*l+1)*3+p])/2;
-      if(d>INT32_MAX || d<INT32_MIN) { trip(e,ENCODERLESS_FAULT_BALANCE); return false; }
-      delta[l][p]=(int32_t)d; magnitude[l][p]=(int32_t)(d<0?-d:d); vals[p]=(int32_t)d;
+      /* Each matrix entry is an int32 probe sum divided by 20, so its
+       * magnitude is at most 107374182. The pair difference is bounded by
+       * 214748364 and halving it is safe in signed 32-bit arithmetic. */
+      const int32_t d=(e->matrix[(2*l)*3+p]-e->matrix[(2*l+1)*3+p])/2;
+      delta[l][p]=d; magnitude[l][p]=d<0?-d:d; vals[p]=d;
       if(magnitude[l][p]>best) {best=magnitude[l][p];bestidx=(int)p;}
     }
     if(best<12) {trip(e,ENCODERLESS_FAULT_LOW_SIGNAL);return false;}
@@ -51,11 +58,13 @@ static bool evaluate(Encoderless *e) {
   }
   if(primary[0]==primary[1]||primary[0]==primary[2]||primary[1]==primary[2]) {trip(e,ENCODERLESS_FAULT_DUPLICATE);return false;}
   for(unsigned l=0;l<3;l++) {
-    int64_t residual=(int64_t)delta[l][0]+delta[l][1]+delta[l][2];
+    /* Three bounded deltas sum within +/-322122546. */
+    int32_t residual=delta[l][0]+delta[l][1]+delta[l][2];
     if(residual<0) residual=-residual;
     if(residual>30) {trip(e,ENCODERLESS_FAULT_BALANCE);return false;}
   }
-  if((int64_t)maxp>2LL*minp) {trip(e,ENCODERLESS_FAULT_GAIN_SKEW);return false;}
+  /* minp is at most 107374182, so doubling it also stays in int32. */
+  if(maxp>2*minp) {trip(e,ENCODERLESS_FAULT_GAIN_SKEW);return false;}
   for(unsigned l=0;l<3;l++) {e->order[l]=(uint8_t)primary[l];e->polarity[l]=(int8_t)common;}
   e->common_sign=(int8_t)common; e->primary_min_ma=minp;e->primary_max_ma=maxp;e->qualified=true;e->state=ENCODERLESS_QUALIFIED;return true;
 }
@@ -79,9 +88,11 @@ MOTION_OUTLINE bool Encoderless_ProbeStep(Encoderless *e,const int32_t raw[3],En
   if(e->counter>=ENCODERLESS_PROBE_TICKS){e->probe_stage=6U;o->active=false;o->done=true;return evaluate(e);}
   return true;
 }
-MOTION_OUTLINE bool Encoderless_StartRotate(Encoderless *e,int32_t mhz,uint16_t ma,uint32_t ms) {
-  if(!e||e->fault!=ENCODERLESS_FAULT_NONE||!e->qualified||mhz==0||mhz>ENCODERLESS_MAX_ELECTRICAL_MHZ||mhz<-ENCODERLESS_MAX_ELECTRICAL_MHZ||ma==0||ma>ENCODERLESS_MAX_DRIVE_MA||ms<500U||ms>ENCODERLESS_MAX_DURATION_MS){if(e&&e->fault==ENCODERLESS_FAULT_NONE)trip(e,ENCODERLESS_FAULT_CONFIG);return false;}
-  e->state=ENCODERLESS_ROTATING;e->counter=0;e->electrical_mhz=mhz;e->target_ma=ma;e->duration_ticks=ms*20U;e->align_ticks=5000U;e->ramp_ticks=5000U;e->stop_ticks=2000U;e->phase_accum=0;e->phase_remainder=0;
+static void configure_rotate(Encoderless *e,int32_t mhz,uint32_t ms) {
+  e->state=ENCODERLESS_ROTATING;e->counter=0;e->electrical_mhz=mhz;e->duration_ticks=ms*20U;e->align_ticks=5000U;e->ramp_ticks=5000U;e->stop_ticks=2000U;
+  /* Current rotation continues its measured/aligned start phase. */
+  if(e->voltage_rotate)e->phase_accum=0;
+  e->phase_remainder=0;
   const uint64_t mag=(uint64_t)(mhz<0?-(int64_t)mhz:mhz);
   const uint64_t turn=mag*4294967296ULL;
   e->phase_denominator=40000000ULL*e->ramp_ticks;
@@ -91,15 +102,27 @@ MOTION_OUTLINE bool Encoderless_StartRotate(Encoderless *e,int32_t mhz,uint16_t 
   e->phase_accel_remainder=(2ULL*turn)%e->phase_denominator;
   e->phase_const_whole=(uint32_t)(turn/20000000ULL);
   e->phase_const_remainder=(turn%20000000ULL)*(2ULL*e->ramp_ticks);
+}
+MOTION_OUTLINE bool Encoderless_StartRotate(Encoderless *e,int32_t mhz,uint16_t ma,uint32_t ms) {
+  if(!e||e->fault!=ENCODERLESS_FAULT_NONE||!e->qualified||mhz==0||mhz>ENCODERLESS_MAX_ELECTRICAL_MHZ||mhz<-ENCODERLESS_MAX_ELECTRICAL_MHZ||ma==0||ma>ENCODERLESS_MAX_DRIVE_MA||ms<500U||ms>ENCODERLESS_MAX_DURATION_MS){if(e&&e->fault==ENCODERLESS_FAULT_NONE)trip(e,ENCODERLESS_FAULT_CONFIG);return false;}
+  e->voltage_rotate=false;e->target_ma=ma;configure_rotate(e,mhz,ms);
   return true;
 }
-MOTION_OUTLINE bool Encoderless_RotateStep(Encoderless *e,EncoderlessCommand *o) {
+MOTION_OUTLINE bool Encoderless_StartVoltageRotate(Encoderless *e,int32_t mhz,uint16_t mv,uint32_t ms) {
+  if(!e||e->fault!=ENCODERLESS_FAULT_NONE||!e->qualified||mhz==0||mhz>ENCODERLESS_MAX_ELECTRICAL_MHZ||mhz<-ENCODERLESS_MAX_ELECTRICAL_MHZ||mv<100U||mv>ENCODERLESS_MAX_VOLTAGE_MV||ms<500U||ms>3000U){if(e&&e->fault==ENCODERLESS_FAULT_NONE)trip(e,ENCODERLESS_FAULT_CONFIG);return false;}
+  e->voltage_rotate=true;e->probe_voltage_mv=mv;e->target_ma=0U;configure_rotate(e,mhz,ms);
+  return true;
+}
+MOTION_FASTCODE bool Encoderless_RotateStep(Encoderless *e,EncoderlessCommand *o) {
   clear_command(o);if(!e||!o||e->state!=ENCODERLESS_ROTATING)return false;
   uint32_t t=e->counter++, total=e->duration_ticks;
-  o->voltage_mode=false;
+  o->voltage_mode=e->voltage_rotate;
   if(t>=total-1U){e->state=ENCODERLESS_DONE;o->done=true;return true;}
   uint32_t runend=total-e->stop_ticks;
-  if(t<e->align_ticks){o->phase=0;o->id_ref_ma=(int32_t)(e->target_ma*t/e->align_ticks);o->active=true;return true;}
+  /* The bounded voltage path aligns at its requested low voltage. The phase
+   * velocity still ramps; avoid dwelling in the measured sub-60 mV region.
+   * Current-control commands retain their original current ramp. */
+  if(t<e->align_ticks){o->phase=(uint16_t)(e->phase_accum>>16);if(e->voltage_rotate)o->vd_mv=e->probe_voltage_mv;else o->id_ref_ma=(int32_t)(e->target_ma*t/e->align_ticks);o->active=true;return true;}
   uint32_t elapsed=t-e->align_ticks;
   if(t<runend) {
     uint32_t delta;
@@ -128,20 +151,25 @@ MOTION_OUTLINE bool Encoderless_RotateStep(Encoderless *e,EncoderlessCommand *o)
     e->phase_accum += e->electrical_mhz<0?0U-delta:delta;
   }
   o->phase=(uint16_t)(e->phase_accum>>16);
-  o->id_ref_ma=(int32_t)e->target_ma;
-  if(t>=runend){uint32_t rem=total-t;o->id_ref_ma=(int32_t)(e->target_ma*rem/e->stop_ticks);}
+  if(e->voltage_rotate){o->vd_mv=e->probe_voltage_mv;if(t>=runend){uint32_t rem=total-t;o->vd_mv=(int32_t)((uint32_t)e->probe_voltage_mv*rem/e->stop_ticks);}}
+  else {o->id_ref_ma=(int32_t)e->target_ma;if(t>=runend){uint32_t rem=total-t;o->id_ref_ma=(int32_t)(e->target_ma*rem/e->stop_ticks);}}
   o->active=true;return true;
 }
 MOTION_OUTLINE bool Encoderless_StartAlign(Encoderless *e,uint16_t phase,uint16_t ma,uint32_t ms) {
-  if(!e||e->fault!=ENCODERLESS_FAULT_NONE||!e->qualified||ma==0U||ma>100U||ms<500U||ms>3000U) {
+  if(!e||e->fault!=ENCODERLESS_FAULT_NONE||!e->qualified||ma==0U||ma>ENCODERLESS_MAX_ALIGN_MA||ms<500U||ms>3000U) {
     if(e&&e->fault==ENCODERLESS_FAULT_NONE)trip(e,ENCODERLESS_FAULT_CONFIG);
     return false;
   }
-  e->state=ENCODERLESS_ALIGNING;e->counter=0;e->phase_accum=(uint32_t)phase<<16;
+  e->voltage_rotate=false;e->state=ENCODERLESS_ALIGNING;e->counter=0;e->phase_accum=(uint32_t)phase<<16;
   e->target_ma=ma;e->duration_ticks=ms*20U;e->align_ticks=5000U;e->stop_ticks=2000U;
   return true;
 }
-MOTION_OUTLINE bool Encoderless_AlignStep(Encoderless *e,EncoderlessCommand *o) {
+#if defined(FOCD_MOTION_CONTROL_DIVIDER) && FOCD_MOTION_CONTROL_DIVIDER == 2
+MOTION_FASTCODE
+#else
+MOTION_OUTLINE
+#endif
+bool Encoderless_AlignStep(Encoderless *e,EncoderlessCommand *o) {
   clear_command(o);if(!e||!o||e->state!=ENCODERLESS_ALIGNING)return false;
   uint32_t t=e->counter++,total=e->duration_ticks,runend=total-e->stop_ticks;
   o->voltage_mode=false;o->phase=(uint16_t)(e->phase_accum>>16);

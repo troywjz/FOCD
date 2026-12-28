@@ -268,28 +268,59 @@ static void test_por_gate(void)
 static void test_sync_driver(void)
 {
   uint32_t initial[9], after[9];
-  for (unsigned scenario = 0; scenario < 5; ++scenario)
+  /* Preserve cold NPOR clear and unsafe-status/mode regression coverage. */
+  for(unsigned scenario=1;scenario<=3;scenario++)
+  {
+    fixture();sim.sync=1;
+    const uint8_t initial_regs[9]={9,0,0,6,0x60,0x46,0x10,0,0};
+    memcpy(sim.regs,initial_regs,sizeof initial_regs);
+    if(scenario==1){sim.regs[0]=1;sim.regs[3]=0;}
+    if(scenario==2)sim.regs[1]=1;
+    if(scenario==3)sim.regs[4]=0x66;
+    MiniSpiResult rc=MiniSpi_SyncDriver(initial,after,300);
+    if(scenario==1)assert(rc==MINI_SPI_OK&&sim.writes==4&&after[0]==0x909U);
+    else assert(rc==MINI_SPI_UNSAFE&&!sim.writes);
+  }
+  static const uint16_t gains[4]={150,300,600,1200};
+  static const uint8_t words[4]={0x00,0x01,0x02,0x03};
+  for (unsigned desired = 0; desired < 4; ++desired)
   {
     fixture();
     sim.sync = 1;
     const uint8_t regs[9] = {9,0,0,6,0x60,0x46,0x10,0,0};
     memcpy(sim.regs, regs, sizeof regs);
-    if (scenario == 1) { sim.regs[0] = 1; sim.regs[3] = 0; }
-    if (scenario == 2) sim.regs[1] = 1;
-    if (scenario == 3) sim.regs[4] = 0x66;
-    if (scenario == 4) sim.ignore_gain = 1;
-    MiniSpiResult rc = MiniSpi_SyncDriver(initial, after);
-    if (scenario < 2)
-    {
-      assert(rc == MINI_SPI_OK && sim.writes == 4 && after[3] == 0x906);
-      assert(after[4] == 0x964 && after[7] == 0x901);
-      assert(MiniSpi_SyncDriver(initial, after) == MINI_SPI_OK && sim.writes == 4);
-    }
-    else if (scenario == 4)
-      assert(rc == MINI_SPI_CONFIG && sim.regs[3] == 6 && bus == LOCKED);
-    else assert(rc == MINI_SPI_UNSAFE && !sim.writes);
+    assert(MiniSpi_SyncDriver(initial, after, gains[desired])==MINI_SPI_OK);
+    assert(sim.writes==4&&after[3]==0x906&&after[4]==0x964&&after[7]==(0x900U|words[desired]));
+    assert(MiniSpi_SyncDriver(initial, after, gains[desired])==MINI_SPI_OK&&sim.writes==4);
     assert(a.ODR == CS_BOTH);
   }
+  for(unsigned code=0;code<4;code++)
+  {
+    fixture();sim.sync=1;
+    const uint8_t regs[9]={9,0,0,6,0x64,0x46,0x10,code,0};memcpy(sim.regs,regs,sizeof regs);
+    assert(MiniSpi_SyncDriver(initial,after,gains[code])==MINI_SPI_OK&&sim.writes==0);
+  }
+  /* Migrate old 300 mV/A state to 1200 and back while retaining 3x mode. */
+  for(unsigned direction=0;direction<2;direction++)
+  {
+    fixture();sim.sync=1;
+    const uint8_t regs[9]={9,0,0,6,0x64,0x46,0x10,direction?3:1,0};memcpy(sim.regs,regs,sizeof regs);
+    assert(MiniSpi_SyncDriver(initial,after,direction?300:1200)==MINI_SPI_OK);
+    assert(sim.writes==4&&after[7]==(direction?0x901U:0x903U));
+  }
+  /* Reset-mode 0x60 is accepted only at gain zero. */
+  fixture();sim.sync=1;
+  const uint8_t reset_bad[9]={9,0,0,6,0x60,0x46,0x10,1,0};memcpy(sim.regs,reset_bad,sizeof reset_bad);
+  assert(MiniSpi_SyncDriver(initial,after,300)==MINI_SPI_UNSAFE&&!sim.writes);
+  fixture();sim.sync=1;
+  const uint8_t regs[9]={9,0,0,6,0x60,0x46,0x10,0,0};memcpy(sim.regs,regs,sizeof regs);
+  sim.ignore_gain=1;
+  assert(MiniSpi_SyncDriver(initial,after,1200)==MINI_SPI_CONFIG&&sim.regs[3]==6&&bus==LOCKED);
+  fixture();
+  assert(MiniSpi_SyncDriver(NULL,after,300)==MINI_SPI_INVALID&&!sim.calls&&!sim.writes);
+  assert(MiniSpi_SyncDriver(initial,NULL,300)==MINI_SPI_INVALID&&!sim.calls&&!sim.writes);
+  assert(MiniSpi_SyncDriver(initial,after,0)==MINI_SPI_INVALID&&!sim.calls&&!sim.writes);
+  assert(MiniSpi_SyncDriver(initial,after,900)==MINI_SPI_INVALID&&!sim.calls&&!sim.writes);
 }
 
 int main(void)

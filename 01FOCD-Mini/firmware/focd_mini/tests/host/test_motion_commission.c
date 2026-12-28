@@ -19,6 +19,9 @@ int main(void)
   MotionCommission p=fixture();
   assert(MotionCommission_Config(&p,&out));
   assert(out.calibration_valid && out.adc.zero[0]==2073 && out.foc.zero_count==222);
+  const uint16_t gains[]={150,300,600,1200};
+  for(unsigned i=0;i<4;i++)
+  {p=fixture();p.gain_mv_a=gains[i];assert(MotionCommission_Config(&p,&out)&&out.adc.gain_mv_per_a==gains[i]);}
   for(unsigned bit=1;bit<=64;bit<<=1)
   {p=fixture();p.verified^=bit;assert(!MotionCommission_Config(&p,&out)&&!out.calibration_valid);}
   p=fixture();p.encoder_direction=p.current_direction=2;
@@ -27,7 +30,7 @@ int main(void)
   {
     p=fixture();
     if(i==0)p.phase_limit_ma=65536+100;
-    if(i==1)p.gain_mv_a=150;
+    if(i==1)p.gain_mv_a=301;
     if(i==2)p.electrical_zero=16384;
     if(i==3)p.outer.max_current=121;
     if(i==4)p.pole_pairs=0;

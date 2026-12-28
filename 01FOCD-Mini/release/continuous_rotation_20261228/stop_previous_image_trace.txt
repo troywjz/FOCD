@@ -1,0 +1,100 @@
+INITIAL={"magic": 827216973, "abi": 1, "snapshot_seq": 2, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 0, "speed": 0, "iq": 0, "target": 0, "session": 0, "seq": 0, "accepted": 0, "rejected": 0, "elapsed_ms": 0, "capabilities": 0}
+PREPARED={"motion": {"magic": 827216973, "abi": 1, "snapshot_seq": 8, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 10405, "speed": 0, "iq": 0, "target": 0, "session": 0, "seq": 0, "accepted": 0, "rejected": 0, "elapsed_ms": 66, "capabilities": 12}, "encoderless": {"magic": 827084879, "abi": 1, "generation": 8, "state": 0, "fault": 0, "qualified": 0, "polarity": 0, "order_packed": 0, "counter": 0, "phase": 0, "electrical_mhz": 0, "target_ma": 0, "probe_stage": 0, "peak_ma": 0, "primary_min_ma": 0, "primary_max_ma": 0}, "matrix": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "mechanical_feedback": false, "peak_ma_source": "probe"}
+PROBE={"motion": {"magic": 827216973, "abi": 1, "snapshot_seq": 24, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 10406, "speed": 0, "iq": 0, "target": 150, "session": 1129270833, "seq": 1, "accepted": 1, "rejected": 0, "elapsed_ms": 413, "capabilities": 12}, "encoderless": {"magic": 827084879, "abi": 1, "generation": 24, "state": 2, "fault": 0, "qualified": 1, "polarity": 1, "order_packed": 131328, "counter": 1440, "phase": 0, "electrical_mhz": 0, "target_ma": 0, "probe_stage": 6, "peak_ma": 56, "primary_min_ma": 40, "primary_max_ma": 46}, "matrix": [35, -23, -16, -46, 25, 19, -37, 51, -17, 14, -41, 23, -28, -19, 46, 9, 23, -38], "mechanical_feedback": false, "peak_ma_source": "probe", "command_result": {"magic": 827216973, "abi": 1, "snapshot_seq": 22, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 10406, "speed": 0, "iq": 0, "target": 150, "session": 1129270833, "seq": 1, "accepted": 1, "rejected": 0, "elapsed_ms": 383, "capabilities": 12}}
+ANCHOR={"index": 0, "raw_angle": 10406, "phase": 18080}
+START={"index": 0, "ehz": 2.0, "duration_ms": 15000, "ma": 150}
+SAMPLE={"time_s": 35779.515, "phase16": 18080, "raw_angle": 10405, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1207, "position": 10405, "speed": 0}
+SAMPLE={"time_s": 35779.562, "phase16": 18080, "raw_angle": 10405, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1270, "position": 10405, "speed": 0}
+SAMPLE={"time_s": 35779.64, "phase16": 18080, "raw_angle": 10405, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1337, "position": 10405, "speed": 0}
+SAMPLE={"time_s": 35779.703, "phase16": 18080, "raw_angle": 10405, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1405, "position": 10405, "speed": 0}
+SAMPLE={"time_s": 35779.765, "phase16": 18261, "raw_angle": 10405, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1471, "position": 10405, "speed": 0}
+SAMPLE={"time_s": 35779.828, "phase16": 20470, "raw_angle": 10411, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1540, "position": 10411, "speed": 84}
+SAMPLE={"time_s": 35779.906, "phase16": 24104, "raw_angle": 10430, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1596, "position": 10430, "speed": 432}
+SAMPLE={"time_s": 35779.968, "phase16": 31504, "raw_angle": 10474, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1671, "position": 10474, "speed": 775}
+SAMPLE={"time_s": 35780.031, "phase16": 39615, "raw_angle": 11405, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1734, "position": 11405, "speed": 22811}
+SAMPLE={"time_s": 35780.093, "phase16": 47479, "raw_angle": 11444, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1794, "position": 11444, "speed": 8694}
+SAMPLE={"time_s": 35780.156, "phase16": 55959, "raw_angle": 11495, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1859, "position": 11495, "speed": 2514}
+SAMPLE={"time_s": 35780.218, "phase16": 65082, "raw_angle": 11850, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1928, "position": 11850, "speed": 1541}
+SAMPLE={"time_s": 35780.296, "phase16": 8144, "raw_angle": 12525, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 1994, "position": 12525, "speed": 21876}
+SAMPLE={"time_s": 35780.359, "phase16": 17057, "raw_angle": 12576, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2062, "position": 12576, "speed": 2302}
+SAMPLE={"time_s": 35780.421, "phase16": 24830, "raw_angle": 12816, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2121, "position": 12816, "speed": 11534}
+SAMPLE={"time_s": 35780.484, "phase16": 32917, "raw_angle": 13168, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2183, "position": 13168, "speed": 3479}
+SAMPLE={"time_s": 35780.546, "phase16": 41174, "raw_angle": 13223, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2246, "position": 13223, "speed": 3104}
+SAMPLE={"time_s": 35780.609, "phase16": 49681, "raw_angle": 13671, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2311, "position": 13671, "speed": -7581}
+SAMPLE={"time_s": 35780.671, "phase16": 58515, "raw_angle": 13934, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2378, "position": 13934, "speed": 1818}
+SAMPLE={"time_s": 35780.734, "phase16": 1211, "raw_angle": 14441, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2441, "position": 14441, "speed": 21629}
+SAMPLE={"time_s": 35780.812, "phase16": 9888, "raw_angle": 14593, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2507, "position": 14593, "speed": 3906}
+SAMPLE={"time_s": 35780.859, "phase16": 18001, "raw_angle": 14914, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2569, "position": 14914, "speed": 637}
+SAMPLE={"time_s": 35780.921, "phase16": 25708, "raw_angle": 15101, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2628, "position": 15101, "speed": 1538}
+SAMPLE={"time_s": 35780.984, "phase16": 34293, "raw_angle": 15292, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2693, "position": 15292, "speed": 10671}
+SAMPLE={"time_s": 35781.062, "phase16": 43285, "raw_angle": 15939, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2762, "position": 15939, "speed": 5964}
+SAMPLE={"time_s": 35781.125, "phase16": 51726, "raw_angle": 16082, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2826, "position": 16082, "speed": 803}
+SAMPLE={"time_s": 35781.187, "phase16": 59420, "raw_angle": 171, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2885, "position": 16555, "speed": 13476}
+SAMPLE={"time_s": 35781.265, "phase16": 3032, "raw_angle": 311, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 2955, "position": 16695, "speed": 9677}
+SAMPLE={"time_s": 35781.328, "phase16": 11723, "raw_angle": 918, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3021, "position": 17302, "speed": 4830}
+SAMPLE={"time_s": 35781.39, "phase16": 20963, "raw_angle": 937, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3092, "position": 17321, "speed": 100}
+SAMPLE={"time_s": 35781.453, "phase16": 29902, "raw_angle": 1482, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3160, "position": 17866, "speed": 17648}
+SAMPLE={"time_s": 35781.531, "phase16": 38409, "raw_angle": 1607, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3225, "position": 17991, "speed": 2102}
+SAMPLE={"time_s": 35781.593, "phase16": 46339, "raw_angle": 2079, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3285, "position": 18463, "speed": -4795}
+SAMPLE={"time_s": 35781.656, "phase16": 55225, "raw_angle": 2288, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3353, "position": 18672, "speed": -541}
+SAMPLE={"time_s": 35781.718, "phase16": 64518, "raw_angle": 2365, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3424, "position": 18749, "speed": 1587}
+SAMPLE={"time_s": 35781.796, "phase16": 7830, "raw_angle": 3237, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3491, "position": 19621, "speed": 2495}
+SAMPLE={"time_s": 35781.859, "phase16": 16690, "raw_angle": 3281, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3559, "position": 19665, "speed": 474}
+SAMPLE={"time_s": 35781.937, "phase16": 25249, "raw_angle": 3567, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3624, "position": 19951, "speed": 14615}
+SAMPLE={"time_s": 35782.0, "phase16": 33874, "raw_angle": 3846, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3690, "position": 20230, "speed": 5458}
+SAMPLE={"time_s": 35782.062, "phase16": 42682, "raw_angle": 4350, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3757, "position": 20734, "speed": 1136}
+SAMPLE={"time_s": 35782.125, "phase16": 51346, "raw_angle": 4453, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3824, "position": 20837, "speed": -1316}
+SAMPLE={"time_s": 35782.187, "phase16": 60258, "raw_angle": 4889, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3891, "position": 21273, "speed": 9122}
+SAMPLE={"time_s": 35782.265, "phase16": 3111, "raw_angle": 5032, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 3955, "position": 21416, "speed": -351}
+SAMPLE={"time_s": 35782.312, "phase16": 11329, "raw_angle": 5423, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4018, "position": 21807, "speed": 19056}
+SAMPLE={"time_s": 35782.375, "phase16": 19482, "raw_angle": 5669, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4080, "position": 22053, "speed": 5648}
+SAMPLE={"time_s": 35782.437, "phase16": 27281, "raw_angle": 5808, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4140, "position": 22192, "speed": 1046}
+SAMPLE={"time_s": 35782.5, "phase16": 35512, "raw_angle": 6517, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4203, "position": 22901, "speed": 21018}
+SAMPLE={"time_s": 35782.562, "phase16": 43534, "raw_angle": 6517, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4264, "position": 22901, "speed": 8416}
+SAMPLE={"time_s": 35782.64, "phase16": 52066, "raw_angle": 6829, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4329, "position": 23213, "speed": 4945}
+SAMPLE={"time_s": 35782.687, "phase16": 60311, "raw_angle": 6926, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4392, "position": 23310, "speed": 360}
+SAMPLE={"time_s": 35782.75, "phase16": 2679, "raw_angle": 7450, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4452, "position": 23834, "speed": 22565}
+SAMPLE={"time_s": 35782.812, "phase16": 10517, "raw_angle": 7792, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4512, "position": 24176, "speed": 7071}
+SAMPLE={"time_s": 35782.875, "phase16": 18171, "raw_angle": 7899, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4570, "position": 24283, "speed": 892}
+SAMPLE={"time_s": 35782.921, "phase16": 25970, "raw_angle": 8313, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4630, "position": 24697, "speed": 14267}
+SAMPLE={"time_s": 35782.984, "phase16": 33716, "raw_angle": 8319, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4689, "position": 24703, "speed": -505}
+SAMPLE={"time_s": 35783.046, "phase16": 41397, "raw_angle": 9092, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4748, "position": 25476, "speed": 8954}
+SAMPLE={"time_s": 35783.109, "phase16": 49262, "raw_angle": 9069, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4808, "position": 25453, "speed": -604}
+SAMPLE={"time_s": 35783.156, "phase16": 56523, "raw_angle": 9118, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4863, "position": 25502, "speed": 822}
+SAMPLE={"time_s": 35783.218, "phase16": 64545, "raw_angle": 9776, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4924, "position": 26160, "speed": 11955}
+SAMPLE={"time_s": 35783.296, "phase16": 7908, "raw_angle": 9877, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 4992, "position": 26261, "speed": 1144}
+SAMPLE={"time_s": 35783.359, "phase16": 16638, "raw_angle": 10352, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5059, "position": 26736, "speed": -2093}
+SAMPLE={"time_s": 35783.437, "phase16": 25983, "raw_angle": 10448, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5130, "position": 26832, "speed": 943}
+SAMPLE={"time_s": 35783.484, "phase16": 34503, "raw_angle": 10539, "crc_ok": true, "mg": 0, "stage": "sweep", "index": 0, "elapsed_ms": 5195, "position": 26923, "speed": 3821}
+DONE={"magic": 827216973, "abi": 1, "snapshot_seq": 182, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 27683, "speed": -4753, "iq": 0, "target": 9832400, "session": 1129270833, "seq": 3, "accepted": 3, "rejected": 0, "elapsed_ms": 5253, "capabilities": 12, "index": 0}
+FINAL={"motion": {"magic": 827216973, "abi": 1, "snapshot_seq": 184, "mode": 0, "motion_fault": 0, "runtime_fault": 0, "position": 27771, "speed": 0, "iq": 0, "target": 9832400, "session": 1129270833, "seq": 3, "accepted": 3, "rejected": 0, "elapsed_ms": 6348, "capabilities": 12}, "encoderless": {"magic": 827084879, "abi": 1, "generation": 184, "state": 2, "fault": 0, "qualified": 1, "polarity": 1, "order_packed": 131328, "counter": 81053, "phase": 41364, "electrical_mhz": 2000, "target_ma": 150, "probe_stage": 6, "peak_ma": 56, "primary_min_ma": 40, "primary_max_ma": 46}, "matrix": [35, -23, -16, -46, 25, 19, -37, 51, -17, 14, -41, 23, -28, -19, 46, 9, 23, -38], "mechanical_feedback": false, "peak_ma_source": "probe"}
+BOARD=[1, 0, 4, 0, 128927, 6409330, 3174, 776, 1512, 3250, 8006, 0, 5, 3594, 3606, 0]
+cadence=[61287, 128339, 3594, 3606, 3174, 3041, 2440, 0, 1]
+motion_adc_trip=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+motion_board_first_fault=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+motion_pwm_callback_fault=[0]
+CONTROL_FINAL=[41358, 146, -2, 300, -12, 843, 874, 957, false]
+HIGHZ=true
+      -------------------------------------------------------------------
+                       STM32CubeProgrammer v2.23.0
+      -------------------------------------------------------------------
+
+ST-LINK SN  : <redacted>
+ST-LINK FW  : V2J29S7
+Board       : --
+Voltage     : 3.22V
+SWD freq    : 100 KHz
+Connect mode: Normal
+Reset mode  : Software reset
+Device ID   : 0x410
+Revision ID : Rev X
+Device name : STM32F101/F102/F103 Medium-density
+NVM size    : 128 KBytes
+Device type : MCU
+Device CPU  : Cortex-M3
+BL Version  : --
+
+
+MCU Reset
+
+Software reset is performed

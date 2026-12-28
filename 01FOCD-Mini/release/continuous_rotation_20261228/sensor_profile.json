@@ -1,0 +1,6 @@
+{
+  "encoder_direction": 1,
+  "pole_pairs": 7,
+  "electrical_zero": 398,
+  "source": "24_weak_phase7_grid_output.grid.json"
+}

@@ -68,8 +68,10 @@ def verify_ram_layout(section_text, symbol_text):
             not 0x08000000 <= data_lma < ram_lma + ram_size <= 0x08020000 or
             symbols.get("_estack") != 0x20005000):
         raise ValueError("SRAM layout exceeds the 20 KiB device or minimum heap/stack reserve")
-    for name in ("MotionRuntime_Step", "MotionPwm_SampleBeginAt", "MotionPwm_SetDeadline",
-                 "pwm_arm", "pwm_apply", "calculate", "MiniFoc_SinQ15"):
+    for name in ("TIM2_IRQHandler", "MotionBoard_AdcIRQ", "MotionEndpoint_Step",
+                 "MotionRuntime_Step", "MotionPwm_SampleBeginAt", "MotionPwm_SetDeadline",
+                 "Encoderless_RotateStep", "pwm_arm", "pwm_apply",
+                 "calculate", "MiniFoc_SinQ15", "MiniSpi_StreamRead"):
         address = symbols.get(name, 0)
         if not ram_vma <= address < ram_vma + ram_size:
             raise ValueError("critical control function missing from SRAM: " + name)
@@ -99,6 +101,10 @@ def verify_symbols(text, variant, mode):
             required |= {"main", "MotionRuntime_Step", "MotionPwm_SampleBeginAt",
                          "pwm_arm", "pwm_apply", "calculate"}
         forbidden = names & {"logic_bench_report", "motion_cpu_bench_report", "LogicBench_Poll",
+                             "logic_ssi_timing_report", "LogicSsiTiming_Start", "LogicSsiTiming_Frame", "LogicSsiTiming_Finish",
+                             "logic_ssi_dma_report", "LogicSsiDma_Begin", "LogicSsiDma_Launch", "LogicSsiDma_Collect",
+                             "logic_ssi_compare_report",
+                             "logic_adc_profile",
                              "CurrentSync_Poll", "BenchJog_Poll", "MotorPlayer_Poll",
                              "BoardCheck_Poll", "Shadow_Poll", "HAL_TIM_PWM_Start",
                              "HAL_FLASH_Program", "HAL_FLASHEx_Erase"}
@@ -113,7 +119,10 @@ def verify_symbols(text, variant, mode):
     forbidden |= names & {"MotionBoard_Init", "MotionEndpoint_Step", "motion_installation",
                           "motion_upload", "motion_report", "motion_snapshot", "motion_music_upload", "motion_music_report",
                           "encoderless_report", "encoderless_matrix", "motion_sensor_report",
-                          "logic_bench_report", "motion_cpu_bench_report", "LogicBench_Poll"}
+                          "logic_bench_report", "motion_cpu_bench_report", "LogicBench_Poll",
+                          "logic_ssi_timing_report", "LogicSsiTiming_Start", "LogicSsiTiming_Frame", "LogicSsiTiming_Finish",
+                          "logic_ssi_dma_report", "LogicSsiDma_Begin", "LogicSsiDma_Launch", "LogicSsiDma_Collect",
+                          "logic_ssi_compare_report", "logic_adc_profile"}
     if variant in ("sync", "live", "music", "brake", "jog", "field", "step", "sweep", "player"):
         required |= {"CurrentSync_Poll", "sync_report", "TIM2_IRQHandler", "HAL_SPI_TransmitReceive",
                      "HAL_ADCEx_Calibration_Start"}
@@ -229,7 +238,8 @@ def main():
                                           "encoder_stream", "motion_music", "music_runtime", "motion_music_host", "motion_snapshot_native", "motion_launcher",
                                           "electrical_phase", "encoderless", "encoderless_control",
                                           "sensored_tracking", "sensored_calibration", "mini_memory",
-                                          "music_main_race", "motion_cpu_bench")):
+                                          "music_main_race", "motion_cpu_bench", "logic_ssi_timing",
+                                          "logic_ssi_dma", "logic_ssi_timing_dma", "logic_adc_shutdown")):
         raise ValueError("required playback tests missing")
     print("\n".join(tests.strip().splitlines()[-3:]))
     digest = {}

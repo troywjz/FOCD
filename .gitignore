@@ -66,3 +66,8 @@ cmake-build-*/
 
 # ---- WorkBuddy local workspace notes ----
 .workbuddy/
+
+# Frozen, hardware-accepted baseline image
+!01FOCD-Mini/release/
+!01FOCD-Mini/release/continuous_rotation_20261228/
+!01FOCD-Mini/release/continuous_rotation_20261228/focd_mini_motion.bin

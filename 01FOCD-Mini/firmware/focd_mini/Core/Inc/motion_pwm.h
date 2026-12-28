@@ -7,6 +7,10 @@
 /* Bind board callbacks. Commissioning is a board-owned, explicit decision. */
 const MotionActuator *MotionPwm_Bind(bool commissioned);
 
+/* Read-only supervisor check. Board owns TIM/GPIO configuration writes;
+ * arm() independently repeats the complete check before enabling outputs. */
+bool MotionPwm_ConfigurationValid(void);
+
 /* Call once at ADC JEOC entry. This validates the down-count sample window,
  * consumes the preceding timer update, and permits one preload write.
  * quiesce() preserves the high-Z sampling stream after a normal stop.

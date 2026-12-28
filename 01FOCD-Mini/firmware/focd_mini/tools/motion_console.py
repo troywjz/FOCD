@@ -127,7 +127,7 @@ class MotionClient:
                 raise MotionError("target sequence mismatch")
             caps = before["capabilities"]
             if drive:
-                if mode in ('openloop','stator_music','current_probe','align'):
+                if mode in ('openloop','stator_music','current_probe','align','voltage_openloop'):
                     if not caps&4 or not self.encoderless:
                         raise MotionError('commanded-frame output requires encoderless capability')
                 elif not (caps & CAP_REAL) or not self.calibrated:
@@ -161,7 +161,13 @@ class MotionClient:
                     next_beat = now + 0.020
                 report = self.report()
                 if on_report is not None:
+                    # SWD snapshots and observer reads share one worker.
+                    # Renew between these bounded I/O stages so their total
+                    # latency cannot consume the board's 100 ms lease.
+                    observing_active=(report['mode'] and not report['motion_fault'] and not report['runtime_fault'])
+                    if observing_active:self.heartbeat()
                     on_report(report)
+                    if observing_active:self.heartbeat()
                 if report["motion_fault"] or report["runtime_fault"]:
                     raise MotionError(f"target fault {report['motion_fault']}/{report['runtime_fault']}")
                 if report["accepted"] != before["accepted"] and report["session"] != session:
