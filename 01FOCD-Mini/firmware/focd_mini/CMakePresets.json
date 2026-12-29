@@ -57,9 +57,17 @@
                 "FOCD_RUNTIME_FLASH": "OFF",
                 "FOCD_MOTION_ADC_TRACE": "OFF"
             }
+        },
+        {
+            "name": "MotionRecital",
+            "inherits": "MotionAdaptive",
+            "displayName": "Buffered stator music",
+            "binaryDir": "${sourceDir}/build/motion_recital",
+            "cacheVariables": { "FOCD_MOTION_RECITAL": "ON" }
         }
     ],
     "buildPresets": [
+        { "name": "MotionRecital", "configurePreset": "MotionRecital" },
         {
             "name": "Debug",
             "configurePreset": "Debug"

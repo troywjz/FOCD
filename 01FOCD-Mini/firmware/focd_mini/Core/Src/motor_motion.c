@@ -45,11 +45,11 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
   if (!m) return MOT_CONFIG;
   if (c && c->mode==MOT_DISABLED) { MotorMotion_Stop(m); return m->fault; }
   if (m->fault) return m->fault;
-  if (!c || c->mode<MOT_CURRENT || c->mode>MOT_VOLTAGE_OPENLOOP || (m->seen && c->seq-m->seq!=1U))
+  if (!c || c->mode<MOT_CURRENT || c->mode>MOT_LAST_MODE || (m->seen && c->seq-m->seq!=1U))
     return trip(m,MOT_ORDER);
   if (!healthy(f,c->mode,m->electrical_qualified)) return trip(m,MOT_FEEDBACK);
   if (m->running && (m->mode>=MOT_MUSIC || c->mode>=MOT_MUSIC))return trip(m,MOT_ORDER);
-  bool music=c->mode==MOT_MUSIC || c->mode==MOT_STATOR_MUSIC;
+  bool music=MotorMotion_IsMusic(c->mode);
   if (c->duration_ms==0 || c->duration_ms>(music?MOTION_MUSIC_MAX_MS:m->cfg.max_duration_ms) ||
       f->position<m->cfg.min_position || f->position>m->cfg.max_position)
     return trip(m,MOT_RANGE);
@@ -170,7 +170,14 @@ MOTION_OUTLINE MotionFault MotorMotion_Step(MotorMotion *m,uint32_t now,const Mo
   if(!out)return m?trip(m,MOT_CONFIG):MOT_CONFIG;
   return step_core(m,now,f,out);
 }
-MOTION_FASTCODE MotionFault MotorMotion_Update(MotorMotion *m,uint32_t now,const MotionFeedback *f)
+#ifdef FOCD_MOTION_RECITAL
+/* This 1 kHz slot does not share the phase update. Reserve scarce SRAM
+ * for the seven individual current checks needed at 20 kHz. */
+MOTION_OUTLINE
+#else
+MOTION_FASTCODE
+#endif
+MotionFault MotorMotion_Update(MotorMotion *m,uint32_t now,const MotionFeedback *f)
 {
   if(m && m->mode>=MOT_MUSIC) {
     MotionFault rc=tick_guards(m,now,f);

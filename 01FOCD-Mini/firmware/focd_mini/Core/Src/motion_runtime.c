@@ -8,6 +8,125 @@
 MOTION_SWDEXPORT volatile MotionAdcTrip motion_adc_trip;
 MOTION_SWDEXPORT volatile uint32_t motion_voltage_residual_events;
 MOTION_SWDEXPORT volatile uint32_t motion_weak_magnet_frames;
+#ifdef FOCD_MOTION_RECITAL
+_Static_assert(RECITAL_ROTATE_MV<=500,"3S rotating music voltage ceiling");
+_Static_assert(RECITAL_BOOST_MA+RECITAL_AUDIO_MA<=200,"rotation headroom");
+/* Sampled d-axis current min/max, q-axis peak, peak mechanical displacement. */
+MOTION_SWDEXPORT volatile int32_t recital_peaks[4];
+MOTION_SWDEXPORT volatile int32_t recital_tracking[2];
+/* One-time mode admission runs with the bridge inhibited. */
+static MOTION_OUTLINE bool prepare_recital(MotionRuntime *r,uint16_t angle)
+{
+  if(r->motor.mode==MOT_ROTATING_MUSIC && (r->cfg.foc.min_bus_mv<MOTION_SUPPLY_3S_MIN_MV ||
+     r->music.end_tick<MINI_FOC_HZ || r->music.end_tick>RECITAL_MAX_ROTATE_TICKS ||
+     r->cfg.foc.max_bus_mv>MOTION_SUPPLY_3S_MAX_MV ||
+     r->foc.pwm_top!=MINI_FOC_COMPARE_MAX ||
+     r->cfg.foc.max_current_ma!=200U))
+    return false;
+  if(r->motor.mode==MOT_ROTATING_MUSIC)
+    r->foc.cfg.max_voltage_mv=RECITAL_ROTATE_MV;
+  r->music.origin=r->feedback.position;
+  r->music.rotating=r->motor.mode==MOT_ROTATING_MUSIC;
+  r->music.field_ma=0;
+  r->music.travel_error=0;
+  r->music.target_speed=0;
+  r->music.planned_phase=0U;
+  r->music.planned_speed=0;
+  r->music.field_phase=(uint16_t)((angle-RECITAL_ZERO)*4U*RECITAL_PAIRS);
+  r->music.q_error_sum=0;
+  return true;
+}
+/* The raw derivative of two weak-field SSI readings can jump by tens of
+ * thousands of counts/s while stationary. Smooth the 64 ms idle estimate
+ * once more for 16 ms. The running limiter still sees the 8 ms estimate. */
+static MOTION_OUTLINE void idle_speed(MotionRuntime *r,int speed)
+{
+  r->speed_q8+=(speed*256-r->speed_q8)/64;
+  r->feedback.speed+=(r->speed_q8/256-r->feedback.speed)/16;
+}
+/* Slots 4/14 plan for slots 8/18. Each SSI slot consumes two score ticks.
+ * Keep the division-heavy profile off the position feedback frame. */
+static MOTION_OUTLINE void plan_music_field(MotionMusic *m)
+{
+  uint32_t t=m->tick+4U;
+  if(t>m->end_tick)t=m->end_tick;
+  m->planned_phase=Recital_Advance(t,m->end_tick);
+  uint32_t edge=t<m->end_tick-t?t:m->end_tick-t;
+  uint32_t elapsed=edge>RECITAL_FADE_TICKS?edge-RECITAL_FADE_TICKS:0;
+  if(elapsed>RECITAL_RAMP_TICKS)elapsed=RECITAL_RAMP_TICKS;
+  m->planned_speed=(int32_t)(elapsed*16384U/RECITAL_RAMP_TICKS);
+}
+/* 2 kHz on SSI slots. Track absolute travel, including encoder wraps,
+ * so stopping or slipping by an entire pole pair cannot go unnoticed. */
+static MOTION_OUTLINE bool update_music_field(MotionRuntime *r,bool neutral)
+{
+  MotionMusic *m=&r->music;
+  const uint32_t advance=m->planned_phase;
+  const int32_t expected=m->origin+(int32_t)(advance/(4U*RECITAL_PAIRS));
+  const int32_t error=r->feedback.position-expected;
+  if(error>RECITAL_MAX_TRACK_ERROR || error< -RECITAL_MAX_TRACK_ERROR)return false;
+  const int32_t mag=error<0?-error:error;
+  if(mag>recital_peaks[3])recital_peaks[3]=mag;
+  /* Always check the true elapsed trajectory. No new drive vector is
+   * needed for a rejected sample. The next phase step stays bounded. */
+  if(neutral)return true;
+  /* Damp velocity ripple about the trajectory, without integrating drift.
+   * Limit the phase correction and the electrical step independently. */
+  int32_t speed=m->planned_speed;
+  int32_t correction=(speed-r->feedback.speed)/RECITAL_DAMPING_DIV;
+  if(correction>RECITAL_DAMPING_LIMIT)correction=RECITAL_DAMPING_LIMIT;
+  if(correction< -RECITAL_DAMPING_LIMIT)correction=-RECITAL_DAMPING_LIMIT;
+  int32_t lead=correction-error;
+  if(lead>RECITAL_LEAD_LIMIT)lead=RECITAL_LEAD_LIMIT;
+  if(lead< -RECITAL_LEAD_LIMIT)lead=-RECITAL_LEAD_LIMIT;
+  uint16_t target=(uint16_t)((r->feedback.position+lead-RECITAL_ZERO)*4*RECITAL_PAIRS);
+  int32_t step=(uint16_t)(target-m->field_phase);
+  if(step>=32768)step-=65536;
+  if(step>RECITAL_PHASE_STEP)step=RECITAL_PHASE_STEP;
+  if(step< -RECITAL_PHASE_STEP)step=-RECITAL_PHASE_STEP;
+  m->field_phase=(uint16_t)(m->field_phase+step);
+  /* Leave the saturated current frame its full preload budget. Cache the
+   * transform on this SSI slot without advancing the FOC phase guard. */
+  /* The very first FOC sample computes its own transform unconditionally. */
+  if(r->foc.started) {
+    r->foc.sine_q15=(int16_t)MiniFoc_SinQ15(m->field_phase);
+    r->foc.cosine_q15=(int16_t)MiniFoc_SinQ15((uint16_t)(m->field_phase+16384U));
+    r->foc.transform_phase=m->field_phase;
+  }
+  m->travel_error=(int16_t)error;
+  m->target_speed=speed;
+  return true;
+}
+/* Stagger amplitude and phase so the SSI slot also meets preload timing. */
+static MOTION_OUTLINE void update_music_amplitude(MotionRuntime *r)
+{
+  MotionMusic *m=&r->music;
+  const uint32_t left=m->end_tick-m->tick;
+  const uint32_t edge=m->tick<left?m->tick:left;
+  const int32_t error=m->travel_error,speed=m->target_speed;
+  /* Preserve the accepted starting torque through breakaway. As back EMF
+   * rises, reserve more of the voltage vector for current regulation. */
+  uint32_t field=RECITAL_CRUISE_MA;
+  if(edge<RECITAL_FADE_TICKS)field=RECITAL_FIELD_MA*edge/RECITAL_FADE_TICKS;
+  else if(edge<RECITAL_FADE_TICKS+RECITAL_RAMP_TICKS)
+    field=RECITAL_FIELD_MA-(RECITAL_FIELD_MA-RECITAL_CRUISE_MA)*
+      (edge-RECITAL_FADE_TICKS)/RECITAL_RAMP_TICKS;
+  if(edge>=RECITAL_FADE_TICKS && error<0 && speed>r->feedback.speed) {
+    field+=(uint32_t)(-error)/RECITAL_ERROR_PER_MA;
+    if(field>RECITAL_BOOST_MA)field=RECITAL_BOOST_MA;
+  }
+  /* Release torque early while crossing a detent. Restore d-axis voltage
+   * headroom when the measured quadrature error starts to grow. */
+  if(edge>=RECITAL_FADE_TICKS && r->held_valid) {
+    int32_t q=r->held_output.iq_ma;
+    if(q<0)q=-q;
+    int32_t excess=r->feedback.speed-speed;
+    int32_t reduce=(q>12?(q-12)*2:0)+(excess>0?excess/300:0);
+    field=reduce>(int32_t)field-65?65U:field-(uint32_t)reduce;
+  }
+  m->field_ma=(int16_t)field;
+}
+#endif
 _Static_assert(sizeof(MotionAdcTrip)==64U,"MotionAdcTrip must remain 64 bytes");
 #ifdef FOCD_CPU_PROFILE
 MOTION_SWDEXPORT volatile uint32_t motion_cpu_sections[4];
@@ -17,7 +136,11 @@ static RuntimeFault stop(MotionRuntime *r,RuntimeFault reason)
 {
   r->fault=reason;r->foc_active=false;r->held_valid=false;
   MotorMotion_Stop(&r->motor);
+#ifdef FOCD_MOTION_RECITAL
+  MotionMusic_Stop(&r->music);
+#else
   if(r->cfg.control_divider!=2U)MotionMusic_Stop(&r->music);
+#endif
   r->music_started=false;
   Encoderless_Stop(&r->electrical);r->electrical_started=false;
   r->prime_pending=false;
@@ -103,6 +226,9 @@ static bool begin_electrical(MotionRuntime *r)
   bool ready;
   if(r->motor.mode==MOT_CURRENT_PROBE)
     ready=Encoderless_StartProbe(&r->electrical,(uint16_t)r->motor.target);
+#ifdef FOCD_MOTION_RECITAL
+  else return false;
+#else
   else if(r->motor.mode==MOT_ALIGN)
     ready=Encoderless_StartAlign(&r->electrical,(uint16_t)r->motor.target,
              (uint16_t)((uint32_t)r->motor.target>>16),r->motor.duration);
@@ -115,17 +241,24 @@ static bool begin_electrical(MotionRuntime *r)
         Encoderless_StartVoltageRotate(&r->electrical,freq,(uint16_t)(packed>>16),r->motor.duration);
     else ready=Encoderless_StartRotate(&r->electrical,freq,(uint16_t)(packed>>16),r->motor.duration);
   }
+#endif
   if(!ready)return false;
   r->electrical_started=true;r->foc_active=false;
   return true;
 }
 void MotionRuntime_PrepareMusic(MotionRuntime *r)
 {
+#ifndef FOCD_MOTION_RECITAL
   if(r && r->cfg.control_divider==2U)return;
+#endif
   __asm volatile("" ::: "memory"); /* Reload IRQ-owned lifecycle fields. */
-  if(r && r->music_prepare_in_main && !r->fault)
+  if(r && r->music_prepare_in_main && !r->fault) {
     if(r->music_upload && !MotionMusic_Poll(&r->music,r->music_upload,!r->motor.running))
       r->music_prepare_fault=1U;
+#ifdef FOCD_MOTION_RECITAL
+    if(r->music.state==MOTION_MUSIC_PLAYING)MotionMusic_Render(&r->music);
+#endif
+  }
 }
 #ifdef FOCD_RUNTIME_FLASH
 MOTION_OUTLINE
@@ -276,7 +409,11 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
        ((!r->cfg.encoderless && r->motor.mode>=MOT_CURRENT && r->motor.mode<=MOT_RELATIVE) ||
         (r->cfg.encoderless && r->cfg.sensor_tracking && r->electrical_started &&
          r->electrical.qualified && (r->motor.mode==MOT_ALIGN || r->motor.mode==MOT_OPENLOOP)));
-    if((voltage_path || sensored_path) && r->motor.running &&
+    if((voltage_path || sensored_path
+#ifdef FOCD_MOTION_RECITAL
+        || (r->music_started && MotorMotion_IsMusic(r->motor.mode))
+#endif
+       ) && r->motor.running &&
        r->foc_active && !r->prime_pending && in->pwm_active && !r->voltage_residual_streak)
     {
       r->voltage_residual_streak=1U;residual_neutral=true;
@@ -289,7 +426,10 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   if(u->commit==MOTION_STOP)
   {
     MotorMotion_Stop(&r->motor);u->commit=0;
-    if(!split && (r->music.state!=MOTION_MUSIC_DONE || r->music.tail_ticks))MotionMusic_Stop(&r->music);
+#ifndef FOCD_MOTION_RECITAL
+    if(!split)
+#endif
+      if(r->music.state!=MOTION_MUSIC_DONE || r->music.tail_ticks)MotionMusic_Stop(&r->music);
     r->music_started=false;
     if(r->cfg.encoderless)Encoderless_Stop(&r->electrical);
     r->electrical_started=false;
@@ -311,9 +451,14 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
         return stop(r,RUN_MOTION);
     }
   }
-  /* Split frame 4 is SSI sample 5. Frame 5 would reread that same angle
-   * during FOC, consuming the PWM preload margin on saturated frames. */
-  if(r->slow_started && r->frames==(split?4U:1U))
+  /* Keep speed estimation on an SSI sample, separate from the recital
+   * trajectory planning slots (4/14) and torque updates (10/16). */
+#ifdef FOCD_MOTION_RECITAL
+  const unsigned speed_slot=12U;
+#else
+  const unsigned speed_slot=split?4U:1U;
+#endif
+  if(r->slow_started && r->frames==speed_slot)
   {
     int speed=(r->cfg.encoderless&&!r->cfg.sensor_tracking)?0:delta(angle,r->speed_angle)*1000;
     r->speed_angle=angle;
@@ -322,10 +467,17 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     /* With <=128 counts/50us, a 20-frame delta is <=2560 counts.
      * |target_q8|<=655360000, and the convex filter keeps the same bound;
      * its signed difference fits int32. Wider generic configs keep int64. */
-    if(r->cfg.foc.max_delta_count<=128U)
-      r->speed_q8+=(speed*256-r->speed_q8)/(allow_weak?MOTION_WEAK_SPEED_FILTER_DIVIDER:8);
-    else r->speed_q8+=(int32_t)(((int64_t)speed*256-r->speed_q8)/(allow_weak?MOTION_WEAK_SPEED_FILTER_DIVIDER:8));
-    r->feedback.speed=r->speed_q8/256;
+#ifdef FOCD_MOTION_RECITAL
+    if(!r->motor.running && r->cfg.foc.max_delta_count<=128U)
+      idle_speed(r,speed);
+    else
+#endif
+    {
+      if(r->cfg.foc.max_delta_count<=128U)
+        r->speed_q8+=(speed*256-r->speed_q8)/(allow_weak?MOTION_WEAK_SPEED_FILTER_DIVIDER:8);
+      else r->speed_q8+=(int32_t)(((int64_t)speed*256-r->speed_q8)/(allow_weak?MOTION_WEAK_SPEED_FILTER_DIVIDER:8));
+      r->feedback.speed=r->speed_q8/256;
+    }
   }
   if(r->slow_started && r->frames==2U && r->motor.running && r->motor.last_at!=r->elapsed_ms)
   {
@@ -335,22 +487,36 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   if(!r->music_prepare_in_main && r->slow_started && r->frames==3U && r->music_upload && r->music_upload->commit &&
       !MotionMusic_Poll(&r->music,r->music_upload,!r->motor.running))return stop(r,RUN_MUSIC);
   out->position=r->feedback.position;out->speed=r->feedback.speed;out->iq_ref_ma=r->motor.iq;
+#ifdef FOCD_MOTION_RECITAL
+  if(r->motor.running && ((!split || !r->cfg.encoderless || !r->cfg.sensor_tracking || !r->cfg.operating_zero_valid) ||
+     (r->motor.mode!=MOT_STATOR_MUSIC && r->motor.mode!=MOT_ROTATING_MUSIC &&
+      r->motor.mode!=MOT_CURRENT_PROBE)))
+#else
   if(split && r->motor.running && (r->motor.mode==MOT_MUSIC || r->motor.mode==MOT_STATOR_MUSIC))
+#endif
     return stop(r,RUN_MOTION);
   /* Packet validation/outer-loop work and first FOC initialization occupy
    * separate 50 us slots. An idle-to-run command remains Hi-Z this slot. */
   if(!was_running && r->motor.running)
   {
+#ifdef FOCD_MOTION_RECITAL
+    /* Reset the mode-local ceiling at every admission. Only the verified
+     * 3S rotating case can override it, after the checks below. */
+    r->foc.cfg.max_voltage_mv=r->cfg.foc.max_voltage_mv;
+#endif
     r->prime_pending=(!r->cfg.encoderless && r->motor.mode>=MOT_CURRENT && r->motor.mode<=MOT_RELATIVE) ||
       (r->cfg.encoderless && (r->motor.mode==MOT_CURRENT_PROBE ||
        (r->electrical.qualified && (r->motor.mode==MOT_OPENLOOP || r->motor.mode==MOT_ALIGN ||
                                   r->motor.mode==MOT_VOLTAGE_OPENLOOP))));
     return RUN_OK;
   }
-  bool music=r->motor.mode==MOT_MUSIC || r->motor.mode==MOT_STATOR_MUSIC;
+  bool music=MotorMotion_IsMusic(r->motor.mode);
   if(r->motor.running && music && !r->music_started)
     {
       uint32_t minimum_ms=(r->music.end_tick+MOTION_MUSIC_TAIL_TICKS+3U+19U)/20U;
+#ifdef FOCD_MOTION_RECITAL
+      if(!prepare_recital(r,sensor.angle))return stop(r,RUN_MUSIC);
+#endif
       if((r->cfg.encoderless && !r->electrical.qualified) || r->motor.duration<minimum_ms || r->feedback.speed>MOTION_MUSIC_START_SPEED ||
          r->feedback.speed< -MOTION_MUSIC_START_SPEED ||
          !MotionMusic_Start(&r->music,r->mailbox.session,(uint16_t)r->motor.target))
@@ -360,14 +526,33 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
       r->prime_pending=true;
       return RUN_OK;
     }
-  if(music && r->music_started && !r->cfg.encoderless)
+#ifdef FOCD_MOTION_RECITAL
+  if(r->motor.mode==MOT_ROTATING_MUSIC && r->music_started)
+  {
+    if(r->frames==4U || r->frames==14U)plan_music_field(&r->music);
+    if((r->frames==8U || r->frames==18U) && !update_music_field(r,residual_neutral))return stop(r,RUN_MUSIC);
+    if(!residual_neutral && (r->frames==10U || r->frames==16U))update_music_amplitude(r);
+  }
+  else
+#endif
+  if(music && r->music_started && (!r->cfg.encoderless || r->cfg.sensor_tracking))
   {
     int movement=delta(sensor.angle,r->music_anchor);
+#ifdef FOCD_MOTION_RECITAL
+    int magnitude=movement<0?-movement:movement;
+    if(magnitude>recital_peaks[3])recital_peaks[3]=magnitude;
+#endif
     if(movement>MOTION_MUSIC_MOTION_LIMIT || movement< -MOTION_MUSIC_MOTION_LIMIT)
       return stop(r,RUN_MUSIC);
   }
   if(r->prime_pending)
   {
+#ifdef FOCD_MOTION_RECITAL
+    if(music) {
+      if(r->music.state!=MOTION_MUSIC_PLAYING)return stop(r,RUN_MUSIC);
+      if(r->music.rendered<2U*sizeof r->music.samples && r->music.rendered<r->music.end_tick)return RUN_OK;
+    }
+#endif
     if(split && in->ssi_updated)return RUN_OK;
     if(r->cfg.encoderless && !r->electrical_started &&
        (r->motor.mode==MOT_CURRENT_PROBE || r->motor.mode==MOT_OPENLOOP || r->motor.mode==MOT_ALIGN ||
@@ -407,9 +592,13 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
                         r->motor.mode==MOT_ALIGN || r->motor.mode==MOT_VOLTAGE_OPENLOOP))
   {
     if(!r->electrical_started && !begin_electrical(r))return stop(r,RUN_ENCODERLESS);
+#ifdef FOCD_MOTION_RECITAL
+    bool ok=r->motor.mode==MOT_CURRENT_PROBE && Encoderless_ProbeStep(&r->electrical,adc.ma,&electrical);
+#else
     bool ok=r->motor.mode==MOT_CURRENT_PROBE ? Encoderless_ProbeStep(&r->electrical,adc.ma,&electrical) :
             r->motor.mode==MOT_ALIGN ? Encoderless_AlignStep(&r->electrical,&electrical) :
             Encoderless_RotateStep(&r->electrical,&electrical);
+#endif
     if(!ok)return stop(r,RUN_ENCODERLESS);
     if(electrical.done)
     {
@@ -419,11 +608,25 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     if(!electrical.active){r->foc_active=false;r->held_valid=false;return RUN_OK;}
     id_ref=electrical.id_ref_ma;
   }
-  else if(electrical_mode)MiniMemory_Clear(&electrical,sizeof(electrical));
+  else if(electrical_mode) {
+#ifdef FOCD_MOTION_RECITAL
+    /* FOC follows the field. The audio direction stays fixed in the stator. */
+    electrical.phase=r->motor.mode==MOT_ROTATING_MUSIC?r->music.field_phase:0U;
+    electrical.voltage_mode=false;
+#else
+    MiniMemory_Clear(&electrical,sizeof(electrical));
+#endif
+  }
   if(music)
   {
     CPU_TIME_START(music_next_time);
+#ifdef FOCD_MOTION_RECITAL
+    if(in->ssi_updated)
+      r->music.audio_ma=(int16_t)MotionMusic_Next(&r->music);
+    id_ref=r->music.audio_ma;
+#else
     id_ref=MotionMusic_Next(&r->music);
+#endif
     CPU_TIME_END(2,music_next_time);
     if(r->music.state==MOTION_MUSIC_FAULT)return stop(r,RUN_MUSIC);
     if(r->music.state==MOTION_MUSIC_DONE && !r->music.tail_ticks)
@@ -462,13 +665,36 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   {
     /* Clock, mailbox, STOP, lease, duration and phase progression ran above.
      * Reset the controller sequence window; the rejected sample is unused. */
-    if(!MiniFoc_ResetWindow(&r->foc))return stop(r,RUN_CONFIG);
+#ifdef FOCD_MOTION_RECITAL
+    /* A rejected frame does not increment control_seq. Retain the PI state
+     * of the last valid sample during a single neutral rotation frame.
+     * Consecutive residuals, STOP and faults still shut down and clear PI. */
+    if(r->motor.mode!=MOT_ROTATING_MUSIC)
+#endif
+      if(!MiniFoc_ResetWindow(&r->foc))return stop(r,RUN_CONFIG);
     neutral_foc_output(&out->foc);
     r->held_output=out->foc;r->held_valid=true;
     out->valid=true;return RUN_OK;
   }
   MiniFocInput current={.adc=adc,.seq=split?++r->control_seq:in->seq,.angle_count=sensor.angle,.valid=true,
                         .adc_checked=true,.iq_ref_ma=r->motor.iq,.id_ref_ma=id_ref};
+#ifdef FOCD_MOTION_RECITAL
+  /* Small alternating references cross zero before the PI can overcome
+   * the 3S bridge dead zone. Never add voltage to silence or to the probe. */
+  if(r->motor.mode==MOT_ROTATING_MUSIC) {
+    /* First frame is silent. Later phase changes prefetch the transform
+     * on the SSI slot so the two axes use exactly the same field angle. */
+    int32_t audio=r->foc.started?id_ref*RECITAL_AUDIO_MA/120:0;
+    int32_t d=Recital_Project(audio,r->foc.cosine_q15);
+    int32_t q=Recital_Project(audio,-r->foc.sine_q15);
+    current.id_ref_ma=r->music.field_ma+d;
+    current.iq_ref_ma=q;
+    current.vd_ff_mv=2*d;
+    current.vq_ff_mv=(int8_t)(2*q);
+  }
+  else if(music && id_ref)
+    current.vd_ff_mv=id_ref*RECITAL_MV_PER_MA+(id_ref>0?RECITAL_DEAD_ZONE_MV:-RECITAL_DEAD_ZONE_MV);
+#endif
   CPU_TIME_START(foc_time);
   if(electrical_mode)
   {
@@ -482,7 +708,28 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   if(split){r->held_output=out->foc;r->held_valid=true;}
   if(music)
   {
-    if(out->foc.iq_ma>MOTION_MUSIC_Q_LIMIT_MA || out->foc.iq_ma< -MOTION_MUSIC_Q_LIMIT_MA)
+#ifdef FOCD_MOTION_RECITAL
+    if(out->foc.id_ma<recital_peaks[0])recital_peaks[0]=out->foc.id_ma;
+    if(out->foc.id_ma>recital_peaks[1])recital_peaks[1]=out->foc.id_ma;
+    int32_t q=out->foc.iq_ma<0?-out->foc.iq_ma:out->foc.iq_ma;
+    if(q>recital_peaks[2])recital_peaks[2]=q;
+#endif
+    /* Check current orthogonal to the commanded field. */
+    int32_t cross_error=out->foc.iq_ma-current.iq_ref_ma;
+#ifdef FOCD_MOTION_RECITAL
+    if(r->motor.mode==MOT_ROTATING_MUSIC) {
+      /* Track the absolute quadrature error over
+       * 16 FOC periods (1.6 ms), including recovery after a neutral sample.
+       * Each phase still trips on one overcurrent ADC frame at 20 kHz. */
+      if(cross_error<0)cross_error=-cross_error;
+      if(q>cross_error)cross_error=q; /* Keep the absolute q guard too. */
+      if(cross_error>recital_tracking[0])recital_tracking[0]=cross_error;
+      r->music.q_error_sum+=cross_error-r->music.q_error_sum/RECITAL_ERROR_FILTER;
+      cross_error=r->music.q_error_sum/RECITAL_ERROR_FILTER;
+      if(cross_error>recital_tracking[1])recital_tracking[1]=cross_error;
+    }
+#endif
+    if(cross_error>MOTION_MUSIC_Q_LIMIT_MA || cross_error< -MOTION_MUSIC_Q_LIMIT_MA)
       return stop(r,RUN_MUSIC);
     r->music_saturated=out->foc.saturated?r->music_saturated+1U:0;
     if(r->music_saturated>=MOTION_MUSIC_SATURATED_TICKS)return stop(r,RUN_MUSIC);

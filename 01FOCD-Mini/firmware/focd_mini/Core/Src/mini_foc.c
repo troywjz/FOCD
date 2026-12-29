@@ -161,7 +161,11 @@ static int32_t norm_ceil(uint64_t squared)
   {
     uint32_t x = (uint32_t)squared;
     if (!x) return 0;
-    uint32_t root = 1U << ((33U - (unsigned)__builtin_clz(x)) / 2U);
+    /* Near the 400/500 mV ceilings, start with the exact first Newton
+     * step from 512. Avoid the extra iterations of a 1024 seed just
+     * above 512 mV. The integer ceiling below remains unchanged. */
+    uint32_t root = x>=131072U && x<=524288U ? 256U+(x>>10) :
+                    1U << ((33U - (unsigned)__builtin_clz(x)) / 2U);
     for (;;)
     {
       uint32_t next = (root + x / root) / 2U;
@@ -183,8 +187,9 @@ static int32_t norm_ceil(uint64_t squared)
 }
 
 static void regulate(MiniFoc *ctl, const int32_t error[2], int32_t limit,
-                     int32_t vd_ff_mv, MiniFocOutput *out)
+                     const MiniFocInput *in, MiniFocOutput *out)
 {
+  const int32_t vd_ff_mv=in->vd_ff_mv;
   int32_t integral[2], v[2];
   for (unsigned i = 0; i < 2; ++i)
   {
@@ -193,6 +198,10 @@ static void regulate(MiniFoc *ctl, const int32_t error[2], int32_t limit,
   }
   const int32_t ff = clamp(vd_ff_mv, limit);
   v[0] += ff;
+#ifdef FOCD_MOTION_RECITAL
+  /* Apply both components before the existing circular limit and anti-windup. */
+  v[1] += in->vq_ff_mv;
+#endif
   const int64_t sq = (int64_t)v[0] * v[0] + (int64_t)v[1] * v[1];
   const bool scale = sq > (int64_t)limit * limit;
   out->saturated = scale || ff != vd_ff_mv;
@@ -263,7 +272,11 @@ static MOTION_FASTCODE MiniFocResult calculate(MiniFoc *ctl, const MiniFocInput 
   }
   next->phase = phase;
   int32_t s,co;
+#ifdef FOCD_MOTION_RECITAL
+  if(ctl->started && next->phase==ctl->transform_phase)
+#else
   if(ctl->started && next->phase==ctl->last_phase)
+#endif
   {s=ctl->sine_q15;co=ctl->cosine_q15;}
   else
   {s=MiniFoc_SinQ15(next->phase);co=MiniFoc_SinQ15((uint16_t)(next->phase+16384U));}
@@ -303,7 +316,7 @@ static MOTION_FASTCODE MiniFocResult calculate(MiniFoc *ctl, const MiniFocInput 
   else
   {
     const int32_t error[2] = {in->id_ref_ma - next->id_ma, in->iq_ref_ma - next->iq_ma};
-    regulate(ctl, error, limit, in->vd_ff_mv, next);
+    regulate(ctl, error, limit, in, next);
   }
   const int32_t va = rounded_shift(next->vd_mv*co - next->vq_mv*s, 15);
   const int32_t vb = rounded_shift(next->vd_mv*s + next->vq_mv*co, 15);
@@ -311,6 +324,9 @@ static MOTION_FASTCODE MiniFocResult calculate(MiniFoc *ctl, const MiniFocInput 
   ctl->last_seq = in->seq;
   ctl->last_count = in->angle_count;
   ctl->last_phase = next->phase;
+#ifdef FOCD_MOTION_RECITAL
+  ctl->transform_phase=next->phase;
+#endif
   ctl->sine_q15=(int16_t)s;ctl->cosine_q15=(int16_t)co;
   ctl->started = true;
   ctl->input_mode = mechanical ? MINI_FOC_INPUT_MECHANICAL :

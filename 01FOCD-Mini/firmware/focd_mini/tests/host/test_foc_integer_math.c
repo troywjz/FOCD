@@ -17,7 +17,7 @@ int main(void)
   for(unsigned k=0;k<3;k++)
     for(int32_t n=-1000000;n<=1000000;n++)
       assert(rounded(n,1<<shifts[k])==rounded_shift(n,shifts[k]));
-  for(uint64_t x=0;x<400000;x++)check_norm(x);
+  for(uint64_t x=0;x<=524289;x++)check_norm(x);
   for(uint64_t r=1;r<524288;r+=13)
   {check_norm(r*r-1);check_norm(r*r);check_norm(r*r+1);}
   uint64_t state=1;

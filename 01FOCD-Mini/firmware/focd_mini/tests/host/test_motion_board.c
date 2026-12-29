@@ -10,6 +10,11 @@
 static GPIO_TypeDef gpio_a,gpio_b;
 static TIM_TypeDef timer1,timer2,timer3;
 static ADC_TypeDef adc1;
+#ifdef FOCD_MOTION_RECITAL
+static ADC_TypeDef adc2;
+#undef ADC2
+#define ADC2 (&adc2)
+#endif
 static DMA_TypeDef dma1;
 static DMA_Channel_TypeDef dma1_channel1;
 static RCC_TypeDef rcc;
@@ -108,6 +113,9 @@ static void complete_regular(void)
 }
 static void spin(void)
 {
+#ifdef FOCD_MOTION_RECITAL
+  ADC2->CR2&=~(ADC_CR2_RSTCAL|ADC_CR2_CAL);
+#endif
   advance(1);
   if(TIM1->EGR&TIM_EGR_UG){TIM1->SR|=TIM_SR_UIF;TIM1->EGR=0;}
   complete_regular();
@@ -236,6 +244,11 @@ static void frame(uint32_t gap)
   TIM1->CR1|=TIM_CR1_DIR;TIM1->CNT=1221;TIM1->SR|=TIM_SR_UIF;
   if(bus_pending){ADC1->DR=1512U;ADC1->SR|=ADC_SR_EOC;}
   ADC1->JDR1=calibration_raw[0];ADC1->JDR2=calibration_raw[1];ADC1->JDR3=calibration_raw[2];ADC1->SR|=ADC_SR_JEOC;
+#ifdef FOCD_MOTION_RECITAL
+  ADC1->JDR4=calibration_raw[0];ADC1->JDR1=calibration_raw[0]-4U;
+  ADC2->JDR1=calibration_raw[2]+3U;ADC2->JDR2=calibration_raw[0]+2U;
+  ADC2->JDR3=calibration_raw[1]-1U;ADC2->SR|=ADC_SR_JEOC;
+#endif
   irq_context=true;MotionBoard_AdcIRQ();irq_context=false;
   /* Simulate the main-context telemetry pump separately from supervision.
    * These copies do not refresh last_main_us or feed the watchdog. */

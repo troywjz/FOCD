@@ -51,11 +51,33 @@ static bool group_stable(uint32_t epoch)
   return !(after&1U) && after==epoch;
 }
 
+#ifdef FOCD_MOTION_RECITAL
+void MotionEndpoint_Refill(void)
+{
+  if(!revoked && service.runtime.music.state==MOTION_MUSIC_PLAYING)
+    MotionMusic_Render(&service.runtime.music);
+}
+#endif
 /* One bounded group per main-loop call. The host ACK remains unchanged until
  * all four groups are stable and their shared generation is made visible. */
+#ifdef FOCD_MOTION_RECITAL
+static MOTION_OUTLINE void publish_group(void);
 void MotionEndpoint_Publish(void)
 {
   if(!revoked)MotionRuntime_PrepareMusic(&service.runtime);
+  uint8_t before=batch_group;
+  publish_group();
+  /* When ADC interrupts the copy, retry once in the time immediately
+   * following that IRQ instead of waiting for another full mixer pass. */
+  if(batch_pending && batch_group==before)publish_group();
+}
+static void publish_group(void)
+{
+#else
+void MotionEndpoint_Publish(void)
+{
+  if(!revoked)MotionRuntime_PrepareMusic(&service.runtime);
+#endif
   uint32_t request=motion_snapshot.request;
   if(request==motion_snapshot.ack)
   {
@@ -72,7 +94,9 @@ void MotionEndpoint_Publish(void)
     case 0:
       motion_sensor_report.generation=batch_generation-1U;
       MotionService_Publish(&service);
+#ifndef FOCD_MOTION_RECITAL
       copy_motion_fields();
+#endif
       motion_sensor_report.magic=0x31534e45U;
       motion_sensor_report.abi=1U;
       motion_sensor_report.raw_angle=service.runtime.previous_raw_angle;
@@ -81,6 +105,11 @@ void MotionEndpoint_Publish(void)
       motion_sensor_report.phase16=service.runtime.foc.last_phase;
       motion_sensor_report.frame_seq=service.runtime.previous_seq;
       if(!group_stable(epoch))return;
+#ifdef FOCD_MOTION_RECITAL
+      /* service.report is a foreground-only copy. Once its epoch and
+       * sensor frame agree, the SWD copy can safely span another IRQ. */
+      copy_motion_fields();
+#endif
       motion_sensor_report.generation=batch_generation;
       break;
     case 1:
