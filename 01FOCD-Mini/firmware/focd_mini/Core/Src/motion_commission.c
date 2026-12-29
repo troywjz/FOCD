@@ -1,5 +1,6 @@
 #include "motion_commission.h"
 #include "mini_recital.h"
+#include "motion_supply_config.h"
 #include <stddef.h>
 
 bool MotionCommission_Config(const MotionCommission *p,RuntimeConfig *out)
@@ -13,7 +14,7 @@ bool MotionCommission_Config(const MotionCommission *p,RuntimeConfig *out)
       p->zero_w<1920 || p->zero_w>2176 || p->pole_pairs!=RECITAL_POLE_PAIRS ||
       p->electrical_zero>=16384 || !p->encoder_direction || p->encoder_direction>2 ||
       !p->current_direction || p->current_direction>2 ||
-      p->bus_min_mv<6900 || p->bus_max_mv>8400 || p->bus_min_mv>=p->bus_max_mv ||
+      p->bus_min_mv<MOTION_SUPPLY_2S_MIN_MV || p->bus_max_mv>MOTION_SUPPLY_ABSOLUTE_MAX_MV || p->bus_min_mv>=p->bus_max_mv ||
       p->phase_limit_ma==0 || p->phase_limit_ma>200 || p->residual_limit_ma>p->phase_limit_ma ||
       p->voltage_limit_mv==0 || p->voltage_limit_mv>400 || p->max_delta==0 || p->max_delta>128 ||
       p->guard_ticks<90 || p->guard_ticks>200 || p->kp_q12>32768 || p->ki_q12>4096 ||

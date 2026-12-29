@@ -71,3 +71,5 @@ cmake-build-*/
 !01FOCD-Mini/release/
 !01FOCD-Mini/release/continuous_rotation_20261228/
 !01FOCD-Mini/release/continuous_rotation_20261228/focd_mini_motion.bin
+!01FOCD-Mini/release/rotation_3s_20261229/
+!01FOCD-Mini/release/rotation_3s_20261229/focd_mini_motion.bin

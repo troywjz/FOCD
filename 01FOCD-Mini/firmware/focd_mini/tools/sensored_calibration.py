@@ -392,7 +392,7 @@ class SensorCalibrationClient:
             raise CalibrationError("phase mapping must be qualified before sensor alignment")
 
     def align(self, *, session: int, seq: int, ma: int = 20, phase16: int = 0,
-              duration_ms: int = 2000, on_record=None) -> list[dict]:
+              duration_ms: int = 2000, on_record=None, cancelled=None) -> list[dict]:
         if type(ma) is not int or not 1 <= ma <= 180:
             raise ValueError("alignment current must be an integer in 1..180 mA")
         if type(phase16) is not int or not 0 <= phase16 < PHASE_MODULUS:
@@ -420,7 +420,7 @@ class SensorCalibrationClient:
                 on_record(record)
         target = (ma << 16) | phase16
         self.motion.execute(ALIGN_MODE, target, duration_ms, session=session, seq=seq,
-                            drive=True, on_report=capture)
+                            drive=True, on_report=capture, cancelled=cancelled)
         return records
 
     def capture_jog(self, *, ehz: float, ma: int = 20, duration_ms: int = 2000,

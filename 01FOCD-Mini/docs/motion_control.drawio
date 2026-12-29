@@ -26,4 +26,60 @@
     </mxGraphModel>
   </diagram>
   <diagram id="continuous_rotation_accepted_20261228" name="Continuous rotation acceptance"><mxGraphModel grid="1" page="1" pageWidth="1500" pageHeight="940"><root><mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="title" value="Accepted bench rotation: 150 mA, +/-2 eHz, four 10-second segments&#10;BIN 831a78b1... | final output high-Z + software reset" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#d5e8d4;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="20" width="1370" height="65" /></mxCell><mxCell id="pc" value="PC / one ST-LINK worker&#10;Explicit Drive + sequence + lease&#10;Heartbeat between snapshot/observer I/O&#10;STOP commit remains independent" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="130" width="280" height="130" /></mxCell><mxCell id="prep" value="MOL3 + phase probe&#10;Independent Hi-Z / PWM zero checks&#10;UVW order and positive polarity measured&#10;Default boot output inhibited" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="390" y="130" width="280" height="130" /></mxCell><mxCell id="enc" value="MT6701 SSI 10 kHz&#10;CRC / field / continuity gates&#10;Measured poles=7, direction=+1, zero=398&#10;Start-phase anchor + observation" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="740" y="130" width="300" height="130" /></mxCell><mxCell id="field" value="Mode 6 rotating current reference&#10;Retain aligned initial phase&#10;Current / frequency ramps + duration&#10;150 mA, +/-2 eHz" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="1110" y="130" width="300" height="130" /></mxCell><mxCell id="main" value="MAIN / supervision&#10;Validate bus DMA TC + provenance&#10;Atomic raw/mV pair, timestamp second&#10;100 ms host lease; watchdog health" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="370" width="300" height="140" /></mxCell><mxCell id="adc" value="ADC every 50 us&#10;Phase-current, sum, bus age/range&#10;STOP / lease / duration / angle guards&#10;FOC 10 kHz; SSI on alternating frames" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="410" y="370" width="330" height="140" /></mxCell><mxCell id="pwm" value="TIM1 preload / actuator&#10;Exact integer transforms + circle limit&#10;Live fault and timer checks&#10;Dynamic preload deadline retained" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="810" y="370" width="300" height="140" /></mxCell><mxCell id="motor" value="Motor + encoder&#10;Continuous forward / reverse&#10;User accepted smoothness&#10;No load acceptance added" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#d5e8d4;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="1180" y="370" width="230" height="140" /></mxCell><mxCell id="guards" value="Protection: phase trip 200 mA (explicit bench build), voltage 400 mV, residual 30 mA&#10;First isolated residual -&gt; neutral; consecutive -&gt; off | fixed-payload direct stores&#10;DMA age &lt;=2 ms | TIM2 CC1 independent 200 us | finish &lt;=3300 cycles&#10;Active ADC owns clock wrap; inhibited state restores overflow IRQ" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#fff2cc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="260" y="610" width="950" height="140" /></mxCell><mxCell id="result" value="Final repeat: two forward/reverse pairs, 40 s commanded motion; 9 neutral events; no faults; max body 3208/3300&#10;Earlier external STOP: planned 15 s, stopped at about 4.05 s | 78 host checks + 26 firmware variants passed" style="rounded=1;whiteSpace=wrap;html=1;fontSize=14;fillColor=#d5e8d4;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry as="geometry" x="40" y="810" width="1370" height="85" /></mxCell><mxCell id="edge0" edge="1" parent="1" source="pc" target="prep" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge1" edge="1" parent="1" source="prep" target="enc" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge2" edge="1" parent="1" source="enc" target="field" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge3" edge="1" parent="1" source="field" target="adc" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge4" edge="1" parent="1" source="main" target="adc" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge5" edge="1" parent="1" source="adc" target="pwm" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge6" edge="1" parent="1" source="pwm" target="motor" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge7" edge="1" parent="1" source="guards" target="pwm" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;"><mxGeometry as="geometry" relative="1" /></mxCell><mxCell id="edge8" edge="1" parent="1" source="motor" target="enc" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;"><mxGeometry as="geometry" relative="1" /></mxCell></root></mxGraphModel></diagram>
+  <diagram id="supply_latch" name="Supply latch">
+    <mxGraphModel page="1" pageWidth="1169" pageHeight="827" grid="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="FOCD-Mini unified control / latched 2S-3S supply" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="35" y="20" width="1090" height="45" />
+        </mxCell>
+        <mxCell id="off" value="RESET / bridge OFF&#10;explicit prepare or ADC-only MVP1" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="105" width="250" height="90" />
+        </mxCell>
+        <mxCell id="adc" value="ADC + VREF measure Vbus&#10;2S: 6900..8500 mV&#10;3S: 10350..12800 mV" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="380" y="105" width="250" height="90" />
+        </mxCell>
+        <mxCell id="fail" value="Reject / high impedance&#10;no driver setup&#10;fault latched until reset" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#f8cecc;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="770" y="105" width="250" height="90" />
+        </mxCell>
+        <mxCell id="latch" value="Latch cells + voltage window&#10;intersect installation limits&#10;no active reclassification" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="380" y="280" width="250" height="90" />
+        </mxCell>
+        <mxCell id="control" value="Position -&gt; velocity -&gt; current&#10;current PI -&gt; voltage cap -&gt; SVPWM&#10;continuous measured Vbus scaling" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#dae8fc;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="380" y="460" width="360" height="110" />
+        </mxCell>
+        <mxCell id="stop" value="STOP / timeout / overcurrent / nFAULT&#10;Vbus outside latched window&#10;-&gt; high impedance, retain cell class" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#f8cecc;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="790" y="460" width="310" height="110" />
+        </mxCell>
+        <mxCell id="diag" value="MVP1 diagnostic return&#10;ADC only, no timers / driver setup&#10;no control frames" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="280" width="250" height="90" />
+        </mxCell>
+        <mxCell id="note" value="Normal voltage windows identify the protection class. Deeply depleted 3S overlaps normal 2S; pack BMS protects individual cells.&#10;Frozen 2S rotation release stays separately recoverable. 3S +/-2 eHz, 150 mA, 750 ms ramp, 200 mV probe. Two pairs and both STOP directions passed." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="40" y="660" width="1060" height="85" />
+        </mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" edge="1" parent="1" source="off" target="adc">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e2" value="invalid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" edge="1" parent="1" source="adc" target="fail">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e3" value="valid prepare" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" edge="1" parent="1" source="adc" target="latch">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e4" value="driver setup + explicit enable" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" edge="1" parent="1" source="latch" target="control">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e5" value="20 kHz protection / STOP" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" edge="1" parent="1" source="control" target="stop">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e6" value="MVP1 only" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" edge="1" parent="1" source="adc" target="diag">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="e7" value="measured Vbus; no downshift" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" edge="1" parent="1" source="control" target="control">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

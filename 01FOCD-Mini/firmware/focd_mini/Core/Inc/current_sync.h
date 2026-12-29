@@ -13,7 +13,7 @@ enum {
   SYNC_GAIN_MV_A = 300,
   /* This narrower range applies to fixtures capable of real output.
    * It is checked both before arming and at each divider refresh. */
-  BENCH_BUS_MIN_MV = 6900, BENCH_BUS_MAX_MV = 8400,
+  BENCH_BUS_MIN_MV = 6900, BENCH_BUS_MAX_MV = 8400, /* Legacy fixture contract; live motion latches supply windows. */
   BENCH_BUS_STEP_CODES = 20
 };
 

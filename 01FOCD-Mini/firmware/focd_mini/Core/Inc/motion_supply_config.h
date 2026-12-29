@@ -1,0 +1,16 @@
+#ifndef MOTION_SUPPLY_CONFIG_H
+#define MOTION_SUPPLY_CONFIG_H
+
+/* 母线单位均为 mV；区间按含端点处理。 */
+#define MOTION_SUPPLY_2S_MIN_MV 6900U
+#define MOTION_SUPPLY_2S_MAX_MV 8500U
+#define MOTION_SUPPLY_3S_MIN_MV 10350U
+#define MOTION_SUPPLY_3S_MAX_MV 12800U
+#define MOTION_SUPPLY_ABSOLUTE_MAX_MV 13000U
+#define MOTION_SUPPLY_LEGACY_MAX_MV 8400U
+
+/* Extended acceleration for the 3S current-field path above 0.5 eHz. */
+#define MOTION_3S_RAMP_THRESHOLD_MHZ 500U
+#define MOTION_3S_RAMP_MS 750U
+
+#endif

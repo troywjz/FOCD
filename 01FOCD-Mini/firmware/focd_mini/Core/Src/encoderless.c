@@ -1,5 +1,6 @@
 #include "motion_export.h"
 #include "encoderless.h"
+#include "motion_supply_config.h"
 #include <limits.h>
 #include <string.h>
 #include "mini_memory.h"
@@ -66,6 +67,7 @@ static bool evaluate(Encoderless *e) {
   /* minp is at most 107374182, so doubling it also stays in int32. */
   if(maxp>2*minp) {trip(e,ENCODERLESS_FAULT_GAIN_SKEW);return false;}
   for(unsigned l=0;l<3;l++) {e->order[l]=(uint8_t)primary[l];e->polarity[l]=(int8_t)common;}
+  e->identity_map=common==1 && primary[0]==0 && primary[1]==1 && primary[2]==2;
   e->common_sign=(int8_t)common; e->primary_min_ma=minp;e->primary_max_ma=maxp;e->qualified=true;e->state=ENCODERLESS_QUALIFIED;return true;
 }
 MOTION_OUTLINE bool Encoderless_ProbeStep(Encoderless *e,const int32_t raw[3],EncoderlessCommand *o) {
@@ -94,6 +96,8 @@ static void configure_rotate(Encoderless *e,int32_t mhz,uint32_t ms) {
   if(e->voltage_rotate)e->phase_accum=0;
   e->phase_remainder=0;
   const uint64_t mag=(uint64_t)(mhz<0?-(int64_t)mhz:mhz);
+  if(e->soft_start && !e->voltage_rotate && mag>MOTION_3S_RAMP_THRESHOLD_MHZ)
+    e->ramp_ticks=MOTION_3S_RAMP_MS*(ENCODERLESS_TICK_HZ/1000U);
   const uint64_t turn=mag*4294967296ULL;
   e->phase_denominator=40000000ULL*e->ramp_ticks;
   e->phase_increment_whole=(uint32_t)(turn/e->phase_denominator);

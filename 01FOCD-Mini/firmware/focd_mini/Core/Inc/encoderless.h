@@ -39,7 +39,8 @@ typedef struct {
   int32_t probe_sum[6][3]; int32_t matrix[18]; /* 20 samples * <=150 mA. */
   int32_t electrical_mhz; uint32_t target_ma, duration_ticks;
   /* Voltage rotation is explicit; target_ma remains zero in this mode. */
-  bool voltage_rotate;
+  bool voltage_rotate, soft_start; /* Set once at runtime initialization. */
+  bool identity_map; /* Probe established positive U,V,W in ADC order. */
   uint32_t align_ticks, ramp_ticks, stop_ticks; uint32_t phase_accum;
   /* Exact DDS increments. The ramp increment starts at factor 1 and advances
    * by factor 2; the constant increment is the factor 2*ramp_ticks value. */

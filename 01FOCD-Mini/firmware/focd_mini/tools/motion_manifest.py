@@ -26,7 +26,8 @@ def symbols(text):
 def board_symbols(text, upload, report):
     sizes={'motion_installation':120,'motion_board_report':64,'motion_snapshot':8,
            'motion_music_upload':104,'motion_music_report':64,
-           'encoderless_report':64,'encoderless_matrix':72,'motion_sensor_report':32}
+           'encoderless_report':64,'encoderless_matrix':72,'motion_sensor_report':32,
+           'motion_supply_report':32}
     found={}
     for row in text.splitlines():
         fields=row.split()
@@ -51,6 +52,8 @@ def board_symbols(text, upload, report):
         for b,m in regions[i+1:]:
             if not(a+n<=b or b+m<=a):raise ValueError('overlapping board interface')
     result={}
+    if 'motion_supply_report' in found:
+        result.update(supply_report=found['motion_supply_report'],supply_abi=1)
     if board.issubset(found):
         result.update(installation=found['motion_installation'],installation_size=120,
                       board_report=found['motion_board_report'],board_abi=1)

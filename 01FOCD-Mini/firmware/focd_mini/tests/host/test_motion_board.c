@@ -23,6 +23,7 @@ static uint32_t mock_primask;
 static volatile uint32_t dma_bus_raw;
 static bool preempt_on_tim2_clock;
 static bool bus_complete_in_ssi;
+static uint16_t supply_input_raw,dma_input_raw;
 static void frame(uint32_t gap);
 static bool mock_tim2_clock_enabled(void);
 uint32_t SystemCoreClock=72000000;
@@ -93,12 +94,12 @@ static void complete_regular(void)
 {
   if((ADC1->CR2&ADC_CR2_SWSTART) && !bus_stalled)
   {
-    uint16_t value=ADC1->SQR3==17U?1489U:726U;
+    uint16_t value=ADC1->SQR3==17U?1489U:supply_input_raw;
     ADC1->DR=bus_delay?1512U:value;
     ADC1->SR|=ADC_SR_EOC;
     if((DMA1_Channel1->CCR&DMA_CCR_EN) && !bus_delay)
     {
-      dma_bus_raw=700U;
+      dma_bus_raw=dma_input_raw;
       DMA1->ISR|=DMA_ISR_TCIF1;
       DMA1_Channel1->CNDTR=0U;
       ADC1->CR2&=~ADC_CR2_SWSTART;
@@ -216,6 +217,7 @@ static void fixture(void)
   iwdg=(IWDG_TypeDef){.PR=4,.RLR=624};
   ticks=total_us=feeds=closes=timer_resets=0;irq_context=release_fault=encoder_fault=bus_stalled=bus_delay=false;mock_primask=0U;preempt_on_tim2_clock=false;
   bus_complete_in_ssi=false;
+  supply_input_raw=726U;dma_input_raw=700U;
   calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2048U;
   dma1=(DMA_TypeDef){0};dma1_channel1=(DMA_Channel_TypeDef){0};dma_bus_raw=0;
   /* Simulate a new MCU reset between independent test cases. */
@@ -522,8 +524,66 @@ static void test_interleaved_clock_overflow(void)
   for(unsigned n=0;n<10;n++)advance(20000U);
   assert(timer_us()-stopped_at==200000U&&isolated());
 }
+static void test_supply_latch_and_no_battery(void)
+{
+  /* MOL3 uses the same sampling aperture for both calibration and drive.
+   * 2S preserves the original three ranks, 3S shifts all instants by 0.5 us. */
+  for(unsigned pack=2;pack<=3;pack++)
+  {
+    fixture();
+    supply_input_raw=dma_input_raw=pack==3?1160U:726U;
+    enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+    const uint32_t ranks=(pack==3?ADC_SAMPLETIME_13CYCLES_5:ADC_SAMPLETIME_7CYCLES_5)
+        |(ADC_SAMPLETIME_7CYCLES_5<<3)|(ADC_SAMPLETIME_7CYCLES_5<<6);
+    assert((ADC1->SMPR2&0x1ffU)==ranks);
+    for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+    MotionBoard_Poll(&watchdog,ticks);
+    assert(motion_board_report.state==MOTION_BOARD_ACTIVE&&running_highz());
+    assert(motion_supply_report.cells==pack&&(ADC1->SMPR2&0x1ffU)==ranks);
+  }
+  const uint16_t probe_raw[]={315U,726U,1202U};
+  for(unsigned i=0;i<3;i++)
+  {
+    fixture();supply_input_raw=probe_raw[i];
+    motion_board_report.request=MOTION_BOARD_SUPPLY_REQUEST;MotionBoard_Poll(&watchdog,ticks);
+    assert(isolated()&&!MotionBoard_OwnsControl()&&!timer_resets);
+    assert(!motion_driver_setup.gain_mv_a&&motion_board_report.frames==0U);
+    assert(motion_supply_report.cells==(i==0?0U:i==1?2U:3U));
+    assert(motion_board_report.fault==(i==0?4U:0U));
+  }
+  const uint16_t bad[]={0U,315U,900U,1235U};
+  for(unsigned i=0;i<4;i++)
+  {
+    fixture();supply_input_raw=bad[i];motion_installation=proof();
+    motion_board_report.request=MOTION_BOARD_REQUEST;MotionBoard_Poll(&watchdog,ticks);
+    assert(motion_board_report.fault==4U&&isolated());
+    assert(motion_supply_report.fault==1U&&motion_supply_report.cells==0U);
+    assert(motion_board_report.frames==0U&&motion_driver_setup.gain_mv_a==0U);
+  }
+  for(unsigned scenario=0;scenario<2;scenario++)
+  {
+  fixture();supply_input_raw=dma_input_raw=scenario?726U:1202U;
+  motion_installation=proof();motion_installation.bus_max_mv=13000U;
+  motion_board_report.request=MOTION_BOARD_REQUEST;MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_ZERO_CAPTURE);
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_ACTIVE);
+  const uint32_t cells=scenario?2U:3U,minimum=scenario?6900U:10350U;
+  assert(motion_supply_report.cells==cells&&runtime_config.foc.min_bus_mv==minimum&&runtime_config.foc.max_bus_mv==(scenario?8500U:12800U));
+  motion_board_report.request=MOTION_BOARD_SUPPLY_REQUEST;MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_supply_report.cells==cells); /* power probe cannot relatch active control */
+  dma_input_raw=scenario?1202U:760U; /* attempted pack-class change while active */
+  for(unsigned n=0;n<60U && motion_board_report.state!=MOTION_BOARD_FAULT;n++)
+  {frame(50U);MotionBoard_Poll(&watchdog,ticks);}
+  assert(motion_board_report.fault==18U&&isolated());
+  assert(motion_supply_report.cells==cells&&motion_supply_report.fault==2U);
+  assert(motion_supply_report.min_mv==minimum); /* no runtime reclassification */
+  }
+}
 int main(void)
 {
+  test_supply_latch_and_no_battery();
   fixture();prepare();
   GPIOA->CRH^=1U;
   MotionBoard_Poll(&watchdog,ticks);
