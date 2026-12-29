@@ -9,7 +9,20 @@
  * Pure control policy: no RAM transport, peripheral access, or output enable. */
 typedef enum { MOT_DISABLED, MOT_CURRENT, MOT_VELOCITY, MOT_POSITION, MOT_RELATIVE, MOT_MUSIC,
                MOT_OPENLOOP, MOT_STATOR_MUSIC, MOT_CURRENT_PROBE, MOT_ALIGN=9,
-               MOT_VOLTAGE_OPENLOOP=10 } MotionMode;
+               MOT_VOLTAGE_OPENLOOP=10, MOT_ROTATING_MUSIC=11 } MotionMode;
+#ifdef FOCD_MOTION_RECITAL
+#define MOT_LAST_MODE MOT_ROTATING_MUSIC
+#else
+#define MOT_LAST_MODE MOT_VOLTAGE_OPENLOOP
+#endif
+static inline bool MotorMotion_IsMusic(MotionMode mode)
+{
+  return mode==MOT_MUSIC || mode==MOT_STATOR_MUSIC
+#ifdef FOCD_MOTION_RECITAL
+    || mode==MOT_ROTATING_MUSIC
+#endif
+    ;
+}
 enum { MOTION_MUSIC_MAX_MS=600000U };
 typedef enum { MOT_OK, MOT_CONFIG, MOT_ORDER, MOT_FEEDBACK, MOT_EXPIRED, MOT_TIMING,
                MOT_RANGE, MOT_TRACKING } MotionFault;

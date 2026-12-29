@@ -57,11 +57,77 @@ static inline bool interleaved_control(void)
   return runtime_config.control_divider == 2U;
 #endif
 }
-static MotionCommission installation;
 static MotionCadence cadence;
 static MotionGuard guard;
 static SyncSamples zero_samples;
 static MiniAdcPrepared neutral_adc;
+#ifdef FOCD_MOTION_RECITAL
+/* Independent TIM1 triggers. ADC1 samples U,V,W,U while ADC2 samples W,U,V.
+ * Avoid simultaneous sampling of the same pin. Keep regular VBAT on ADC1. */
+#define SECOND_JSQR ((2U<<ADC_JSQR_JL_Pos)|(2U<<ADC_JSQR_JSQ2_Pos)|(1U<<ADC_JSQR_JSQ4_Pos))
+#define FIRST_JSQR ((3U<<ADC_JSQR_JL_Pos)|(1U<<ADC_JSQR_JSQ2_Pos)|(2U<<ADC_JSQR_JSQ3_Pos))
+static uint32_t second_sum[4];
+static uint16_t first_low[3],second_low[4],guard_width;
+static int16_t correction[4];
+static bool start_second_adc(void)
+{
+  __HAL_RCC_ADC2_CLK_ENABLE();
+  ADC2->CR2=0;
+  ADC2->CR1=ADC_CR1_SCAN;
+  ADC2->CR2=ADC_CR2_ADON;
+  HAL_Delay(1);
+  ADC2->CR2|=ADC_CR2_RSTCAL;
+  unsigned left=4096;
+  while(ADC2->CR2&ADC_CR2_RSTCAL){if(!--left)return false;MOTION_BOARD_SPIN();}
+  ADC2->CR2|=ADC_CR2_CAL;
+  left=4096;
+  while(ADC2->CR2&ADC_CR2_CAL){if(!--left)return false;MOTION_BOARD_SPIN();}
+  ADC2->SMPR2=(8U+64U)*ADC_SAMPLETIME_7CYCLES_5|ADC_SAMPLETIME_1CYCLE_5;
+  ADC2->JSQR=SECOND_JSQR;
+  ADC2->SR=0;
+  ADC2->CR2=ADC_CR2_ADON|ADC_EXTERNALTRIGINJECCONV_T1_TRGO|ADC_CR2_JEXTTRIG;
+  return true;
+}
+static bool prepare_pair(const uint16_t zero[3])
+{
+  /* Match the rounded mA conversion, including equality at the limit. */
+  if(!neutral_adc.valid)return false;
+  uint32_t den=neutral_adc.current_den;
+  uint32_t span=((runtime_config.foc.max_current_ma+1U)*den-den/2U-1U)/neutral_adc.current_mult;
+  if(span>=1024U)return false;
+  guard_width=2U*span;
+  for(unsigned k=0;k<4;k++){
+    uint32_t ref=zero[k==3?0:k];
+    uint32_t z=(second_sum[k]+SYNC_CAL/2U)/SYNC_CAL;
+    second_sum[k]=0;
+    if(z<1024U || z>3072U || ref<1024U || ref>3072U ||
+       z+48U<ref || z>ref+48U)return false;
+    if(k<3)first_low[k]=ref-span;
+    second_low[k]=z-span;
+    correction[k]=(int32_t)ref-(int32_t)z;
+  }
+  return true;
+}
+/* Never select by residual. The median rejects a single U transient
+ * within this PWM frame. Each raw sample retains its own current limit. */
+static inline __attribute__((always_inline)) bool combine_u(uint16_t *a,uint16_t b,uint16_t c)
+{
+  if((uint32_t)(*a-first_low[0])>guard_width || (uint32_t)(b-second_low[0])>guard_width ||
+     (uint32_t)(c-second_low[3])>guard_width)return false;
+  int x=*a,y=b+correction[0],z=c+correction[3];
+  int lo=x<y?x:y,hi=x>y?x:y;
+  *a=z<lo?lo:z>hi?hi:z;
+  return true;
+}
+static inline __attribute__((always_inline)) bool combine_phase(uint16_t *a,uint16_t b,unsigned k)
+{
+  if((uint32_t)(*a-first_low[k])>guard_width || (uint32_t)(b-second_low[k])>guard_width)return false;
+  *a=(uint16_t)((*a+b+correction[k]+1)>>1);
+  return true;
+}
+#else
+#define FIRST_JSQR ((2U<<ADC_JSQR_JL_Pos)|(1U<<ADC_JSQR_JSQ3_Pos)|(2U<<ADC_JSQR_JSQ4_Pos))
+#endif
 static volatile uint32_t tim2_high;
 static volatile uint32_t last_main_us;
 static uint32_t zero_count,active_seq,last_capture_us,startup_tick;
@@ -88,8 +154,38 @@ static void service_bus_dma(void);
 
 enum { DMA_BUS_FLAGS=DMA_IFCR_CGIF1, DMA_BUS_ERROR=DMA_ISR_TEIF1,
        DMA_BUS_DONE=DMA_ISR_TCIF1 };
+#ifdef FOCD_MOTION_RECITAL
+/* Only ADC1's low halfword carries VBAT. DMA zero-extends to the word
+ * destination. Preserve the 12-bit range check and transfer-complete gate. */
+#define MOTION_BUS_DMA_CCR (DMA_CCR_MSIZE_1|DMA_CCR_PSIZE_0|DMA_CCR_PL_1|DMA_CCR_TCIE|DMA_CCR_TEIE)
+#else
 #define MOTION_BUS_DMA_CCR (DMA_CCR_MSIZE_1|DMA_CCR_PSIZE_1|DMA_CCR_PL_1)
+#endif
 
+#ifdef FOCD_MOTION_RECITAL
+static MOTION_OUTLINE bool read_inhibited_pair(void)
+{
+  const uint16_t u=ADC2->JDR2,v=ADC2->JDR3,w=ADC2->JDR1,early=ADC1->JDR1;
+  if(motion_board_report.state==MOTION_BOARD_ZERO_CAPTURE){
+    const uint16_t b[4]={u,v,w,early};
+    for(unsigned k=0;k<4;k++){
+      if(!b[k] || b[k]>=4095U || (neutral_phase && (uint32_t)(b[k]-second_low[k])>guard_width))return false;
+      if(zero_count>=SYNC_DISCARD && zero_count<SYNC_DISCARD+SYNC_CAL)second_sum[k]+=b[k];
+    }
+    return true;
+  }
+  return u && v && w && early && u<4095 && v<4095 && w<4095 && early<4095;
+}
+static MOTION_FASTCODE bool read_pair(uint16_t raw[3])
+{
+  if(!(ADC2->SR&ADC_SR_JEOC))return false;
+  ADC2->SR=0;
+  if(motion_board_report.state!=MOTION_BOARD_ACTIVE || TIM1->CCER!=0x111U)
+    return read_inhibited_pair();
+  return combine_u(raw,ADC2->JDR2,ADC1->JDR1) &&
+         combine_phase(raw+1,ADC2->JDR3,1) && combine_phase(raw+2,ADC2->JDR1,2);
+}
+#endif
 static uint32_t timer_us(void)
 {
   uint32_t a,b,low,pending;
@@ -135,6 +231,10 @@ static bool watchdog_ok(const IWDG_HandleTypeDef *w)
 }
 static void stop_sampling(void)
 {
+#ifdef FOCD_MOTION_RECITAL
+  HAL_NVIC_DisableIRQ(DMA1_Channel1_IRQn);
+  if(__HAL_RCC_ADC2_IS_CLK_ENABLED())ADC2->CR2=0;
+#endif
   CLEAR_BIT(ADC1->CR1,ADC_CR1_JEOCIE);
   CLEAR_BIT(ADC1->CR2,ADC_CR2_JEXTTRIG|ADC_CR2_DMA);
   if(bus_dma_claimed)
@@ -243,20 +343,25 @@ static bool read_supply(void)
   motion_supply_report.startup_mv=motion_supply_report.last_mv=mv;
   if(!MotionSupply_Select(mv,&selected))
   {motion_supply_report.fault=1U;return false;}
-  if(installation.bus_min_mv>selected.min_mv)selected.min_mv=(uint16_t)installation.bus_min_mv;
-  if(installation.bus_max_mv<selected.max_mv)selected.max_mv=(uint16_t)installation.bus_max_mv;
+  if(runtime_config.foc.min_bus_mv>selected.min_mv)selected.min_mv=(uint16_t)runtime_config.foc.min_bus_mv;
+  if(runtime_config.foc.max_bus_mv<selected.max_mv)selected.max_mv=(uint16_t)runtime_config.foc.max_bus_mv;
   if(!MotionSupply_Within(&selected,mv))
   {motion_supply_report.fault=1U;return false;}
-  installation.bus_min_mv=runtime_config.foc.min_bus_mv=selected.min_mv;
-  installation.bus_max_mv=runtime_config.foc.max_bus_mv=selected.max_mv;
+  runtime_config.foc.min_bus_mv=selected.min_mv;
+  runtime_config.foc.max_bus_mv=selected.max_mv;
   motion_supply_report.cells=selected.cells;
   motion_supply_report.min_mv=selected.min_mv;motion_supply_report.max_mv=selected.max_mv;
   return motion_board_report.vdda_mv>=3000U && motion_board_report.vdda_mv<=3550U &&
-         motion_board_report.vbat_mv>=installation.bus_min_mv &&
-         motion_board_report.vbat_mv<=installation.bus_max_mv &&
-         motion_board_report.vdda_mv>=installation.vdda_mv*95U/100U &&
-         motion_board_report.vdda_mv<=installation.vdda_mv*105U/100U;
+         motion_board_report.vbat_mv>=runtime_config.foc.min_bus_mv &&
+         motion_board_report.vbat_mv<=runtime_config.foc.max_bus_mv &&
+         motion_board_report.vdda_mv>=runtime_config.adc.vdda_mv*95U/100U &&
+         motion_board_report.vdda_mv<=runtime_config.adc.vdda_mv*105U/100U;
 }
+/* Isolate the duplicate 120-byte commissioning snapshots from the
+ * active upload/interrupt stack, including in the LTO release build. */
+#ifdef FOCD_MOTION_RECITAL
+MOTION_OUTLINE
+#endif
 static bool copy_installation(void)
 {
   MotionCommission a,b;
@@ -266,8 +371,7 @@ static bool copy_installation(void)
   __DMB();
   for(unsigned i=0;i<sizeof b;i++)pb[i]=src[i];
   if(memcmp(&a,&b,sizeof a))return false;
-  installation=a;
-  return MotionCommission_Config(&installation,&runtime_config);
+  return MotionCommission_Config(&a,&runtime_config);
 }
 static void encoderless_defaults(void)
 {
@@ -276,7 +380,6 @@ static void encoderless_defaults(void)
 #endif
   /* Explicit experimental path: limits are design parameters, ADC offsets
    * are measured below. No sensor/electrical-zero commissioning bits are set. */
-  installation=(MotionCommission){.vdda_mv=3300,.bus_min_mv=MOTION_SUPPLY_2S_MIN_MV,.bus_max_mv=MOTION_SUPPLY_ABSOLUTE_MAX_MV};
   runtime_config=(RuntimeConfig){.encoderless=true,
     .adc={3300,FOCD_MOTION_CURRENT_GAIN_MV_A,{2048,2048,2048},1},
     .foc={.pole_pairs=1,.direction=1,.max_delta_count=128,
@@ -287,6 +390,11 @@ static void encoderless_defaults(void)
                (FOCD_MOTION_PHASE_LIMIT_MA-20U<ENCODERLESS_MAX_ALIGN_MA?
                 FOCD_MOTION_PHASE_LIMIT_MA-20U:ENCODERLESS_MAX_ALIGN_MA):100U,
              3000,4096,512,4}};
+#ifdef FOCD_MOTION_RECITAL
+  /* The dedicated recital can exceed 100000 counts over a whole score.
+   * Retain the independent origin-relative tracking trip. */
+  runtime_config.motion.max_position=RECITAL_POSITION_MAX;
+#endif
 }
 static void configure_timers(void)
 {
@@ -345,7 +453,15 @@ static bool configure_sampling(void)
     MOTION_BOARD_SPIN();
   }
   TIM1->RCR=1;TIM1->SR=0;
+#ifdef FOCD_MOTION_RECITAL
+  if(!start_second_adc())return false;
+#endif
   ADC1->CR1=ADC_CR1_SCAN;
+#ifdef FOCD_MOTION_RECITAL
+  /* ADC1 completes in 56 clocks, two clocks after ADC2. */
+  _Static_assert(56U*6U+MINI_FOC_COMPARE_MAX+90U<=MINI_FOC_CC4,"paired ADC window");
+  ADC1->SMPR2=(ADC1->SMPR2&~0xfffU)|73U*ADC_SAMPLETIME_1CYCLE_5|(ADC_SAMPLETIME_71CYCLES_5<<9);
+#else
   /* 3S MOL3: allow the first rank to settle 0.5 us longer. All three
    * sample instants move together, preserving their original spacing.
    * The actual TIM1 count at JEOC sets the shorter preload deadline. */
@@ -355,7 +471,8 @@ static bool configure_sampling(void)
     ADC_SAMPLETIME_13CYCLES_5:sample;
   ADC1->SMPR2=(ADC1->SMPR2&~0xfffU)|first|(sample<<3)|(sample<<6)|
                 (ADC_SAMPLETIME_71CYCLES_5<<9);
-  ADC1->JSQR=(2U<<ADC_JSQR_JL_Pos)|(1U<<ADC_JSQR_JSQ3_Pos)|(2U<<ADC_JSQR_JSQ4_Pos);
+#endif
+  ADC1->JSQR=FIRST_JSQR;
   ADC1->SQR1=0;ADC1->SQR2=0;ADC1->SQR3=3;
   ADC1->CR2=ADC_CR2_ADON|ADC_CR2_TSVREFE|ADC_CR2_EXTSEL|ADC_CR2_EXTTRIG |
               ADC_EXTERNALTRIGINJECCONV_T1_TRGO|ADC_CR2_JEXTTRIG|ADC_CR2_DMA;
@@ -399,6 +516,15 @@ static bool start_stream(MotionBoardState next)
   MOTION_BOARD_TIM_CLEAR(TIM2,TIM_SR_CC1IF);
   TIM2->DIER|=TIM_DIER_CC1IE;
   motion_board_report.state=next;
+#ifdef FOCD_MOTION_RECITAL
+  /* During calibration the capture loop owns DMA. In active operation
+   * complete it below the ADC priority and above the foreground mixer. */
+  if(next==MOTION_BOARD_ACTIVE) {
+    HAL_NVIC_ClearPendingIRQ(DMA1_Channel1_IRQn);
+    HAL_NVIC_SetPriority(DMA1_Channel1_IRQn,2,0);
+    HAL_NVIC_EnableIRQ(DMA1_Channel1_IRQn);
+  }
+#endif
   ADC1->CR1|=ADC_CR1_JEOCIE;
   TIM1->CR1|=TIM_CR1_CEN;
   return motion_board_report.state==next && (GPIOA->IDR&DRV_FAULT_Pin);
@@ -444,6 +570,13 @@ static MOTION_OUTLINE bool validate_operating_calibration(uint16_t candidate_zer
 static MOTION_OUTLINE bool neutral_sample_safe(const uint16_t raw[3])
 {
   uint16_t counts[4]={raw[0],raw[1],raw[2],(uint16_t)motion_board_report.vbat_raw};
+#ifdef FOCD_MOTION_RECITAL
+  /* Use the same estimator as playback, with the independent high-Z
+   * offsets. The operating-zero fit still receives unmodified ADC1 data. */
+  if(!combine_u(counts,ADC2->JDR2,ADC1->JDR1) ||
+     !combine_phase(counts+1,ADC2->JDR3,1) ||
+     !combine_phase(counts+2,ADC2->JDR1,2))return false;
+#endif
   MiniAdcSample sample;
   if(MiniAdc_ConvertPrepared(&neutral_adc,counts,&sample)!=MINI_ADC_OK)return false;
   const int32_t residual=sample.ma[0]+sample.ma[1]+sample.ma[2];
@@ -504,10 +637,15 @@ static bool sampling_health(uint32_t state)
      TIM1->CCR4!=MINI_FOC_CC4 || TIM3->PSC || TIM3->ARR!=65535U ||
      !(TIM3->CR1&TIM_CR1_CEN) || TIM2->PSC!=71U || TIM2->ARR!=65535U ||
      !(TIM2->CR1&TIM_CR1_CEN) || !(TIM2->DIER&TIM_DIER_CC1IE) ||
+#ifdef FOCD_MOTION_RECITAL
+     !__HAL_RCC_ADC2_IS_CLK_ENABLED() || ADC2->JSQR!=SECOND_JSQR ||
+     (ADC2->CR2&(ADC_CR2_ADON|ADC_CR2_JEXTSEL|ADC_CR2_JEXTTRIG))!=
+        (ADC_CR2_ADON|ADC_EXTERNALTRIGINJECCONV_T1_TRGO|ADC_CR2_JEXTTRIG) ||
+#endif
      !(ADC1->CR1&ADC_CR1_JEOCIE) || !(ADC1->CR2&ADC_CR2_JEXTTRIG) ||
      !(ADC1->CR2&ADC_CR2_DMA) || !__HAL_RCC_DMA1_IS_CLK_ENABLED() ||
      (ADC1->CR2&ADC_CR2_JEXTSEL)!=ADC_EXTERNALTRIGINJECCONV_T1_TRGO ||
-     ADC1->JSQR!=((2U<<ADC_JSQR_JL_Pos)|(1U<<ADC_JSQR_JSQ3_Pos)|(2U<<ADC_JSQR_JSQ4_Pos)) ||
+     ADC1->JSQR!=FIRST_JSQR ||
      (GPIOA->ODR&DRV_OFF_Pin) || (GPIOA->IDR&DRV_OFF_Pin) ||
      !(GPIOA->IDR&DRV_FAULT_Pin))return false;
   if(state==MOTION_BOARD_ZERO_CAPTURE && neutral_phase && neutral_armed)
@@ -541,13 +679,27 @@ void MotionBoard_Init(void)
   motion_board_report=(MotionBoardReport){.version=1,.state=MOTION_BOARD_IDLE};
 }
 bool MotionBoard_OwnsControl(void){return owns_control;}
+#ifdef FOCD_MOTION_RECITAL
+/* Keep commissioning locals off the active score-upload stack. */
+static MOTION_OUTLINE void supervise_board(IWDG_HandleTypeDef *watchdog,uint32_t now_ms);
+MOTION_OUTLINE
+#endif
 void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
 {
   /* DMA ownership/provenance is low-rate work. ADC still rejects transfer
    * errors and bus age every 50 us; publication below is one atomic commit. */
+#ifndef FOCD_MOTION_RECITAL
   if(interleaved_control() && motion_board_report.state==MOTION_BOARD_ACTIVE && bus_pending)
     service_bus_dma();
+#endif
   MotionEndpoint_Publish(); /* One bounded telemetry group, never in ADC IRQ. */
+#ifdef FOCD_MOTION_RECITAL
+  if(motion_board_report.state==MOTION_BOARD_ACTIVE)MotionEndpoint_Refill();
+  supervise_board(watchdog,now_ms);
+}
+static void supervise_board(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
+{
+#endif
   /* Main progress is a main-owned heartbeat, independent of whether a
    * multi-register supervision read was preempted by a healthy ADC frame. */
   if(guard_initialized && !guard_fatal)last_main_us=timer_us();
@@ -614,6 +766,9 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
     motion_driver_setup.spi_result=spi;
     motion_board_report.spi_result=spi;
     if(spi!=MINI_SPI_OK || motion_board_report.state==MOTION_BOARD_FAULT){set_fault(5);return;}
+#ifdef FOCD_MOTION_RECITAL
+    memset(second_sum,0,sizeof second_sum);
+#endif
     zero_count=0;neutral_phase=neutral_armed=false;
     if(!start_stream(MOTION_BOARD_ZERO_CAPTURE))
     {set_fault_point(6U,MOTION_BOARD_FAULT_POINT_START_STREAM);return;}
@@ -665,6 +820,9 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
       runtime_config.adc.vdda_mv=(uint16_t)motion_board_report.vdda_mv;
       if(MiniAdc_Prepare(&runtime_config.adc,&neutral_adc)!=MINI_ADC_OK)
       {motion_zero_report.result=SYNC_BIAS;set_fault(8);return;}
+#ifdef FOCD_MOTION_RECITAL
+      if(!prepare_pair(runtime_config.adc.zero)){set_fault(8);return;}
+#endif
       neutral_phase=true;neutral_armed=false;zero_count=0U;
       neutral_actuator=MotionPwm_Bind(true);
       if(!start_stream(MOTION_BOARD_ZERO_CAPTURE))
@@ -675,6 +833,9 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
     if(!neutral_capture_requested || !validate_operating_calibration(candidate_zero)){set_fault(8);return;}
     if(operating_prepare && !approve_operating_zero(candidate_zero))
     {motion_zero_report.result=SYNC_BIAS;set_fault(8);return;}
+#ifdef FOCD_MOTION_RECITAL
+    if(operating_prepare && !prepare_pair(candidate_zero)){set_fault(8);return;}
+#endif
     motion_zero_report.phase=3U;motion_zero_report.result=SYNC_PASS;
     if(operating_prepare)
     {
@@ -719,6 +880,11 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
   uint32_t frames,last;
   do {frames=motion_board_report.frames;last=motion_board_report.last_frame_us;}
   while(frames!=motion_board_report.frames);
+#ifdef FOCD_MOTION_RECITAL
+  /* The caller's tick predates packet validation and mixing, possibly by
+   * several IRQs. Sample both independent clocks at the guard itself. */
+  now_ms=HAL_GetTick();
+#endif
   const uint32_t now=timer_us();
   MotionGuardDecision decision=MotionGuard_Poll(&guard,now,now_ms,frames,last,enabled,
                                                healthy,watchdog_valid,!enabled && isolated());
@@ -783,6 +949,14 @@ static MOTION_OUTLINE void service_bus_dma(void)
     bus_pending=false;
   }
 }
+#ifdef FOCD_MOTION_RECITAL
+void DMA1_Channel1_IRQHandler(void)
+{
+  if(motion_board_report.state==MOTION_BOARD_ACTIVE && bus_pending)
+    service_bus_dma();
+  else MOTION_BOARD_DMA_CLEAR(DMA_BUS_FLAGS);
+}
+#endif
 static MOTION_OUTLINE void start_bus_dma(uint32_t now)
 {
   /* Clearing EOC discards any earlier conversion status. DMA TC below is the
@@ -897,9 +1071,19 @@ MOTION_FASTCODE void MotionBoard_AdcIRQ(void)
    * before this phase read previously deducted that latency twice. */
   const uint32_t phase=TIM1->CNT;
   const bool down=(TIM1->CR1&TIM_CR1_DIR)!=0,update=(TIM1->SR&TIM_SR_UIF)!=0;
+#ifdef FOCD_MOTION_RECITAL
+  uint16_t raw[3]={(uint16_t)ADC1->JDR4,(uint16_t)ADC1->JDR2,(uint16_t)ADC1->JDR3};
+#else
   const uint16_t raw[3]={(uint16_t)ADC1->JDR1,(uint16_t)ADC1->JDR2,(uint16_t)ADC1->JDR3};
+#endif
   const uint32_t state=motion_board_report.state;
-  if(interleaved_control() && (TIM2->SR&TIM_SR_UIF))
+  if(interleaved_control() && (TIM2->SR&TIM_SR_UIF)
+#ifdef FOCD_MOTION_RECITAL
+     /* timer_us accounts for a pending wrap. Commit the carry in slot 12
+      * within 1 ms, away from the phase update and saturated FOC slots. */
+     && (state!=MOTION_BOARD_ACTIVE || active_seq%20U==12U)
+#endif
+    )
   {
     const uint32_t mask=__get_PRIMASK();__disable_irq();
     if(TIM2->SR&TIM_SR_UIF)
@@ -918,6 +1102,9 @@ MOTION_FASTCODE void MotionBoard_AdcIRQ(void)
    * frame compare, but overflow extension no longer interrupts FOC with it. */
   if(interleaved_control() && now-last_main_us>=200000U)
   {set_fault(21);return;}
+#ifdef FOCD_MOTION_RECITAL
+  if(!read_pair(raw)){set_fault(17U);return;}
+#endif
   if(state==MOTION_BOARD_ZERO_CAPTURE && neutral_stop_requested())return;
   const bool previous=cadence.seen;
   const uint32_t previous_capture=last_capture_us,previous_entry=cadence.last_entry;

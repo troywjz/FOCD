@@ -43,7 +43,7 @@ def tool_paths(host_gcc):
     return env, native
 
 
-def verify_ram_layout(section_text, symbol_text):
+def verify_ram_layout(section_text, symbol_text, *, recital=False):
     """Check that startup's one contiguous data copy includes SRAM code."""
     sections = {}
     for row in section_text.splitlines():
@@ -70,7 +70,7 @@ def verify_ram_layout(section_text, symbol_text):
         raise ValueError("SRAM layout exceeds the 20 KiB device or minimum heap/stack reserve")
     for name in ("TIM2_IRQHandler", "MotionBoard_AdcIRQ", "MotionEndpoint_Step",
                  "MotionRuntime_Step", "MotionPwm_SampleBeginAt", "MotionPwm_SetDeadline",
-                 "Encoderless_RotateStep", "pwm_arm", "pwm_apply",
+                 *(("Encoderless_RotateStep",) if not recital else ()), "pwm_arm", "pwm_apply",
                  "calculate", "MiniFoc_SinQ15", "MiniSpi_StreamRead"):
         address = symbols.get(name, 0)
         if not ram_vma <= address < ram_vma + ram_size:

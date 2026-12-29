@@ -159,6 +159,25 @@ MOTION_FASTCODE MiniSpiResult MiniSpi_StreamRead(uint8_t rx[3])
   __DSB();
   if (!pins_match(DRV_CS_Pin)) stream_error = MINI_SPI_SELECT;
   unsigned budget = 160;
+#ifdef FOCD_MOTION_RECITAL
+  /* Pipeline the three bytes at the same 9 MHz. Never queue the third
+   * until the first has been drained. All waits share the same bound. */
+  if(stream_error==MINI_SPI_OK) {
+    if(!(SPI1->SR&SPI_SR_TXE))stream_error=MINI_SPI_IO;
+    else SPI1->DR=0xffU;
+  }
+  for(unsigned j=0;j<3 && stream_error==MINI_SPI_OK;j++)
+  {
+    if(j<2) {
+      while(!(SPI1->SR&SPI_SR_TXE) && --budget){}
+      if(!budget){stream_error=MINI_SPI_TIMEOUT;break;}
+      SPI1->DR=0xffU;
+    }
+    while(!(SPI1->SR&SPI_SR_RXNE) && --budget){}
+    if(!budget){stream_error=MINI_SPI_TIMEOUT;break;}
+    rx[j]=(uint8_t)SPI1->DR;
+  }
+#else
   for (unsigned j = 0; j < 3 && stream_error == MINI_SPI_OK; ++j)
   {
     if (!(SPI1->SR & SPI_SR_TXE)) { stream_error = MINI_SPI_IO; break; }
@@ -167,6 +186,7 @@ MOTION_FASTCODE MiniSpiResult MiniSpi_StreamRead(uint8_t rx[3])
     if (!budget) { stream_error = MINI_SPI_TIMEOUT; break; }
     rx[j] = (uint8_t)SPI1->DR;
   }
+#endif
   if (stream_error == MINI_SPI_OK)
   {
     while ((SPI1->SR & SPI_SR_BSY) && --budget) {}

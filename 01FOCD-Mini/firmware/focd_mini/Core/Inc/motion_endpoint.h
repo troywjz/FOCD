@@ -44,4 +44,7 @@ void MotionEndpoint_Step(const RuntimeInput *input);
 void MotionEndpoint_Stop(void);
 /* Main-loop only: export at most one stable snapshot group per invocation. */
 void MotionEndpoint_Publish(void);
+#ifdef FOCD_MOTION_RECITAL
+void MotionEndpoint_Refill(void);
+#endif
 #endif

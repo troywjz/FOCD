@@ -17,7 +17,7 @@
 MOTION_SWDEXPORT volatile MotionMusicUpload motion_music_upload;
 MOTION_SWDEXPORT volatile MotionMusicReport motion_music_report;
 
-uint32_t MotionMusic_Check(const MotionMusicUpload *p)
+MOTION_OUTLINE uint32_t MotionMusic_Check(const MotionMusicUpload *p)
 {
   if (!p) return 0U;
   const uint32_t words[24]={p->session,p->seq,p->op,p->first,p->count,p->total,
@@ -135,6 +135,16 @@ static MOTION_OUTLINE bool apply_packet(MotionMusic *m,const MotionMusicUpload *
   const uint32_t base=m->queue.loaded;
   for(uint32_t i=0;i<p->count;i++) {
     MotionMusicEventWord w=p->events[i];
+#ifdef FOCD_MOTION_RECITAL
+    /* Keep the host ABI in 50 us ticks. Quantize both ends to the same
+     * 100 us grid, so adjacent events stay adjacent. Double DDS phase. */
+    uint32_t end=(w.start_tick+w.duration_ticks+1U)/2U;
+    w.start_tick=(w.start_tick+1U)/2U;
+    w.duration_ticks=end-w.start_tick;
+    if(w.freq_mhz>=MINI_FOC_HZ*250U || w.duration_ticks<2U)
+      return fail_epoch(m,MOTION_MUSIC_FAULT_EVENT,epoch);
+    w.freq_mhz*=2U;
+#endif
     m->queue.slots[(base+i)%MINI_QUEUE_CAPACITY]=
       (MiniEvent){w.start_tick,w.duration_ticks,w.freq_mhz,(uint8_t)w.velocity};
     m->queue.phase_steps[(base+i)%MINI_QUEUE_CAPACITY]=MiniTone_PhaseStep(w.freq_mhz);
@@ -168,7 +178,7 @@ MOTION_OUTLINE bool MotionMusic_Poll(MotionMusic *m,volatile MotionMusicUpload *
   return apply_packet(m,&p,idle,epoch);
 }
 
-bool MotionMusic_Start(MotionMusic *m,uint32_t session,uint16_t peak_ma)
+MOTION_OUTLINE bool MotionMusic_Start(MotionMusic *m,uint32_t session,uint16_t peak_ma)
 {
   CPU_TIME_START(start_time);
   if (!m || m->state!=MOTION_MUSIC_BUFFERING || session!=m->session ||
@@ -176,12 +186,88 @@ bool MotionMusic_Start(MotionMusic *m,uint32_t session,uint16_t peak_ma)
   MiniScoreState s=MiniScore_StartQueue(&m->score,&m->queue,peak_ma);
   if (s!=SCORE_PLAYING) { (void)fail(m,MOTION_MUSIC_FAULT_SCORE); return false; }
   m->peak_ma=peak_ma; m->tick=0U; m->tail_ticks=0U;
+#ifdef FOCD_MOTION_RECITAL
+  m->rendered=m->played=0;
+  m->audio_ma=0;
+  m->score.end_tick=(m->end_tick+1U)/2U;
+#endif
   m->state=MOTION_MUSIC_PLAYING;
   CPU_TIME_END(1,start_time);
   return true;
 }
 
-#if defined(FOCD_MOTION_CONTROL_DIVIDER) && FOCD_MOTION_CONTROL_DIVIDER == 2
+#ifdef FOCD_MOTION_RECITAL
+/* A group may end at, but never cross, the next attack. The scalar
+ * scheduler owns attack allocation, starvation, overlap and the last tick.
+ * Sustained voices use the identical DDS with phase kept in a register. */
+enum { MIX_GROUP=8 };
+static bool render_group(MotionMusic *m,uint32_t w,uint32_t epoch)
+{
+  MiniScore *s=&m->score;
+  if(s->state!=SCORE_PLAYING || s->queue!=&m->queue || m->queue.invalid ||
+     s->tick+MIX_GROUP>=s->end_tick)return false;
+  if(s->next<s->count) {
+    if(s->next>=m->queue.loaded)return false;
+    MotionDataBarrier();
+    if(m->queue.slots[s->next%MINI_QUEUE_CAPACITY].start_tick<s->tick+MIX_GROUP)return false;
+  }
+  int32_t mix[MIX_GROUP]={0};
+  for(unsigned v=0;v<MINI_VOICES;v++){
+    MiniTone *voice=&s->voices[v];
+    if(!voice->active)continue;
+    if(voice->sample_index>=voice->envelope_samples &&
+       voice->sample_index+MIX_GROUP+voice->envelope_samples<=voice->sample_count){
+      uint32_t phase=voice->phase;
+      for(unsigned i=0;i<MIX_GROUP;i++,phase+=voice->phase_step)
+        mix[i]+=MiniFoc_SinQ15((uint16_t)(phase>>16))*voice->peak_ma/32767;
+      voice->phase=phase;
+      voice->sample_index+=MIX_GROUP;
+    } else {
+      for(unsigned i=0;i<MIX_GROUP && voice->active;i++)mix[i]+=MiniTone_Next(voice);
+    }
+  }
+  if(m->cancel_epoch!=epoch)return true;
+  for(unsigned i=0;i<MIX_GROUP;i++){
+    int32_t value=mix[i];
+    if(value>m->peak_ma || value<-(int32_t)m->peak_ma){
+      (void)fail_epoch(m,MOTION_MUSIC_FAULT_SCORE,epoch);
+      return true;
+    }
+    if(m->rotating)value=Recital_Level(value,m->budget,m->peak_ma);
+    m->samples[(w/2U+i)%sizeof m->samples]=(int8_t)value;
+  }
+  s->tick+=MIX_GROUP;
+  MotionDataBarrier();
+  if(m->cancel_epoch==epoch)m->rendered=w+2U*MIX_GROUP;
+  return true;
+}
+/* Main owns the mixer. Never render in the ADC IRQ. A stop invalidates
+ * pending work without clearing a voice that main might still be using. */
+void MotionMusic_Render(MotionMusic *m)
+{
+  const uint32_t epoch=m->cancel_epoch;
+  for(unsigned n=0;n<2U*MIX_GROUP && m->state==MOTION_MUSIC_PLAYING;n++)
+  {
+    const uint32_t w=m->rendered;
+    if(w>=m->end_tick || w-m->played>2U*sizeof m->samples-2U)return;
+    if(n<=MIX_GROUP && w-m->played<=2U*(sizeof m->samples-MIX_GROUP) &&
+       render_group(m,w,epoch)){
+      n+=MIX_GROUP-1U;
+      continue;
+    }
+    const int32_t value=MiniScore_Next(&m->score);
+    if(m->cancel_epoch!=epoch)return;
+    if(m->score.state!=(w+2U>=m->end_tick?SCORE_DONE:SCORE_PLAYING) ||
+       value>m->peak_ma || value<-(int32_t)m->peak_ma)
+    { (void)fail_epoch(m,MOTION_MUSIC_FAULT_SCORE,epoch);return; }
+    int32_t sample=m->rotating?Recital_Level(value,m->budget,m->peak_ma):value;
+    m->samples[(w/2U)%sizeof m->samples]=(int8_t)sample;
+    MotionDataBarrier();
+    m->rendered=w+2U;
+  }
+}
+MOTION_OUTLINE
+#elif defined(FOCD_MOTION_CONTROL_DIVIDER) && FOCD_MOTION_CONTROL_DIVIDER == 2
 /* The interleaved motion build rejects music modes before this call. */
 MOTION_OUTLINE
 #else
@@ -191,10 +277,27 @@ int32_t MotionMusic_Next(MotionMusic *m)
 {
   if (!m) return 0;
   if (m->state==MOTION_MUSIC_DONE) {
+#ifdef FOCD_MOTION_RECITAL
+    m->tail_ticks=m->tail_ticks>2U?m->tail_ticks-2U:0U;
+#else
     if (m->tail_ticks) --m->tail_ticks;
+#endif
     return 0;
   }
   if (m->state!=MOTION_MUSIC_PLAYING) return 0;
+#ifdef FOCD_MOTION_RECITAL
+  uint32_t pos=m->played;
+  if(pos==m->rendered)
+  {
+    m->fault=MOTION_MUSIC_FAULT_SCORE;m->state=MOTION_MUSIC_FAULT;return 0;
+  }
+  MotionDataBarrier();
+  int32_t ref=m->samples[(pos/2U)%sizeof m->samples];
+  /* Consume one complete 100 us sample on the SSI slot. The control
+   * frame uses the cached sample. Preserve an odd final 50 us tick. */
+  m->tick=m->played=pos+2U>m->end_tick?m->end_tick:pos+2U;
+  if(m->tick==m->end_tick) {
+#else
   int32_t ref=MiniScore_Next(&m->score);
   m->tick=m->score.tick;
   if (m->score.state==SCORE_INVALID || m->score.state==SCORE_STARVED ||
@@ -202,6 +305,7 @@ int32_t MotionMusic_Next(MotionMusic *m)
     (void)fail(m,MOTION_MUSIC_FAULT_SCORE); return 0;
   }
   if (m->score.state==SCORE_DONE) {
+#endif
     m->state=MOTION_MUSIC_DONE; m->tail_ticks=MOTION_MUSIC_TAIL_TICKS;
     return 0;
   }
@@ -212,7 +316,9 @@ void MotionMusic_Stop(MotionMusic *m)
 {
   if (!m) return;
   ++m->cancel_epoch;
+#ifndef FOCD_MOTION_RECITAL
   MiniScore_Stop(&m->score);
+#endif
   if(m->fault || m->state==MOTION_MUSIC_FAULT)return;
   m->state=MOTION_MUSIC_STOPPED; m->peak_ma=0U; m->tail_ticks=0U;
 }

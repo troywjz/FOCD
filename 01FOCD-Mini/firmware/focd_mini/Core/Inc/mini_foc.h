@@ -50,7 +50,10 @@ typedef struct {
    * for ranges where minimum bus voltage cannot cover max_voltage_mv. */
   uint16_t pwm_top;
   bool fixed_voltage_limit;
-  int16_t sine_q15, cosine_q15; /* Exact last_phase transform, valid only while started. */
+  int16_t sine_q15, cosine_q15; /* Valid only while started. */
+#ifdef FOCD_MOTION_RECITAL
+  uint16_t transform_phase; /* Prefetch does not change the admitted last_phase. */
+#endif
 } MiniFoc;
 
 typedef struct {
@@ -61,6 +64,9 @@ typedef struct {
   bool adc_checked;          /* Runtime alone sets after its per-frame current/bus gates. */
   int32_t id_ref_ma, iq_ref_ma;
   int32_t vd_ff_mv;           /* Optional, 0 unless a timed reference is known */
+#ifdef FOCD_MOTION_RECITAL
+  int8_t vq_ff_mv;            /* Stationary audio projected onto the q axis. */
+#endif
 } MiniFocInput;
 
 typedef struct {

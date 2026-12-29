@@ -8,7 +8,7 @@ int main(int argc,char **argv)
   MotionUpload p;
   int valid=fread(&p,1,sizeof(p),f)==sizeof(p) && fgetc(f)==EOF;
   fclose(f);
-  if(!valid || p.commit || !p.session || p.mode<MOT_CURRENT || p.mode>MOT_VOLTAGE_OPENLOOP ||
+  if(!valid || p.commit || !p.session || p.mode<MOT_CURRENT || p.mode>MOT_ROTATING_MUSIC ||
       p.check!=MotionMailbox_Check(&p))return 1;
   printf("%lu %lu %lu %ld %lu\n",(unsigned long)p.session,(unsigned long)p.seq,
          (unsigned long)p.mode,(long)p.target,(unsigned long)p.duration_ms);

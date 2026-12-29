@@ -49,6 +49,11 @@ set(motion_core ../../Core/Src/motion_supply.c ../../Core/Src/motion_runtime.c .
     ../../Core/Src/motion_music.c ../../Core/Src/mini_score.c ../../Core/Src/mini_tone.c ../../Core/Src/encoderless.c)
 mini_host_test(encoderless_runtime ${motion_core} rl_plant.c)
 mini_host_test(sensored_tracking ${motion_core})
+mini_host_test(stator_recital ${motion_core} rl_plant.c)
+if(NOT MSVC)
+    target_link_libraries(test_stator_recital PRIVATE m)
+endif()
+target_compile_definitions(test_stator_recital PRIVATE FOCD_MOTION_RECITAL=1 FOCD_MOTION_CONTROL_DIVIDER=2)
 mini_host_test(motion_supply ../../Core/Src/motion_supply.c)
 mini_host_test(multivoltage_control ../../Core/Src/mini_foc.c ../../Core/Src/mini_adc.c ../../Core/Src/motor_motion.c rl_plant.c)
 if(NOT MSVC)
@@ -86,6 +91,9 @@ target_compile_definitions(test_motion_board PRIVATE FOCD_MOTION=1 FOCD_MOTION_A
 mini_host_test(motion_supply_split ../../Core/Src/motion_endpoint.c ../../Core/Src/motion_commission.c
     ../../Core/Src/motion_cadence.c ../../Core/Src/motion_guard.c ../../Core/Src/current_stats.c ${motion_core})
 target_compile_definitions(test_motion_supply_split PRIVATE FOCD_MOTION=1 FOCD_MOTION_ADC_TRACE=1 FOCD_MOTION_CONTROL_DIVIDER=2)
+mini_host_test(recital_sampling ../../Core/Src/motion_endpoint.c ../../Core/Src/motion_commission.c
+    ../../Core/Src/motion_cadence.c ../../Core/Src/motion_guard.c ../../Core/Src/current_stats.c ${motion_core})
+target_compile_definitions(test_recital_sampling PRIVATE FOCD_MOTION=1 FOCD_MOTION_CONTROL_DIVIDER=2 FOCD_MOTION_RECITAL=1)
 mini_host_test(runtime_motion ${motion_core} rl_plant.c)
 mini_host_test(music_runtime ${motion_core} rl_plant.c)
 if(NOT MSVC)
