@@ -114,7 +114,8 @@ class FakeMotion:
                                         tick=min(self.transport.music["end_tick"], consumed * 10))
             if on_report:
                 on_report(dict(self.words))
-        self.transport.music.update(state=3, consumed=total, loaded=total)
+        self.transport.music.update(state=3, consumed=total, loaded=total,
+                                    tick=self.transport.music["end_tick"])
         self.words["mode"] = 0
         return dict(self.words)
 
@@ -164,7 +165,7 @@ class MotionMusicHostTests(unittest.TestCase):
         self.assertEqual(result["mode"], 0)
         self.assertEqual([struct.unpack_from("<I", packet, 16)[0]
                           for packet in transport.committed],
-                         [0, 0, 4, 8, 12, 16, 17, 18, 19, 20, 21, 22])
+                         [0, 0, 4, 8, 12, 16, 20])
         self.assertEqual(sum(struct.unpack_from("<I", p, 5 * 4)[0]
                              for p in transport.committed[1:]), 23)
         self.assertEqual(transport.music["consumed"], 23)

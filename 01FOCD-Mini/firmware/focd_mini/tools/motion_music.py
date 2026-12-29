@@ -149,7 +149,7 @@ class MotionMusicClient:
         if not getattr(transport, "verified", False):
             raise MusicError("verified transport is required")
         self.active = False
-        if mode_name not in ('music','stator_music'):raise MusicError('invalid music frame')
+        if mode_name not in ('music','stator_music','rotating_music'):raise MusicError('invalid music frame')
         self.mode_name=mode_name
         self.mode_id=motion_command.MODES[mode_name]
         self._music_state = None
@@ -164,8 +164,9 @@ class MotionMusicClient:
         self._heartbeat()
         return result
 
-    def _read_report(self) -> tuple[dict, dict]:
-        motion = self._io(self.motion.report)
+    def _read_report(self, motion=None) -> tuple[dict, dict]:
+        if motion is None:
+            motion = self._io(self.motion.report)
         raw = self._io(self.transport.read, self.layout["music_report"], REPORT_BYTES)
         music = unpack_music_report(raw)
         if music["generation"] != motion["snapshot_seq"]:
@@ -189,6 +190,8 @@ class MotionMusicClient:
         deadline = self.clock() + 0.5
         for _ in range(100):
             _, report = self._read_report()
+            if report["state"] == STOPPED:
+                raise MusicError("board stopped during score upload, inspect the final board report")
             seq = struct.unpack_from("<I", packet, 8)[0]
             session=struct.unpack_from('<I',packet,4)[0]
             if report["seq"] == seq and report['session']==session and report["loaded"] == expected_loaded:
@@ -231,7 +234,7 @@ class MotionMusicClient:
             motion, music = self._read_report()
             if motion["mode"] or motion["motion_fault"] or motion["runtime_fault"]:
                 raise MusicError("motion target must be idle and fault-free")
-            required=4 if self.mode_name=='stator_music' else CAP_REAL
+            required=CAP_REAL if self.mode_name=='music' else 4
             if not (motion["capabilities"] & required):
                 raise MusicError("target lacks real-output capability")
             if motion["session"] and music["session"] and motion["session"] != music["session"]:
@@ -253,14 +256,32 @@ class MotionMusicClient:
             metadata["next_seq"] = (init_seq + 1) & 0xFFFFFFFF
             # Prefill the queue before START; it must never begin empty.
             while music["loaded"] < min(16, metadata["total"]):
+                if cancelled is not None and cancelled():
+                    self.motion.stop()
+                    return self.motion.report()
                 music = self._push(events, metadata, music)
+            if self.mode_name=='rotating_music':
+                # Wait in Hi-Z for the rotor to settle after the phase probe.
+                # Firmware independently rechecks the live speed at admission.
+                stable=0
+                for _ in range(20):
+                    if cancelled is not None and cancelled():
+                        self.motion.stop()
+                        return self.motion.report()
+                    sample=self.motion.report()
+                    if sample["mode"] or sample["motion_fault"] or sample["runtime_fault"]:
+                        raise MusicError("fault or competing run before rotation")
+                    stable=stable+1 if abs(sample["speed"])<=128 else 0
+                    if stable>=3:break
+                    self.sleep(.025)
+                else:raise MusicError("encoder speed did not settle before rotation")
             command_seq = ((motion["seq"] + 1) & 0xFFFFFFFF) if motion["accepted"] else 1
             self.active = True
             cancel_seen = False
 
             def check_cancelled():
                 nonlocal cancel_seen
-                cancel_seen = cancelled is not None and bool(cancelled())
+                cancel_seen = cancel_seen or (cancelled is not None and bool(cancelled()))
                 return cancel_seen
 
             def pump(report):
@@ -269,13 +290,21 @@ class MotionMusicClient:
                     if on_report is not None:
                         on_report(report, music)
                     return
-                motion_now, current = self._read_report()
-                if current["state"] in (PLAYING, 1) and current["loaded"] < current["total"]:
+                if check_cancelled():
+                    return
+                # The motion callback already holds an acknowledged snapshot.
+                # Music belongs to that same generation until the next request.
+                motion_now, current = self._read_report(report)
+                if check_cancelled():
+                    return
+                free=current["capacity"]-(current["loaded"]-current["consumed"])
+                remaining=current["total"]-current["loaded"]
+                if current["state"] in (PLAYING, 1) and remaining and free>=min(remaining,MAX_BATCH):
                     music = self._push(events, metadata, current)
                 else:
                     music = current
                 if on_report is not None:
-                    on_report(motion_now, music)
+                    on_report(motion_now, current)
 
             execute_started = True
             result = self.motion.execute(self.mode_name, peak_ma, compiled["duration_ms"],
@@ -289,7 +318,8 @@ class MotionMusicClient:
                 return final_motion
             self.active = False
             final_motion, final_music = self._read_report()
-            if final_music["state"] != DONE or final_music["consumed"] != final_music["total"]:
+            if (final_music["state"] != DONE or final_music["consumed"] != final_music["total"]
+                    or final_music["tick"] != final_music["end_tick"] or final_music["reserved"]):
                 raise MusicError("motion stopped before every queued event was consumed")
             if on_report is not None:
                 on_report(final_motion,final_music)
