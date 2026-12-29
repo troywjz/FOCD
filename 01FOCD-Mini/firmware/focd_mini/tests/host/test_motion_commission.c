@@ -35,9 +35,13 @@ int main(void)
     if(i==3)p.outer.max_current=121;
     if(i==4)p.pole_pairs=0;
     if(i==5)p.zero_v=4095;
-    if(i==6)p.bus_max_mv=8401;
+    if(i==6)p.bus_max_mv=13001;
     assert(!MotionCommission_Config(&p,&out) && !out.calibration_valid);
   }
   assert(!MotionCommission_Config(0,&out));
+  p=fixture();p.bus_max_mv=13000;
+  assert(MotionCommission_Config(&p,&out)&&out.foc.max_bus_mv==13000);
+  p.bus_min_mv=10350;p.bus_max_mv=12800;
+  assert(MotionCommission_Config(&p,&out)&&out.foc.min_bus_mv==10350);
   assert(!MotionCommission_Config(&p,0));
 }

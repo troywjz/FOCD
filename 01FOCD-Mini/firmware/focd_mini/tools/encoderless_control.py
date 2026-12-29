@@ -106,8 +106,13 @@ class EncoderlessClient:
         matrix = list(struct.unpack("<18i", matrix_raw))
         if enc["generation"] != motion.get("snapshot_seq"):
             raise EncoderlessError("motion and encoderless snapshot generations differ")
-        return {"motion": motion, "encoderless": enc, "matrix": matrix,
+        result={"motion": motion, "encoderless": enc, "matrix": matrix,
                 "mechanical_feedback": False, "peak_ma_source": "probe"}
+        if 'supply_report' in self.layout:
+            words=struct.unpack('<8I',self.transport.read(self.layout['supply_report'],32))
+            if words[0]!=1 or words[1] not in (0,2,3):raise EncoderlessError('invalid supply report')
+            result['supply']=dict(zip(('abi','cells','startup_mv','min_mv','max_mv','last_mv','fault','reserved'),words))
+        return result
 
     def prepare(self, timeout=2.0) -> dict:
         return self._prepare(MOL1,timeout)

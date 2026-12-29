@@ -41,6 +41,14 @@ def good_profile():
 
 
 class MotionProfileTests(unittest.TestCase):
+    def test_shared_supply_windows(self):
+        from motion_supply import classify_supply,profile_range_allowed
+        for value,cells in ((3300,None),(6899,None),(6900,2),(8500,2),(8501,None),
+                            (10349,None),(10350,3),(12600,3),(12800,3),(12801,None),(13001,None)):
+            self.assertEqual(classify_supply(value),cells)
+        self.assertTrue(profile_range_allowed(6900,13000))
+        self.assertFalse(profile_range_allowed(6900,13001))
+        self.assertFalse(profile_range_allowed(7000,7000))
     def test_supported_gain_values(self):
         for gain in (150, 300, 600, 1200):
             p = good_profile()
@@ -125,6 +133,7 @@ class MotionProfileTests(unittest.TestCase):
             path=Path(tmp)/"profile.bin"
             for direction in (1,2):
                 profile=good_profile();profile["encoder_direction"]=direction
+                profile['bus_min_mv']=6900;profile['bus_max_mv']=13000
                 payload=motion_profile.pack_profile(profile);path.write_bytes(payload)
                 result=subprocess.run([str(CHECKER),str(path)],capture_output=True,text=True)
                 self.assertEqual(result.returncode,0,result.stderr)

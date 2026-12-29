@@ -24,10 +24,10 @@
             }
         },
         {
-            "name": "MotionBaseline",
+            "name": "MotionAdaptive",
             "inherits": "default",
-            "displayName": "Validated continuous rotation baseline",
-            "binaryDir": "${sourceDir}/build/motion_baseline",
+            "displayName": "Unified 2S/3S motion candidate",
+            "binaryDir": "${sourceDir}/build/motion_adaptive",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
                 "FOCD_MOTION": "ON",
@@ -69,8 +69,8 @@
             "configurePreset": "Release"
         },
         {
-            "name": "MotionBaseline",
-            "configurePreset": "MotionBaseline"
+            "name": "MotionAdaptive",
+            "configurePreset": "MotionAdaptive"
         }
     ]
 }

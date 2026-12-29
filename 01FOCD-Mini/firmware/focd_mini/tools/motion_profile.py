@@ -9,6 +9,9 @@ import struct
 import sys
 from pathlib import Path
 from typing import Any
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from motion_supply import profile_range_allowed
 
 
 TOP_FIELDS = (
@@ -89,9 +92,8 @@ def pack_profile(profile: Any) -> bytes:
     require(top["electrical_zero"] < 16384, "electrical_zero must be below 16384")
     for name in ("encoder_direction", "current_direction"):
         require(top[name] in (1, 2), f"{name} must be 1 or 2")
-    require(top["bus_min_mv"] >= 6900, "bus_min_mv must be at least 6900")
-    require(top["bus_max_mv"] <= 8400, "bus_max_mv must be at most 8400")
-    require(top["bus_min_mv"] < top["bus_max_mv"], "bus_min_mv must be below bus_max_mv")
+    require(profile_range_allowed(top['bus_min_mv'],top['bus_max_mv']),
+            "bus range must stay within the configured 2S/3S supply envelope")
     require(1 <= top["phase_limit_ma"] <= 200, "phase_limit_ma must be in [1, 200]")
     require(top["residual_limit_ma"] <= top["phase_limit_ma"],
             "residual_limit_ma must not exceed phase_limit_ma")

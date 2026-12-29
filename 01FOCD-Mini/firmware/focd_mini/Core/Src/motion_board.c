@@ -6,6 +6,7 @@
 #include "motion_guard.h"
 #include "motion_endpoint.h"
 #include "motion_pwm.h"
+#include "motion_supply_config.h"
 #include <string.h>
 
 #ifndef FOCD_MOTION_CONTROL_DIVIDER
@@ -22,6 +23,8 @@ MOTION_SWDEXPORT volatile MotionBoardFirstFault motion_board_first_fault;
 MOTION_SWDEXPORT volatile MotionDriverSetup motion_driver_setup;
 MOTION_SWDEXPORT volatile MotionZeroReport motion_zero_report;
 MOTION_SWDEXPORT volatile MotionAdcTrace motion_adc_trace;
+MOTION_SWDEXPORT volatile MotionSupplyReport motion_supply_report={.abi=1U};
+_Static_assert(sizeof(MotionSupplyReport)==32U,"supply report ABI");
 _Static_assert(sizeof(MotionCommission)==120,"installation ABI");
 _Static_assert(sizeof(MotionBoardReport)==64,"board telemetry ABI");
 _Static_assert(sizeof(MotionBoardFirstFault)==64,"board first fault ABI");
@@ -232,6 +235,22 @@ static bool read_supply(void)
   motion_board_report.vbat_raw=bus;motion_board_report.vref_raw=ref;
   motion_board_report.vdda_mv=(1200U*4095U+ref/2U)/ref;
   motion_board_report.vbat_mv=(1200U*13U*bus+ref/2U)/ref;
+  /* Classify only during inhibited preparation, before any driver setup.
+   * All control modes share the measured bus; cell class only sets guards.
+   * Runtime never calls Select, so a sagging 3S pack cannot become 2S. */
+  MotionSupplySelection selected;
+  const uint32_t mv=motion_board_report.vbat_mv;
+  motion_supply_report.startup_mv=motion_supply_report.last_mv=mv;
+  if(!MotionSupply_Select(mv,&selected))
+  {motion_supply_report.fault=1U;return false;}
+  if(installation.bus_min_mv>selected.min_mv)selected.min_mv=(uint16_t)installation.bus_min_mv;
+  if(installation.bus_max_mv<selected.max_mv)selected.max_mv=(uint16_t)installation.bus_max_mv;
+  if(!MotionSupply_Within(&selected,mv))
+  {motion_supply_report.fault=1U;return false;}
+  installation.bus_min_mv=runtime_config.foc.min_bus_mv=selected.min_mv;
+  installation.bus_max_mv=runtime_config.foc.max_bus_mv=selected.max_mv;
+  motion_supply_report.cells=selected.cells;
+  motion_supply_report.min_mv=selected.min_mv;motion_supply_report.max_mv=selected.max_mv;
   return motion_board_report.vdda_mv>=3000U && motion_board_report.vdda_mv<=3550U &&
          motion_board_report.vbat_mv>=installation.bus_min_mv &&
          motion_board_report.vbat_mv<=installation.bus_max_mv &&
@@ -257,11 +276,11 @@ static void encoderless_defaults(void)
 #endif
   /* Explicit experimental path: limits are design parameters, ADC offsets
    * are measured below. No sensor/electrical-zero commissioning bits are set. */
-  installation=(MotionCommission){.vdda_mv=3300,.bus_min_mv=6900,.bus_max_mv=8400};
+  installation=(MotionCommission){.vdda_mv=3300,.bus_min_mv=MOTION_SUPPLY_2S_MIN_MV,.bus_max_mv=MOTION_SUPPLY_ABSOLUTE_MAX_MV};
   runtime_config=(RuntimeConfig){.encoderless=true,
     .adc={3300,FOCD_MOTION_CURRENT_GAIN_MV_A,{2048,2048,2048},1},
     .foc={.pole_pairs=1,.direction=1,.max_delta_count=128,
-          .min_bus_mv=6900,.max_bus_mv=8400,.max_current_ma=FOCD_MOTION_PHASE_LIMIT_MA,.max_residual_ma=30,
+          .min_bus_mv=MOTION_SUPPLY_2S_MIN_MV,.max_bus_mv=MOTION_SUPPLY_ABSOLUTE_MAX_MV,.max_current_ma=FOCD_MOTION_PHASE_LIMIT_MA,.max_residual_ma=30,
           .max_voltage_mv=400,.guard_ticks=90,.kp_q12=2458,.ki_step_q12=512},
     .motion={100,FOCD_MOTION_CONTROL_DIVIDER==2U?ENCODERLESS_MAX_DURATION_MS:3000U,FOCD_MOTION_CONTROL_DIVIDER==2U?40000U:10000U,12000,10000,-100000,100000,
              FOCD_MOTION_CONTROL_DIVIDER==2U?
@@ -501,6 +520,7 @@ static bool sampling_health(uint32_t state)
 }
 void MotionBoard_Init(void)
 {
+  motion_supply_report=(MotionSupplyReport){.abi=1U};
   Drive_ForceOff();
   bus_pending=bus_dma_claimed=false;bus_dma_raw=0U;
   owns_control=stream_open=stream_close_pending=runtime_ready=guard_initialized=guard_fatal=false;
@@ -527,7 +547,20 @@ void MotionBoard_Poll(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
   if(guard_initialized && !guard_fatal)last_main_us=timer_us();
   if(!owns_control)
   {
+    if(motion_board_report.state!=MOTION_BOARD_IDLE)return;
     uint32_t request=motion_board_report.request;
+    if(request==MOTION_BOARD_SUPPLY_REQUEST)
+    {
+      motion_board_report.request=0U;
+      /* Safe even if a battery is unexpectedly present: no SPI driver
+       * setup, timer start, endpoint binding or DRV_OFF release occurs. */
+      if(!isolated() || !BenchSafety_DiagnosticsAllowed(now_ms))
+      {set_fault(1U);return;}
+      motion_supply_report=(MotionSupplyReport){.abi=1U};
+      encoderless_defaults();
+      if(!read_supply())set_fault(4U);
+      return;
+    }
     if(request!=MOTION_BOARD_REQUEST && request!=MOTION_BOARD_ENCODERLESS_REQUEST &&
        request!=MOTION_BOARD_SENSOR_CAL_REQUEST &&
        request!=MOTION_BOARD_NEUTRAL_DIAG_REQUEST && request!=MOTION_BOARD_OPERATING_ZERO_REQUEST)return;
@@ -726,9 +759,11 @@ static MOTION_OUTLINE void service_bus_dma(void)
       return;
     }
     const uint32_t mv=(value*runtime_config.adc.vdda_mv*13U+2047U)/4095U;
+    motion_supply_report.last_mv=mv;
     if(!bus_pending || motion_board_report.state==MOTION_BOARD_FAULT)return;
     if(mv<runtime_config.foc.min_bus_mv || mv>runtime_config.foc.max_bus_mv)
     {
+      motion_supply_report.fault=2U;
       motion_board_report.vbat_raw=value;motion_board_report.vbat_mv=mv;
       set_fault(18U);return;
     }

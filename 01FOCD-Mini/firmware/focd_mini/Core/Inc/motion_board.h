@@ -3,6 +3,7 @@
 
 #include "main.h"
 #include "motion_commission.h"
+#include "motion_supply.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -13,7 +14,8 @@
 enum { MOTION_BOARD_REQUEST = 0x31544f4dU, MOTION_BOARD_ENCODERLESS_REQUEST=0x314c4f4dU,
        MOTION_BOARD_SENSOR_CAL_REQUEST=0x31434f4dU,
        MOTION_BOARD_NEUTRAL_DIAG_REQUEST=0x324c4f4dU,
-       MOTION_BOARD_OPERATING_ZERO_REQUEST=0x334c4f4dU };
+       MOTION_BOARD_OPERATING_ZERO_REQUEST=0x334c4f4dU,
+       MOTION_BOARD_SUPPLY_REQUEST=0x3150564dU }; /* MVP1: ADC-only, no actuation. */
 
 typedef enum {
   MOTION_BOARD_IDLE = 0,
@@ -68,6 +70,7 @@ extern volatile MotionBoardFirstFault motion_board_first_fault;
 extern volatile MotionDriverSetup motion_driver_setup;
 extern volatile MotionZeroReport motion_zero_report;
 extern volatile MotionAdcTrace motion_adc_trace;
+extern volatile MotionSupplyReport motion_supply_report;
 
 void MotionBoard_Init(void);
 bool MotionBoard_OwnsControl(void);
