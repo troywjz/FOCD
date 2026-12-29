@@ -33,6 +33,7 @@ class MotionClient:
         self.snapshot_addr = snapshot_addr
         self._last_seq = None
         self._heartbeat_value = 0
+        self._snapshot_lease = None
         self.encoderless=encoderless
 
     def report(self):
@@ -55,11 +56,25 @@ class MotionClient:
 
     def _snapshot_report(self):
         base = self.snapshot_addr
+        next_renew = self.clock() + 0.020
+
+        def service_lease():
+            nonlocal next_renew
+            if self._snapshot_lease is None or self.clock() < next_renew:
+                return
+            deadline, cancelled = self._snapshot_lease
+            if cancelled is not None and cancelled():
+                raise InterruptedError("STOP during snapshot")
+            if self.clock() < deadline:
+                self.heartbeat()
+                next_renew = self.clock() + 0.020
+
         ack_data = self.transport.read(base + 4, 4)
         if len(ack_data) != 4:
             raise MotionError("snapshot acknowledgement must be exactly 4 bytes")
         request = (struct.unpack("<I", ack_data)[0] + 1) & 0xffffffff
         self.transport.write(base, struct.pack("<I", request))
+        service_lease()
         for _ in range(20):
             ack_data = self.transport.read(base + 4, 4)
             if len(ack_data) != 4:
@@ -69,12 +84,15 @@ class MotionClient:
                 break
             if ack != ((request - 1) & 0xffffffff):
                 raise MotionError("competing snapshot request")
+            service_lease()
             self.sleep(0.005)
         else:
             raise MotionError("snapshot request timed out")
+        service_lease()
         data = self.transport.read(self.state_addr, 64)
         if len(data) != 64:
             raise MotionError("state report must be exactly 64 bytes")
+        service_lease()
         words = struct.unpack("<16I", data)
         request_after = self.transport.read(base, 4)
         ack_after = self.transport.read(base + 4, 4)
@@ -127,7 +145,7 @@ class MotionClient:
                 raise MotionError("target sequence mismatch")
             caps = before["capabilities"]
             if drive:
-                if mode in ('openloop','stator_music','current_probe','align','voltage_openloop'):
+                if mode in ('openloop','stator_music','rotating_music','current_probe','align','voltage_openloop'):
                     if not caps&4 or not self.encoderless:
                         raise MotionError('commanded-frame output requires encoderless capability')
                 elif not (caps & CAP_REAL) or not self.calibrated:
@@ -149,6 +167,10 @@ class MotionClient:
             self.transport.write(self.upload_addr, struct.pack("<I", COMMIT))
             self._last_seq = seq
             deadline, next_beat = self.clock() + duration_ms / 1000, self.clock()
+            if mode in ("rotating_music", "stator_music"):
+                # The foreground mixer can delay a coherent snapshot. Renew
+                # only for our committed command, including its upload ACKs.
+                self._snapshot_lease = (deadline, cancelled)
             acked = False
             interrupted = False
             while self.clock() < deadline:
@@ -178,6 +200,7 @@ class MotionClient:
                 self.sleep(min(0.010, max(0, deadline-self.clock())))
             if not acked and not interrupted:
                 raise MotionError("command was not acknowledged")
+            self._snapshot_lease = None
             self._stop_once()
             stop_sent = True
             for _ in range(10):
@@ -191,6 +214,7 @@ class MotionClient:
                 self.sleep(0.010)
             raise MotionError("target did not return to idle after stop")
         except BaseException:
+            self._snapshot_lease = None
             if not stop_sent:
                 self._stop_once()
             raise

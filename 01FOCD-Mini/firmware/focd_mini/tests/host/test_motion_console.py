@@ -120,6 +120,34 @@ class MotionConsoleTests(unittest.TestCase):
         return mc.MotionClient(transport, transport.U, transport.S, clock=clock.now,
                                sleep=clock.sleep, snapshot_addr=transport.R), transport, clock
 
+    def test_recital_snapshot_renewal_is_bounded_and_cancellable(self):
+        c, t, clock = self.make_snapshot()
+        t.auto_ack = False
+        c._snapshot_lease = (0.050, None)
+        with self.assertRaisesRegex(mc.MotionError, "timed out"):
+            c.report()
+        self.assertEqual([addr for addr, _ in t.writes], [t.U + 24] * 2)
+        c._snapshot_lease = (clock.t + .100, lambda: True)
+        with self.assertRaises(InterruptedError):
+            c.report()
+        self.assertEqual(len(t.writes), 2)
+
+    def test_recital_renews_during_slow_acknowledged_read(self):
+        c, t, clock = self.make_snapshot()
+        read = t.read
+        def slow_read(addr, n):
+            if addr == t.S:
+                clock.sleep(0.035)
+            return read(addr, n)
+        t.read = slow_read
+        c._snapshot_lease = (0.100, None)
+        c.report()
+        self.assertEqual([addr for addr, _ in t.writes], [t.U + 24])
+        c._snapshot_lease = (0.100, lambda: True)
+        with self.assertRaises(InterruptedError):
+            c.report()
+        self.assertEqual(len(t.writes), 1)
+
     def test_all_motion_modes_submit_ack_and_stop(self):
         for mode in ("current", "velocity", "position", "relative"):
             with self.subTest(mode=mode):
