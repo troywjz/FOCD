@@ -95,6 +95,12 @@ static void compare_evaluate(const int32_t sums[6][3],EncoderlessFault expected)
   int32_t raw[3]={0,0,0};
   const bool got_ok=Encoderless_ProbeStep(&actual,raw,&got);
   const bool want_ok=reference_final_step(&reference,&want);
+  if(want_ok) {
+    const MiniAdcSample input={.ma={1,2,-3}};
+    MiniAdcSample mapped;
+    Encoderless_Map(&reference,&input,&mapped);
+    reference.identity_map=memcmp(input.ma,mapped.ma,sizeof input.ma)==0;
+  }
   assert(got_ok==want_ok);
   assert(memcmp(&actual,&reference,sizeof actual)==0);
   assert(memcmp(&got,&want,sizeof got)==0);
@@ -168,7 +174,8 @@ static void expect_probe_fault(EncoderlessFault want) {
   assert(e.fault==want&&!e.qualified);model_mode=0;
 }
 static void check_rotate_exact(Encoderless *e,int32_t mhz,uint32_t duration_ms) {
-  const uint32_t total=duration_ms*20U,align=5000U,ramp=5000U,stop=2000U;
+  const uint32_t total=duration_ms*20U,align=5000U,stop=2000U;
+  const uint32_t ramp=e->soft_start && (mhz>500 || mhz< -500)?15000U:5000U;
   const uint32_t runend=total-stop;
   const uint64_t denominator=40000000ULL*ramp;
   const uint64_t mag=(uint64_t)(mhz<0?-(int64_t)mhz:mhz);
@@ -285,6 +292,12 @@ int main(void) {
     for(unsigned d=0;d<sizeof(durations)/sizeof(durations[0]);d++)
       check_rotate_exact(&e,speeds[f],durations[d]);
   test_voltage_rotate();
+  qualify_for_rotation(&e);
+  e.soft_start=true;
+  check_rotate_exact(&e,2000,10000);
+  check_rotate_exact(&e,-2000,10000);
+  check_rotate_exact(&e,500,6000);
+  check_rotate_exact(&e,-2000,500);
   qualify_for_rotation(&e);
   assert(Encoderless_StartAlign(&e,32768U,180U,500U));Encoderless_Stop(&e);
   assert(Encoderless_StartRotate(&e,2000,180U,30000U));

@@ -1,4 +1,5 @@
 #include "motion_runtime.h"
+#include "motion_supply_config.h"
 #include <stddef.h>
 #include "mini_memory.h"
 #include "motion_export.h"
@@ -58,6 +59,7 @@ RuntimeFault MotionRuntime_Init(MotionRuntime *r,const RuntimeConfig *cfg)
   if(c.control_divider==2U)r->frames=19U;
   MotionMusic_Init(&r->music);
   Encoderless_Init(&r->electrical);
+  r->electrical.soft_start=c.encoderless && c.foc.min_bus_mv>=MOTION_SUPPLY_3S_MIN_MV;
 #if (defined(__arm__) || defined(__thumb__)) && defined(FOCD_MOTION_CONTROL_DIVIDER)
   if((c.control_divider?c.control_divider:1U)!=FOCD_MOTION_CONTROL_DIVIDER)
     return stop(r,RUN_CONFIG);
@@ -227,7 +229,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
       }
     }
     else r->feedback.position=r->feedback.speed=0;
-    if(r->electrical.qualified)
+    if(r->electrical.qualified && !r->electrical.identity_map)
     {MiniAdcSample mapped;Encoderless_Map(&r->electrical,&adc,&mapped);adc=mapped;}
   }
   else if(!r->seen)
@@ -309,7 +311,9 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
         return stop(r,RUN_MOTION);
     }
   }
-  if(r->slow_started && r->frames==(split?5U:1U))
+  /* Split frame 4 is SSI sample 5. Frame 5 would reread that same angle
+   * during FOC, consuming the PWM preload margin on saturated frames. */
+  if(r->slow_started && r->frames==(split?4U:1U))
   {
     int speed=(r->cfg.encoderless&&!r->cfg.sensor_tracking)?0:delta(angle,r->speed_angle)*1000;
     r->speed_angle=angle;

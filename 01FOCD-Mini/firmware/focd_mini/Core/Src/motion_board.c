@@ -346,8 +346,14 @@ static bool configure_sampling(void)
   }
   TIM1->RCR=1;TIM1->SR=0;
   ADC1->CR1=ADC_CR1_SCAN;
+  /* 3S MOL3: allow the first rank to settle 0.5 us longer. All three
+   * sample instants move together, preserving their original spacing.
+   * The actual TIM1 count at JEOC sets the shorter preload deadline. */
+  _Static_assert((26U+20U+20U)*6U+MINI_FOC_COMPARE_MAX+90U<=MINI_FOC_CC4,"3S ADC window");
   const uint32_t sample=ADC_SAMPLETIME_7CYCLES_5;
-  ADC1->SMPR2=(ADC1->SMPR2&~0xfffU)|sample|(sample<<3)|(sample<<6)|
+  const uint32_t first=operating_prepare && runtime_config.foc.min_bus_mv>=MOTION_SUPPLY_3S_MIN_MV?
+    ADC_SAMPLETIME_13CYCLES_5:sample;
+  ADC1->SMPR2=(ADC1->SMPR2&~0xfffU)|first|(sample<<3)|(sample<<6)|
                 (ADC_SAMPLETIME_71CYCLES_5<<9);
   ADC1->JSQR=(2U<<ADC_JSQR_JL_Pos)|(1U<<ADC_JSQR_JSQ3_Pos)|(2U<<ADC_JSQR_JSQ4_Pos);
   ADC1->SQR1=0;ADC1->SQR2=0;ADC1->SQR3=3;

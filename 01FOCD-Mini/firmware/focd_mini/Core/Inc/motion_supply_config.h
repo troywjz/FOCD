@@ -9,4 +9,8 @@
 #define MOTION_SUPPLY_ABSOLUTE_MAX_MV 13000U
 #define MOTION_SUPPLY_LEGACY_MAX_MV 8400U
 
+/* Extended acceleration for the 3S current-field path above 0.5 eHz. */
+#define MOTION_3S_RAMP_THRESHOLD_MHZ 500U
+#define MOTION_3S_RAMP_MS 750U
+
 #endif
