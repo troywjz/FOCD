@@ -1,5 +1,45 @@
 # 01 · FOCD-Mini
 
+## 快速使用与演示
+
+**当前台架烧录的是2S/3S适配候选版，已完成无电池检查，默认关断。** 下列演示命令对应已验收的2S固定基线；演示前先恢复该BIN。候选版的供电窗口、构建与验证状态见[多电压适配](docs/motion_control.md#2s3s适配候选版)。
+
+**当前可以展示：正转10秒 → 短暂停顿 → 反转10秒 → 自动停止，也可以在运行中发出STOP。** 沿用实测参数：150 mA、±2电Hz，目标约17 rpm。
+
+在**连接ST-LINK的Windows电脑**上操作，沿用已验收的电机、编码器与2S电池接线，ST-LINK的3.3 V供电线保持断开。关闭其他占用ST-LINK的工具和上一轮脚本。板上应已烧录[固定基线BIN](release/continuous_rotation_20261228/focd_mini_motion.bin)；首次使用可通过STM32CubeProgrammer下载到`0x08000000`，校验后复位。
+
+在仓库根目录打开PowerShell，执行下列命令。`$py`和`$cli`采用台架已配置的pyOCD Python环境、STM32CubeProgrammer路径；安装位置不同则修改这两项。
+
+```powershell
+Set-Location .\01FOCD-Mini\release\continuous_rotation_20261228
+$py = "$env:APPDATA\uv\tools\pyocd\Scripts\python.exe"
+$cli = "$env:LOCALAPPDATA\stm32cube\bundles\programmer\2.23.0\bin\STM32_Programmer_CLI.exe"
+$run = "../../firmware/focd_mini/tools/continuous_trial.py"
+
+# 每次开始前复位；上一轮脚本退出后，再清除旧停止请求。
+& $cli -c port=SWD mode=NORMAL reset=SWrst freq=100 -rst
+Remove-Item -LiteralPath stop.request -ErrorAction SilentlyContinue
+
+# 完整演示：正转10秒、停顿、反转10秒、停止。
+& $py -B $run --drive --ma 150 --ehz 2 -2 --duration-ms 10000 --stop-file stop.request
+```
+
+按需要替换最后一条命令中的方向参数；**每轮运行前都先复位**：
+
+| 展示方式 | 方向参数 |
+|---|---|
+| 正转后反转 | `--ehz 2 -2` |
+| 单独正转10秒 | `--ehz 2` |
+| 单独反转10秒 | `--ehz -2` |
+
+**中途停止：** 在另一个PowerShell窗口进入同一个`release/continuous_rotation_20261228`目录，执行：
+
+```powershell
+Set-Content -LiteralPath stop.request -Value STOP
+```
+
+启动后脚本会先校零、探测相序和设置起始相位，再开始转动；看到`START`后观察电机。每段结束输出`DONE`，最终`HIGHZ=true`表示输出已关断。脚本输出`OFFLINE`时为离线检查；加上`--drive`才会实际驱动。
+
 Mini集成主控、供电和三相驱动。当前实板基线已完成连续正反转和平顺性验收，默认启动保持功率级关断。
 
 ## 固定基线

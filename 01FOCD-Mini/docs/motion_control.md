@@ -8,6 +8,26 @@
 
 [原始轨迹与标定](logic_power_progress.md)按镜像记录。外部STOP专项来自前一镜像`79defb7e…`，15秒计划约4.05秒提前结束；4.05秒为运行时长。最新镜像的正常停止、中性事件和最终关断另有完整轨迹。
 
+## 2S/3S适配候选版
+
+准备阶段根据实测母线选择保护档位并锁存，驱动配置在供电准入之后执行。运行中持续检查已锁存的上下限，越界立即关断并锁错；复位后才能重新识别。位置、速度、电流沿用同一套控制链，SVPWM按实时母线电压换算占空比，无需切换控制算法或增益。
+
+| 档位 | 准备准入及运行保护窗口 |
+|---|---|
+| 2S | 6900–8500 mV，含端点 |
+| 3S | 10350–12800 mV，含端点 |
+| 无电池、窗口间隙及其余电压 | 拒绝准备，保持关断 |
+
+参数集中在`Core/Inc/motion_supply_config.h`；安装配置还能收窄窗口。3S运行中跌到2S区间会关断，档位保持3S。自动识别依据正常电压区间；深度亏电3S与正常2S存在电压重叠，电池BMS负责单节保护。软件总包络为13000 mV，实际运行仍受锁存窗口限制。
+
+构建候选版：在`firmware/focd_mini`执行`cmake --preset MotionAdaptive`和`cmake --build --preset MotionAdaptive`。该预设沿用已验收台架的显式200 mA每相截止、400 mV矢量上限和交错控制节拍；常规构建默认150 mA截止。候选BIN为50,160字节，SHA256 `7c7305a201013162a93dd927b5a2a5d94aa86330e2ff48e2ce9f54b76fe14ee4`。
+
+无电池实板已完成烧录校验、ADC专用供电检查和最终复位：测得2527 mV，档位未识别，供电准入拒绝，控制帧0，三相比较值0，PWM/MOE关闭。该检查采用`tools/check_motion_power.py --manifest <匹配镜像的manifest.json> --connect --expect-no-battery`，仅采样ADC，不启动驱动准备。检查须由唯一台架会话执行。[结构化证据](evidence/multivoltage_logic_20261228.json)保留测量与镜像信息。
+
+主机模型覆盖7.4、8.4、11.1、12.6 V下的电流/速度/位置级联以及运行中母线变化。下一阶段带电验收需分别核对2S/3S实际正反转、STOP、每帧时限和机械闭环；本轮保持无电池。接电池前先断开ST-LINK的3.3 V供电线，保留SWD和共地。
+
+[可编辑图](motion_control.drawio)新增“Supply latch”页。旧旋转BIN、配置和恢复入口保持在固定release目录。
+
 ## 模块与实时流程
 
 | 模块 | 职责 |
@@ -41,6 +61,6 @@ python -B tools/verify_motion_baseline.py
 python -B tools/verify_motion_baseline.py --build
 ```
 
-默认命令核对188个源码文件、运行配置和冻结BIN；`--build`使用固定预设重建并检查相同SHA256与SRAM布局。实板命令入口和原始数值见[基线README](../release/continuous_rotation_20261228/README.md)。当前任务由主会话统一管理构建、烧录、测试与Git操作。
+默认命令从固定Git提交核对188个基线源码文件、运行配置和冻结BIN；`--build`导出固定提交并重建，检查相同SHA256与SRAM布局。候选源码独立演进，`--working-tree`可额外要求当前工作区与旧源码逐字匹配。实板命令入口和原始数值见[基线README](../release/continuous_rotation_20261228/README.md)。主会话统一管理构建、烧录、测试与Git操作。
 
 常规电流/速度/位置接口及音乐模块保留在源码与各自回归中；[软件计划](software-plan.md)管理其后续验收。[诊断历史图](archive/motion_diagnostics.drawio)和[历史日志](archive/bringup_log_20261228.md)提供此前问题的来源。
