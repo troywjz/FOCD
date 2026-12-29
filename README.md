@@ -25,7 +25,7 @@ The four stages are not one board grown larger step by step — they are four di
 
 | Stage | Folder | Focus | Hardware | Firmware | Status |
 |:-----:|--------|-------|:--------:|:--------:|:------:|
-| 01 | [`01FOCD-Mini`](01FOCD-Mini) | **Compact complete system** — 小型完整系统，软硬件齐备、可独立运行 | Prototype | Bench baseline | [Mini验收](01FOCD-Mini/release/continuous_rotation_20261228/README.md) |
+| 01 | [`01FOCD-Mini`](01FOCD-Mini) | **Compact complete system** — 小型完整系统，软硬件齐备、可独立运行 | Prototype | Bench baseline | [正反转与电机演奏](01FOCD-Mini/README.md) |
 | 02 | [`02FOCD-Encoder`](02FOCD-Encoder) | **Standalone external encoder** — 独立外置编码器模块，配合外部驱动器使用 | Planned | Planned | 🚧 WIP |
 | 03 | [`03FOCD-Pro`](03FOCD-Pro) | **High-power drive** — 大功率电机驱动，更高电压 / 电流与散热能力 | Planned | Planned | 🚧 WIP |
 | 04 | [`04FOCD-Joint`](04FOCD-Joint) | **Integrated joint module** — 驱动 + 减速 + 编码器一体化关节 | Planned | Planned | 🚧 WIP |

@@ -8,7 +8,7 @@
 
 [原始轨迹与标定](logic_power_progress.md)按镜像记录。外部STOP专项来自前一镜像`79defb7e…`，15秒计划约4.05秒提前结束；4.05秒为运行时长。最新镜像的正常停止、中性事件和最终关断另有完整轨迹。
 
-## 2S/3S适配候选版
+## 2S/3S 自动识别与锁存
 
 准备阶段根据实测母线选择保护档位并锁存，驱动配置在供电准入之后执行。运行中持续检查已锁存的上下限，越界立即关断并锁错；复位后才能重新识别。位置、速度、电流沿用同一套控制链，SVPWM按实时母线电压换算占空比，无需切换控制算法或增益。
 
@@ -22,7 +22,7 @@
 
 ### 3S平顺旋转实测
 
-[3S运行包](../release/rotation_3s_20261229/)对应50,208字节BIN，SHA256 `0330becdd6e67339c3c375a11ddbb17be2517aadde1d1804e73854664499364e`。在`firmware/focd_mini`执行`cmake --preset MotionAdaptive`和`cmake --build --preset MotionAdaptive`构建ELF。台架每相截止200 mA，电压矢量上限400 mV，电流和限值30 mA。常规构建默认每相截止150 mA。
+[3S运行包](../release/rotation_3s_20261229/)对应50,208字节BIN，SHA256 `0330becdd6e67339c3c375a11ddbb17be2517aadde1d1804e73854664499364e`。复现此镜像请使用[实测源码 e0810d7](https://github.com/troywjz/FOCD/tree/e0810d78376fad003d7fdb155b789bb748d62126)，在该版本的 `01FOCD-Mini/firmware/focd_mini` 依次执行 `cmake --preset MotionAdaptive` 和 `cmake --build --preset MotionAdaptive`。后续共享源码已变化，复现实板演示请直接使用验收包。台架每相截止200 mA，电压矢量上限400 mV，三相电流之和限值30 mA。常规构建默认每相截止150 mA。
 
 3S下电流旋转频率高于0.5电Hz时，频率爬升由250 ms延长到750 ms。起始相位仍由编码器确定。MOL3首通道采样延长0.5 µs，使三个采样时刻等量后移。速度估算使用同一个角度样本，提前到SSI帧计算。相序探测确认正向UVW时省去重复映射。动态PWM写入截止、3300周期整帧截止与电流保护保持。
 
