@@ -14,14 +14,16 @@ p=argparse.ArgumentParser()
 p.add_argument('--drive',action='store_true')
 p.add_argument('--ehz',type=float,nargs='+',default=[2,-2])
 p.add_argument('--ma',type=int,default=150)
+p.add_argument('--probe-mv',type=int,default=150,help='bounded phase qualification voltage, 100..200 mV')
 p.add_argument('--duration-ms',type=int,default=10000)
 p.add_argument('--stop-after-ms',type=int,default=0)
 p.add_argument('--stop-file',type=Path)
 a=p.parse_args()
+if not 100<=a.probe_mv<=200:p.error('--probe-mv must be 100..200')
 for hz in a.ehz:encode_jog(hz,a.ma,a.duration_ms)
 profile=json.loads(Path('sensor_profile.json').read_text(encoding='utf-8'))
 image,layout=motion_stlink.load_manifest('manifest.json')
-if not a.drive:emit('OFFLINE',{'ehz':a.ehz,'ma':a.ma,'duration_ms':a.duration_ms});raise SystemExit(0)
+if not a.drive:emit('OFFLINE',{'ehz':a.ehz,'ma':a.ma,'probe_mv':a.probe_mv,'duration_ms':a.duration_ms});raise SystemExit(0)
 with motor_lab.connect() as probe:
     t=motion_stlink.StlinkMotionTransport(probe,image,layout);client=None
     try:
@@ -29,7 +31,7 @@ with motor_lab.connect() as probe:
         emit('PREPARED',client.prepare_operating())
         sensor=SensorCalibrationClient(t,layout,client.motion,encoderless=client,allow_weak=True)
         session=0x434f4e31;seq=1
-        emit('PROBE',client.probe(session=session,seq=seq,voltage_mv=150))
+        emit('PROBE',client.probe(session=session,seq=seq,voltage_mv=a.probe_mv))
         for index,hz in enumerate(a.ehz):
             sample=sensor._sensor_sample(client.motion.report())
             sign=1 if profile['encoder_direction']==1 else -1

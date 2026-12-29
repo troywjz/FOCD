@@ -1,6 +1,6 @@
 # FOCD project coordination
 
-- 当前任务：在独立feature/mini_multivoltage分支实现统一2S/3S位置、速度、电流管理；用户确认启动自动识别并锁存保护档位，运行中不降档。当前仅ST-LINK 3.3 V逻辑供电、无电池，功率级保持关断。
+- 当前任务：在独立feature/mini_multivoltage分支实现统一2S/3S位置、速度、电流管理；用户确认启动自动识别并锁存保护档位，运行中不降档。3S实板低速正反转与双向STOP已通过，150 mA、±0.5电Hz、200 mV探测，用户接受平顺性；±2电Hz出现摆动，未通过。ST-LINK的3.3 V供电线已断开，测试结束复位并读回默认关断。
 - 当前用户已授权本任务的提交、推送、PR与合并。主Agent统一操作共享源码、构建、Git与硬件；子Agent按明确任务工作并回报。
 - 固定BIN SHA256：`831a78b1aa169c6773d36d0bbfe6df58aaf38aaddd148ba738c84be203d597c7`，49,856字节；正式入口为`01FOCD-Mini/release/continuous_rotation_20261228/`。
 - 验收参数：150 mA参考、显式200 mA台架每相截止、±2电Hz；两组正反各10秒、9次中性事件、零故障、3208/3300周期。常规构建默认150 mA截止。

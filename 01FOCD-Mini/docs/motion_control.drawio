@@ -55,7 +55,7 @@
         <mxCell id="diag" value="MVP1 diagnostic return&#10;ADC only, no timers / driver setup&#10;no control frames" style="rounded=1;whiteSpace=wrap;html=0;fillColor=#d5e8d4;strokeColor=#666666;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="40" y="280" width="250" height="90" />
         </mxCell>
-        <mxCell id="note" value="Normal voltage windows identify the protection class. Deeply depleted 3S overlaps normal 2S; pack BMS protects individual cells.&#10;Frozen 2S rotation release stays separately recoverable. New candidate: battery-free hardware check; powered acceptance pending." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#666666;" vertex="1" parent="1">
+        <mxCell id="note" value="Normal voltage windows identify the protection class. Deeply depleted 3S overlaps normal 2S; pack BMS protects individual cells.&#10;Frozen 2S rotation release stays separately recoverable. Candidate 3S: +/-0.5 eHz / 150 mA / 200 mV probe accepted; bidirectional STOP passed. 2 eHz and physical outer loops pending." style="rounded=1;whiteSpace=wrap;html=0;fillColor=#fff2cc;strokeColor=#666666;" vertex="1" parent="1">
           <mxGeometry as="geometry" x="40" y="660" width="1060" height="85" />
         </mxCell>
         <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=0;" edge="1" parent="1" source="off" target="adc">

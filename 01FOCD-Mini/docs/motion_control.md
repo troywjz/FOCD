@@ -24,7 +24,21 @@
 
 无电池实板已完成烧录校验、ADC专用供电检查和最终复位：测得2527 mV，档位未识别，供电准入拒绝，控制帧0，三相比较值0，PWM/MOE关闭。该检查采用`tools/check_motion_power.py --manifest <匹配镜像的manifest.json> --connect --expect-no-battery`，仅采样ADC，不启动驱动准备。检查须由唯一台架会话执行。[结构化证据](evidence/multivoltage_logic_20261228.json)保留测量与镜像信息。
 
-主机模型覆盖7.4、8.4、11.1、12.6 V下的电流/速度/位置级联以及运行中母线变化。下一阶段带电验收需分别核对2S/3S实际正反转、STOP、每帧时限和机械闭环；本轮保持无电池。接电池前先断开ST-LINK的3.3 V供电线，保留SWD和共地。
+主机模型覆盖7.4、8.4、11.1、12.6 V下的电流/速度/位置级联以及运行中母线变化。
+
+2026-12-29新增[3S带电实板证据](evidence/multivoltage_3s_motion_20261229.json)：母线约12.2 V，档位锁存3S；150 mA、±0.5电Hz（约4.3 rpm）正反各6秒，编码器约+134°/-134°，用户确认平顺可接受。周期峰值3206/3300，故障为零；54次孤立残差按原规则中性处理。相序探测使用已允许的200 mV，150 mV在3S上信号过低，已记录准入失败与关断。400 mV矢量上限和200 mA台架每相截止保持。
+
+双向外部STOP各自将10秒计划在约3秒提前结束：独立进程写入停止文件，唯一ST-LINK工作进程发送STOP；文件请求到主机读回空闲约101/47 ms，均高阻、零故障。此数值包含主机调度与SWD通信。最终复位后核对镜像匹配，mode/capabilities/fault均0，PWM与MOE关闭。
+
+在**已生成并核对镜像匹配的候选运行包目录**、连接ST-LINK的电脑上，以其pyOCD Python运行以下参数；每轮先复位并清除旧`stop.request`：
+
+```powershell
+python -B continuous_trial.py --drive --ma 150 --probe-mv 200 --ehz 0.5 -0.5 --duration-ms 6000 --stop-file stop.request
+# 另一个窗口，进入同一运行包目录后发出STOP：
+Set-Content -LiteralPath stop.request -Value STOP
+```
+
+`--probe-mv`默认仍为150，保持旧2S演示入口。3S本轮±2电Hz试验出现往复摆动，列为未通过档位；候选版2S复测、3S更高转速及速度/位置机械闭环继续按独立项目验收。接电池前先断开ST-LINK的3.3 V供电线，保留SWD和共地。
 
 [可编辑图](motion_control.drawio)新增“Supply latch”页。旧旋转BIN、配置和恢复入口保持在固定release目录。
 
