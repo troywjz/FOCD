@@ -24,34 +24,47 @@ for hz in a.ehz:encode_jog(hz,a.ma,a.duration_ms)
 profile=json.loads(Path('sensor_profile.json').read_text(encoding='utf-8'))
 image,layout=motion_stlink.load_manifest('manifest.json')
 if not a.drive:emit('OFFLINE',{'ehz':a.ehz,'ma':a.ma,'probe_mv':a.probe_mv,'duration_ms':a.duration_ms});raise SystemExit(0)
+def stop_requested():
+    # Latch a file request across probe, alignment and direction changes.
+    global stopped
+    if not stopped and a.stop_file is not None and a.stop_file.exists():
+        stopped=True
+        emit('STOP_FILE_SEEN',{'epoch':time.time()})
+    return stopped
+stopped=False
+if stop_requested():raise SystemExit(0)
 with motor_lab.connect() as probe:
     t=motion_stlink.StlinkMotionTransport(probe,image,layout);client=None
     try:
         emit('INITIAL',t.verify());client=EncoderlessClient(t,layout)
-        emit('PREPARED',client.prepare_operating())
+        emit('PREPARED',client.prepare_operating(cancelled=stop_requested))
         sensor=SensorCalibrationClient(t,layout,client.motion,encoderless=client,allow_weak=True)
         session=0x434f4e31;seq=1
-        emit('PROBE',client.probe(session=session,seq=seq,voltage_mv=a.probe_mv))
+        emit('PROBE',client.probe(session=session,seq=seq,voltage_mv=a.probe_mv,cancelled=stop_requested))
         for index,hz in enumerate(a.ehz):
+            if stop_requested():break
             sample=sensor._sensor_sample(client.motion.report())
             sign=1 if profile['encoder_direction']==1 else -1
             phase=((sample['raw_angle']-profile['electrical_zero'])*sign*profile['pole_pairs']*4)&65535
             seq+=1
             emit('ANCHOR',{'index':index,'raw_angle':sample['raw_angle'],'phase':phase})
-            sensor.align(session=session,seq=seq,ma=a.ma,phase16=phase,duration_ms=500)
+            sensor.align(session=session,seq=seq,ma=a.ma,phase16=phase,duration_ms=500,cancelled=stop_requested)
+            if stop_requested():break
             seq+=1;started=time.monotonic()
             def cancelled():
                 return ((a.stop_after_ms>0 and (time.monotonic()-started)*1000>=a.stop_after_ms) or
-                        (a.stop_file is not None and a.stop_file.exists()))
+                        stop_requested())
             def observe(report):
                 if report['mode']==6:
                     emit('SAMPLE',dict(sensor._record(report,'sweep'),index=index,
                         elapsed_ms=report['elapsed_ms'],position=report['position'],speed=report['speed']))
-            emit('START',{'index':index,'ehz':hz,'duration_ms':a.duration_ms,'ma':a.ma})
+            emit('START',{'index':index,'ehz':hz,'duration_ms':a.duration_ms,'ma':a.ma,'epoch':time.time()})
             result=client.motion.execute('openloop',encode_jog(hz,a.ma,a.duration_ms),a.duration_ms,
                 session=session,seq=seq,drive=True,on_report=observe,cancelled=cancelled)
-            emit('DONE',dict(result,index=index));time.sleep(1)
+            emit('DONE',dict(result,index=index,epoch=time.time()));time.sleep(1)
             if cancelled():break
+    except InterruptedError:
+        if not stopped:raise
     finally:
         if client:
             client.motion.stop();time.sleep(.05);emit('FINAL',client.read_report())

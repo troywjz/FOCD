@@ -260,6 +260,19 @@ class EncoderlessControlTests(unittest.TestCase):
         c.prepare_operating()
         self.assertIn((t.layout['board_report']+4,struct.pack('<I',ec.MOL3)),t.writes)
 
+    def test_cancel_across_operating_prepare_and_probe(self):
+        t=FakeTransport()
+        c=ec.EncoderlessClient(t,t.layout)
+        with self.assertRaises(InterruptedError):
+            c.prepare_operating(cancelled=lambda:True)
+        self.assertEqual(t.writes,[])
+        with self.assertRaises(InterruptedError):
+            c.prepare_operating(cancelled=lambda:bool(t.writes))
+        self.assertEqual(t.motion.stops,1)
+        self.assertEqual(len(t.writes),1)
+        with self.assertRaises(InterruptedError):
+            c.probe(session=1,seq=1,cancelled=lambda:True)
+
     def test_report_schema_signed_fields(self):
         words = [ec.MAGIC, 1, 2, 4, 0, 1, 0xffffffff, 0x020100, 12, 0xffff, 0xfffffffe, 80, 6, 50, 10, 20]
         result = ec.unpack_report(struct.pack("<16I", *words))

@@ -250,7 +250,7 @@ class FakeMotion:
     def stop(self):
         self.stop_count += 1
 
-    def execute(self, mode, target, duration_ms, *, session, seq, drive, on_report):
+    def execute(self, mode, target, duration_ms, *, session, seq, drive, on_report, cancelled=None):
         self.mode_name, self.target = mode, target
         for index in range(18):
             generation = 2 + index * 2

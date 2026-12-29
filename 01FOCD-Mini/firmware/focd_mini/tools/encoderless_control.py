@@ -117,11 +117,11 @@ class EncoderlessClient:
     def prepare(self, timeout=2.0) -> dict:
         return self._prepare(MOL1,timeout)
 
-    def prepare_operating(self, timeout=2.0) -> dict:
+    def prepare_operating(self, timeout=2.0, *, cancelled=None) -> dict:
         """Explicit drive operation: bounded neutral calibration then Hi-Z ready."""
-        return self._prepare(MOL3,timeout)
+        return self._prepare(MOL3,timeout,cancelled)
 
-    def _prepare(self, request, timeout=2.0) -> dict:
+    def _prepare(self, request, timeout=2.0, cancelled=None) -> dict:
         if not 0 < timeout <= 2:
             raise ValueError("preparation timeout must be in (0, 2] seconds")
         board_addr = self.layout["board_report"]
@@ -136,10 +136,14 @@ class EncoderlessClient:
             raise EncoderlessError("motion endpoint must be idle, fault-free and disabled")
         attempted = False
         try:
+            if cancelled and cancelled():
+                raise InterruptedError("STOP before preparation")
             attempted = True
             self.transport.write(board_addr + 4, struct.pack("<I", request))
             deadline = self.clock() + timeout
             for _ in range(201):
+                if cancelled and cancelled():
+                    raise InterruptedError("STOP during preparation")
                 board = struct.unpack("<16I", self.transport.read(board_addr, 64))
                 if board[0] != 1 or board[2] not in range(7):
                     raise EncoderlessError("board report ABI or state changed")
@@ -166,9 +170,12 @@ class EncoderlessClient:
                 except BaseException: pass
             raise
 
-    def probe(self, *, session: int, seq: int, voltage_mv=150) -> dict:
+    def probe(self, *, session: int, seq: int, voltage_mv=150, cancelled=None) -> dict:
         target = _current_target(voltage_mv)
-        result = self.motion.execute("current_probe", target, 200, session=session, seq=seq, drive=True)
+        result = self.motion.execute("current_probe", target, 200, session=session, seq=seq,
+                                     drive=True, cancelled=cancelled)
+        if cancelled and cancelled():
+            raise InterruptedError("STOP during probe")
         report = self.read_report()
         if report["encoderless"]["qualified"] != 1 or report["encoderless"]["fault"] != 0:
             raise EncoderlessError("probe did not qualify phase mapping; inspect raw matrix and fault")
