@@ -73,3 +73,16 @@ cmake-build-*/
 !01FOCD-Mini/release/continuous_rotation_20261228/focd_mini_motion.bin
 !01FOCD-Mini/release/rotation_3s_20261229/
 !01FOCD-Mini/release/rotation_3s_20261229/focd_mini_motion.bin
+!01FOCD-Mini/release/recital_3s_20261229/
+!01FOCD-Mini/release/recital_3s_20261229/focd_mini_motion.bin
+01FOCD-Mini/release/recital_3s_20261229/stop.request
+01FOCD-Mini/release/recital_3s_20261229/flower_dance.json
+# Track only the reviewed kit. Local scores and stop markers stay private.
+01FOCD-Mini/firmware/motor_recital/*
+!01FOCD-Mini/firmware/motor_recital/README.md
+!01FOCD-Mini/firmware/motor_recital/play.ps1
+!01FOCD-Mini/firmware/motor_recital/focd_mini_motion.bin
+!01FOCD-Mini/firmware/motor_recital/manifest.json
+!01FOCD-Mini/firmware/motor_recital/symbols.txt
+!01FOCD-Mini/firmware/motor_recital/validation.json
+!01FOCD-Mini/firmware/motor_recital/progress.csv

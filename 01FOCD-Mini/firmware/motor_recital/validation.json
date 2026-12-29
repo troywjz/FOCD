@@ -1,0 +1,123 @@
+{
+  "status": "two complete runs and external STOP verified",
+  "profile": "MotionRecital",
+  "image_sha256": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61",
+  "image_bytes": 53728,
+  "polyphony": 4,
+  "mixer_hz": 10000,
+  "audio_axis": "stationary alpha",
+  "target_rpm": 60,
+  "electrical_hz": 7,
+  "phase_cutoff_ma": 200,
+  "voltage_limit_mv": 500,
+  "tracking_limit_counts": 760,
+  "frame_deadline_cycles": 3300,
+  "lease_ms": 100,
+  "metrics": "Encoder positions at board elapsed_ms. Linear interpolation at 250 ms intervals excluding the first and last 1.5 seconds. Overall mean includes ramps. Axis peaks are d min/max mA, absolute q mA and travel error counts. Quadrature metrics use the larger of absolute q and absolute tracking error, instantaneous and filtered.",
+  "operator": "旋律清楚，转动平顺；整曲符合预期",
+  "prior_attempt": "Same image with the earlier host transport stopped on lease expiry at 269.6668 s. Final host renews during slow snapshot reads and emits detailed positions after high impedance.",
+  "whole": {
+    "result": "DONE",
+    "score_events": 2441,
+    "loaded": 2441,
+    "consumed": 2441,
+    "end_tick": 5613333,
+    "played_ticks": 5613333,
+    "elapsed_s": 280.66665,
+    "initial_counts": 10381,
+    "final_counts": 4588392,
+    "observed_turns": 279.419617,
+    "mean_rpm": 59.73341,
+    "bus_start_mv": 11754,
+    "axis_peaks": [
+      -3,
+      187,
+      40,
+      498
+    ],
+    "quadrature_error_peaks_ma": [
+      40,
+      22
+    ],
+    "neutral_events": 17,
+    "max_cycles": 3268,
+    "highz": true,
+    "fault": 0,
+    "cruise": {
+      "cruise_rpm": 59.998,
+      "p05": 56.554,
+      "p95": 63.331,
+      "cv_pct": 3.31,
+      "reverse_steps": 0,
+      "samples": 3656,
+      "max_read_gap_ms": 231
+    }
+  },
+  "recording": {
+    "result": "DONE",
+    "score_events": 2441,
+    "loaded": 2441,
+    "consumed": 2441,
+    "end_tick": 5613333,
+    "played_ticks": 5613333,
+    "elapsed_s": 280.66665,
+    "initial_counts": 9040,
+    "final_counts": 4586989,
+    "observed_turns": 279.415833,
+    "mean_rpm": 59.7326,
+    "bus_start_mv": 11723,
+    "axis_peaks": [
+      -3,
+      188,
+      40,
+      497
+    ],
+    "quadrature_error_peaks_ma": [
+      40,
+      22
+    ],
+    "neutral_events": 12,
+    "max_cycles": 3268,
+    "highz": true,
+    "fault": 0,
+    "cruise": {
+      "cruise_rpm": 60.002,
+      "p05": 55.955,
+      "p95": 63.992,
+      "cv_pct": 3.92,
+      "reverse_steps": 0,
+      "samples": 3668,
+      "max_read_gap_ms": 219
+    }
+  },
+  "external_stop": {
+    "result": "STOP",
+    "score_events": 55,
+    "loaded": 40,
+    "consumed": 26,
+    "end_tick": 240000,
+    "played_ticks": 102638,
+    "elapsed_s": 5.1319,
+    "initial_counts": 873,
+    "final_counts": 74603,
+    "observed_turns": 4.500122,
+    "mean_rpm": 52.61352,
+    "bus_start_mv": 11726,
+    "axis_peaks": [
+      -3,
+      184,
+      36,
+      461
+    ],
+    "quadrature_error_peaks_ma": [
+      36,
+      17
+    ],
+    "neutral_events": 0,
+    "max_cycles": 3268,
+    "highz": true,
+    "fault": 0,
+    "method": "play.ps1 -Stop in response to the 5 second progress update",
+    "note": "elapsed_s is playback duration, not STOP latency."
+  }
+}

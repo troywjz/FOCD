@@ -1,0 +1,136 @@
+{
+  "image_sha256": "9f4459c8c7daf334971b6cf901d34bcc5f65632de73595538f427278851c7a1f",
+  "image_bytes": 50080,
+  "profile": "MotionRecital",
+  "polyphony": 4,
+  "scope": "3S bench, MT6701, 7 pole pairs. No music is stored in this release.",
+  "clock_hz": 20000,
+  "audio_update_hz": 10000,
+  "peak_setting_ma": 100,
+  "field_ma": 125,
+  "electrical_mhz": 125,
+  "frame_limit": 3300,
+  "phase_cutoff_ma": 200,
+  "voltage_limit_mv": 400,
+  "axis_peaks_units": [
+    "min alpha mA",
+    "max alpha mA",
+    "abs beta mA",
+    "max travel error counts"
+  ],
+  "beta_error_peaks_units": [
+    "instantaneous mA",
+    "filtered mA"
+  ],
+  "short_run": {
+    "result": "DONE",
+    "score_events": 55,
+    "loaded": 55,
+    "consumed": 55,
+    "end_tick": 240000,
+    "played_ticks": 240000,
+    "elapsed_s": 12.0,
+    "initial_counts": 13896,
+    "final_counts": 17283,
+    "observed_turns": 0.206726,
+    "mean_rpm": 1.03363,
+    "bus_start_mv": 12106,
+    "axis_peaks": [
+      -171,
+      160,
+      136,
+      480
+    ],
+    "beta_error_peaks_ma": [
+      69,
+      11
+    ],
+    "neutral_events": 4,
+    "max_cycles": 3074,
+    "highz": true,
+    "fault": 0
+  },
+  "external_stop": {
+    "result": "STOP",
+    "score_events": 150,
+    "loaded": 95,
+    "consumed": 81,
+    "end_tick": 240000,
+    "played_ticks": 124844,
+    "elapsed_s": 6.2422,
+    "initial_counts": 900,
+    "final_counts": 2287,
+    "observed_turns": 0.084656,
+    "mean_rpm": 0.81371,
+    "bus_start_mv": 12116,
+    "axis_peaks": [
+      -153,
+      150,
+      147,
+      354
+    ],
+    "beta_error_peaks_ma": [
+      60,
+      12
+    ],
+    "neutral_events": 3,
+    "max_cycles": 3070,
+    "highz": true,
+    "fault": 0
+  },
+  "operator_short_run": "能辨认旋律，也看到转动",
+  "host_checks": 82,
+  "arm_matrix": 26,
+  "whole": {
+    "result": "DONE",
+    "score_events": 2441,
+    "loaded": 2441,
+    "consumed": 2441,
+    "end_tick": 5613333,
+    "played_ticks": 5613333,
+    "elapsed_s": 280.66665,
+    "initial_counts": 2286,
+    "final_counts": 84207,
+    "observed_turns": 5.000061,
+    "mean_rpm": 1.0689,
+    "bus_start_mv": 12098,
+    "axis_peaks": [
+      -163,
+      167,
+      147,
+      608
+    ],
+    "beta_error_peaks_ma": [
+      66,
+      24
+    ],
+    "neutral_events": 76,
+    "max_cycles": 3074,
+    "highz": true,
+    "fault": 0,
+    "arrangement": "User-supplied piano score, reduced to four simultaneous voices. 48 excess note attacks omitted.",
+    "reverse_intervals": [
+      {
+        "start_s": 70,
+        "end_s": 71,
+        "delta_counts": -100
+      },
+      {
+        "start_s": 280,
+        "end_s": 280,
+        "delta_counts": -1
+      }
+    ]
+  },
+  "post_reset": {
+    "image_verified": true,
+    "mode": 0,
+    "capabilities": 0,
+    "motion_fault": 0,
+    "runtime_fault": 0,
+    "ccer": 0,
+    "bdtr": 8192,
+    "highz": true
+  },
+  "prior_trials": "Earlier static build stopped on 65 counts displacement at 264.8 s. Earlier rotating builds had tracking and reset failures. This record applies to the image hash above only."
+}
