@@ -20,25 +20,19 @@
 
 参数集中在`Core/Inc/motion_supply_config.h`；安装配置还能收窄窗口。3S运行中跌到2S区间会关断，档位保持3S。自动识别依据正常电压区间；深度亏电3S与正常2S存在电压重叠，电池BMS负责单节保护。软件总包络为13000 mV，实际运行仍受锁存窗口限制。
 
-构建候选版：在`firmware/focd_mini`执行`cmake --preset MotionAdaptive`和`cmake --build --preset MotionAdaptive`。该预设沿用已验收台架的显式200 mA每相截止、400 mV矢量上限和交错控制节拍；常规构建默认150 mA截止。候选BIN为50,160字节，SHA256 `7c7305a201013162a93dd927b5a2a5d94aa86330e2ff48e2ce9f54b76fe14ee4`。
+### 3S平顺旋转实测
 
-无电池实板已完成烧录校验、ADC专用供电检查和最终复位：测得2527 mV，档位未识别，供电准入拒绝，控制帧0，三相比较值0，PWM/MOE关闭。该检查采用`tools/check_motion_power.py --manifest <匹配镜像的manifest.json> --connect --expect-no-battery`，仅采样ADC，不启动驱动准备。检查须由唯一台架会话执行。[结构化证据](evidence/multivoltage_logic_20261228.json)保留测量与镜像信息。
+[3S运行包](../release/rotation_3s_20261229/)对应50,208字节BIN，SHA256 `0330becdd6e67339c3c375a11ddbb17be2517aadde1d1804e73854664499364e`。在`firmware/focd_mini`执行`cmake --preset MotionAdaptive`和`cmake --build --preset MotionAdaptive`构建ELF。台架每相截止200 mA，电压矢量上限400 mV，电流和限值30 mA。常规构建默认每相截止150 mA。
 
-主机模型覆盖7.4、8.4、11.1、12.6 V下的电流/速度/位置级联以及运行中母线变化。
+3S下电流旋转频率高于0.5电Hz时，频率爬升由250 ms延长到750 ms。起始相位仍由编码器确定。MOL3首通道采样延长0.5 µs，使三个采样时刻等量后移。速度估算使用同一个角度样本，提前到SSI帧计算。相序探测确认正向UVW时省去重复映射。动态PWM写入截止、3300周期整帧截止与电流保护保持。
 
-2026-12-29新增[3S带电实板证据](evidence/multivoltage_3s_motion_20261229.json)：母线约12.2 V，档位锁存3S；150 mA、±0.5电Hz（约4.3 rpm）正反各6秒，编码器约+134°/-134°，用户确认平顺可接受。周期峰值3206/3300，故障为零；54次孤立残差按原规则中性处理。相序探测使用已允许的200 mV，150 mV在3S上信号过低，已记录准入失败与关断。400 mV矢量上限和200 mA台架每相截止保持。
+[验收记录](../release/rotation_3s_20261229/acceptance.json)及[实测轨迹](../release/rotation_3s_20261229/trace.csv)覆盖两个起点。母线约12.17 V，200 mV探测，150 mA、±2电Hz，两组正反各10秒。每段约2.64圈，稳态转速绝对值17.04–17.16 rpm，用户确认平顺性与2S相当。第二组先低速移动约14°。两轮分别记录25和24次孤立残差中性处理，峰值3100/3300周期，零故障。诊断脚本还检查了采样电角误差，四段峰值均低于75°。固件使用旋转电流矢量，机械位置和速度闭环另行验收。
 
-双向外部STOP各自将10秒计划在约3秒提前结束：独立进程写入停止文件，唯一ST-LINK工作进程发送STOP；文件请求到主机读回空闲约101/47 ms，均高阻、零故障。此数值包含主机调度与SWD通信。最终复位后核对镜像匹配，mode/capabilities/fault均0，PWM与MOE关闭。
+独立进程在正反转运行约3秒时写STOP文件，10秒命令分别于3.17和3.12秒读回空闲。发起文件写入到读回约152和101 ms，包含主机调度与SWD通信。正式脚本还在校零、相序探测、对齐和换向间检查STOP，实板对齐取消在约233 ms结束，未启动旋转。每次均确认输出高阻，最终复位后读回默认关断。参见[启动与停止命令](../README.md)。
 
-在**已生成并核对镜像匹配的候选运行包目录**、连接ST-LINK的电脑上，以其pyOCD Python运行以下参数；每轮先复位并清除旧`stop.request`：
+### 此前试验与适用范围
 
-```powershell
-python -B continuous_trial.py --drive --ma 150 --probe-mv 200 --ehz 0.5 -0.5 --duration-ms 6000 --stop-file stop.request
-# 另一个窗口，进入同一运行包目录后发出STOP：
-Set-Content -LiteralPath stop.request -Value STOP
-```
-
-`--probe-mv`默认仍为150，保持旧2S演示入口。3S本轮±2电Hz试验出现往复摆动，列为未通过档位；候选版2S复测、3S更高转速及速度/位置机械闭环继续按独立项目验收。接电池前先断开ST-LINK的3.3 V供电线，保留SWD和共地。
+早期镜像`7c7305a2…`的[无电池检查](evidence/multivoltage_logic_20261228.json)和[3S低速记录](evidence/multivoltage_3s_motion_20261229.json)按原镜像保留。该镜像出现过±2电Hz摆动及连续残差关断。开发中三通道同时延长采样的中间版本触发PWM截止，已淘汰。主机模型覆盖7.4、8.4、11.1、12.6 V，当前3S镜像的2S带电复测待执行。
 
 [可编辑图](motion_control.drawio)新增“Supply latch”页。旧旋转BIN、配置和恢复入口保持在固定release目录。
 

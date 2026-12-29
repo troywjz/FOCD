@@ -1,0 +1,149 @@
+{
+  "date": "2026-12-29",
+  "image_sha256": "0330becdd6e67339c3c375a11ddbb17be2517aadde1d1804e73854664499364e",
+  "reference_ma": 150,
+  "phase_trip_ma": 200,
+  "probe_mv": 200,
+  "voltage_limit_mv": 400,
+  "ramp_ms": 750,
+  "electrical_hz": [
+    2,
+    -2
+  ],
+  "pairs": [
+    {
+      "bus_mv": 12172,
+      "peak_cycles": 3084,
+      "neutral_events": 25,
+      "fault": 0,
+      "highz": true,
+      "run": "v2_pair",
+      "segments": [
+        {
+          "index": 0,
+          "ehz": 2.0,
+          "duration_ms": 10000,
+          "ma": 150,
+          "initial_angle": 11779,
+          "sample_count": 130,
+          "observed_turns": 2.64417,
+          "steady_rpm": 17.037,
+          "max_sampled_electrical_error_deg": 64.171
+        },
+        {
+          "index": 1,
+          "ehz": -2.0,
+          "duration_ms": 10000,
+          "ma": 150,
+          "initial_angle": 5947,
+          "sample_count": 129,
+          "observed_turns": -2.64795,
+          "steady_rpm": -17.152,
+          "max_sampled_electrical_error_deg": 70.351
+        }
+      ]
+    },
+    {
+      "bus_mv": 12178,
+      "peak_cycles": 3100,
+      "neutral_events": 24,
+      "fault": 0,
+      "highz": true,
+      "run": "v2_sector",
+      "segments": [
+        {
+          "index": 0,
+          "ehz": 0.5,
+          "duration_ms": 1140,
+          "ma": 150,
+          "initial_angle": 11774,
+          "sample_count": 15,
+          "observed_turns": 0.03802
+        },
+        {
+          "index": 1,
+          "ehz": 2.0,
+          "duration_ms": 10000,
+          "ma": 150,
+          "initial_angle": 12384,
+          "sample_count": 129,
+          "observed_turns": 2.64337,
+          "steady_rpm": 17.153,
+          "max_sampled_electrical_error_deg": 65.715
+        },
+        {
+          "index": 2,
+          "ehz": -2.0,
+          "duration_ms": 10000,
+          "ma": 150,
+          "initial_angle": 6533,
+          "sample_count": 130,
+          "observed_turns": -2.6424,
+          "steady_rpm": -17.158,
+          "max_sampled_electrical_error_deg": 74.251
+        }
+      ]
+    }
+  ],
+  "stops": [
+    {
+      "index": 0,
+      "ehz": 2.0,
+      "duration_ms": 10000,
+      "ma": 150,
+      "epoch": 1798525477.2486637,
+      "initial_angle": 12391,
+      "sample_count": 39,
+      "observed_turns": 0.66608,
+      "bus_mv": 12170,
+      "peak_cycles": 3076,
+      "neutral_events": 2,
+      "fault": 0,
+      "highz": true,
+      "stop_requested_epoch": 1798525480.265,
+      "idle_epoch": 1798525480.4174056,
+      "request_to_idle_ms": 152.41,
+      "elapsed_s": 3.1687
+    },
+    {
+      "index": 0,
+      "ehz": -2.0,
+      "duration_ms": 10000,
+      "ma": 150,
+      "epoch": 1798525509.074862,
+      "initial_angle": 7841,
+      "sample_count": 40,
+      "observed_turns": -0.66467,
+      "bus_mv": 12170,
+      "peak_cycles": 3094,
+      "neutral_events": 2,
+      "fault": 0,
+      "highz": true,
+      "stop_requested_epoch": 1798525512.093,
+      "idle_epoch": 1798525512.194424,
+      "request_to_idle_ms": 101.42,
+      "elapsed_s": 3.1196
+    }
+  ],
+  "stop_during_alignment": {
+    "bus_mv": 12170,
+    "peak_cycles": 3036,
+    "neutral_events": 0,
+    "fault": 0,
+    "highz": true,
+    "counter_ticks": 4656,
+    "rotation_started": false
+  },
+  "operator_observation": "与2S相当，连续平顺",
+  "trace_sha256": "888209a0fd2824745378cf7140877ed4d3f1fc85595154a847a6d3e1cef9fc48",
+  "post_reset": {
+    "mode": 0,
+    "capabilities": 0,
+    "motion_fault": 0,
+    "runtime_fault": 0,
+    "ccer": 0,
+    "bdtr": 8192,
+    "highz": true
+  },
+  "test_scope": "3S, two 10 s pairs, second pair after a brief 0.5 eHz positioning move. RPM uses encoder displacement over 1.2 to 9.8 s after first sample. File request to idle includes host and SWD. STOP trials used a separate file writer."
+}

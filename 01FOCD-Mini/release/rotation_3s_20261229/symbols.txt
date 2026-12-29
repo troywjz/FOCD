@@ -1,0 +1,6 @@
+20004328 00000024 b cadence
+200030c0 00000040 B motion_adc_trip
+20004564 00000040 B motion_board_first_fault
+200043a0 00000004 B motion_pwm_callback_fault
+20003104 00000004 B motion_voltage_residual_events
+20000050 00000518 D service.lto_priv.0
