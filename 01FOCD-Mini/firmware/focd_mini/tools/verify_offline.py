@@ -231,7 +231,7 @@ def main():
         "-DCMAKE_BUILD_TYPE=Release", f"-DPython3_EXECUTABLE={sys.executable}")
     run("cmake", "--build", host)
     tests = run("ctest", "--test-dir", host, "-V", "--no-tests=error", log="host.log")
-    if not all(name in tests for name in ("servo_board", "servo_zero", "servo_frames", "servo_math", "servo_resources",
+    if not all(name in tests for name in ("servo_board", "servo_zero", "servo_frames", "servo_math", "servo_resources", "servo_runtime",
                                           "replay_pipeline", "midi_events", "playback", "shadow",
                                           "current_stats", "live_foc", "recital", "recording", "music_check",
                                           "stator_pulse", "jog_timing", "field_probe", "step_check", "sweep_check",

@@ -5,7 +5,7 @@ import struct
 
 MODES = {"stop": 0, "current": 1, "velocity": 2, "position": 3, "relative": 4, "music": 5,
          "openloop":6,"stator_music":7,"current_probe":8,"align":9,"voltage_openloop":10,
-         "rotating_music":11}
+         "rotating_music":11,"haptic":12}
 
 
 def packet(mode, target, duration, session, seq):
@@ -15,6 +15,8 @@ def packet(mode, target, duration, session, seq):
         raise ValueError("invalid target or duration")
     if mode == "stop":
         return struct.pack("<I", 0x504f5453)
+    if mode=="haptic" and target!=0:
+        raise ValueError("haptic captures the current position and requires target zero")
     words = (session, seq, MODES[mode], target & 0xffffffff, duration)
     data = struct.pack("<5I", *words)
     value = 2166136261

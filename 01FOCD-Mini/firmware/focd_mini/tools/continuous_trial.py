@@ -82,3 +82,6 @@ with motor_lab.connect() as probe:
         if t.word(0x40012c20)!=0 or t.word(0x40012c44)&32768:
             raise RuntimeError("TIM1 output still enabled after STOP")
         emit('HIGHZ',True)
+        if 'servo_slot_peak' in Path('symbols.txt').read_text():
+            from servo_evidence import read_evidence
+            emit('SERVO',read_evidence(t))

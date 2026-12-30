@@ -41,6 +41,7 @@ class ResourceTests(unittest.TestCase):
             IMAGE_SHA256=digest,
             BOARD=board,
             HIGHZ=True,
+            SERVO=dict(slot_cycles=[2880] * 20, reserve=1536, observed_used=1132, untouched=404),
             FINAL={"motion": {"mode": 0, "motion_fault": 0, "runtime_fault": 0}},
             START={"index": 0, "duration_ms": 1000},
             SAMPLE={"index": 0, "crc_ok": True},
@@ -56,6 +57,8 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(timing(encode(log), digest)["peak_cycles"], 2880)
         for key, value in (
             ("HIGHZ", False),
+            ("SERVO", dict(log["SERVO"], slot_cycles=[2850] * 20)),
+            ("SERVO", dict(log["SERVO"], observed_used=1352, untouched=184)),
             ("IMAGE_SHA256", "old"),
             ("motion_pwm_callback_fault", [1]),
             ("DONE", dict(log["DONE"], trial_ms=50)),

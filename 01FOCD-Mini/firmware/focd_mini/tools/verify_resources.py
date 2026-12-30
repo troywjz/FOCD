@@ -58,7 +58,7 @@ def enforce(metrics):
 
 
 def timing(log, digest):
-    """Consume exactly one completed continuous_trial log, never stale or idle telemetry."""
+    """Check one continuous_trial or servo_trial log. Travel is a separate acceptance test."""
     rows = {}
     for line in log.splitlines():
         key, sep, value = line.partition("=")
@@ -71,6 +71,7 @@ def timing(log, digest):
             "FINAL",
             "BOARD",
             "HIGHZ",
+            "SERVO",
             "motion_board_first_fault",
             "motion_pwm_callback_fault",
             "motion_adc_trip",
@@ -125,7 +126,27 @@ def timing(log, digest):
         and 0 < peak <= POLICY["max_frame_cycles"],
         f"measured peak {peak} cycles outside target 1..{POLICY['max_frame_cycles']}",
     )
-    return {"status": "measured", "peak_cycles": peak, "frames": board[4], "segments": len(starts)}
+    evidence = one("SERVO")
+    slots = evidence["slot_cycles"]
+    check(
+        len(slots) == 20 and all(type(x) is int and 0 < x <= peak for x in slots) and max(slots) == peak,
+        "phase timing is missing or inconsistent",
+    )
+    check(
+        evidence["reserve"] == POLICY["stack_bytes"]
+        and evidence["reserve"] == evidence["observed_used"] + evidence["untouched"]
+        and evidence["observed_used"] > 0
+        and evidence["untouched"] >= POLICY["min_untouched_stack_bytes"],
+        "stack watermark is missing or too close to the limit",
+    )
+    return {
+        "status": "measured",
+        "peak_cycles": peak,
+        "frames": board[4],
+        "segments": len(starts),
+        "observed_stack_bytes": evidence["observed_used"],
+        "stack_free_bytes": evidence["untouched"],
+    }
 
 
 def inspect(args):

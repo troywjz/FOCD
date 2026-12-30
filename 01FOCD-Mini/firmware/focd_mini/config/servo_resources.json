@@ -4,6 +4,7 @@
   "flash_max_bytes": 65536,
   "ram_code_max_bytes": 10752,
   "stack_bytes": 1536,
+  "min_untouched_stack_bytes": 256,
   "heap_min_bytes": 512,
   "max_function_stack_bytes": {
     "main": 320,
