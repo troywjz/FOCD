@@ -102,6 +102,14 @@ int main(void)
 
   /* USER CODE BEGIN 1 */
   BenchSafety_CaptureReset();
+#ifdef FOCD_MOTION_SERVO
+  /* Paint only unused stack before HAL/SysTick start. Inspect after STOP.
+   * 水位从 main 开始，避开当前栈帧和异常入栈余量。 */
+  extern uint32_t _sstack;
+  const uintptr_t top=(uintptr_t)__get_MSP()-64U;
+  for(uintptr_t p=(uintptr_t)&_sstack;p<top;p+=4U)
+    *(volatile uint32_t *)p=0xa55ac33cU;
+#endif
 
   /* USER CODE END 1 */
 

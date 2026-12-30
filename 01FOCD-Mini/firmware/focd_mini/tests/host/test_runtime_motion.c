@@ -28,6 +28,10 @@ static RuntimeConfig fixture(void)
     .accel=12000,.current_slew=20000,.min_position=-100000,.max_position=100000,
     .max_current=100,.max_error=3000,.position_kp_q12=4096,
     .speed_kp_q12=1024,.speed_ki_q12=12};
+#ifdef FOCD_MOTION_SERVO
+  c.control_divider=2;
+  c.foc.ki_step_q12*=2;
+#endif
   return c;
 }
 
@@ -78,6 +82,9 @@ static RuntimeFault tick(Sim *s,uint32_t n)
 {
   uint16_t angle=(uint16_t)lround(s->position*s->cfg.foc.direction)&0x3fffU;
   s->in.seq=n; s->in.time_us=n*50U;
+#ifdef FOCD_MOTION_SERVO
+  s->in.seq=n+1U;s->in.ssi_updated=(n&1U)==0U;s->in.pwm_active=s->out.valid;
+#endif
   encoder_frame(angle,s->in.ssi);
   assert(RlPlant_Sample(&s->electrical,s->in.adc));
   RuntimeFault rc=MotionRuntime_Step(&s->r,&s->in,&s->upload,&s->out);
@@ -176,6 +183,28 @@ static void run_full_turns(int direction,int encoder_direction)
 
 int main(void)
 {
+#ifdef FOCD_MOTION_SERVO
+  for(int sign=-1;sign<=1;sign+=2){
+    Sim s;init(&s);
+    assert(RlPlant_Init(&s.electrical,2.5,280e-6,11700));
+    command(&s,1,MOT_CURRENT,sign*40,500);
+    for(unsigned n=0;n<1000;n++)assert(tick(&s,n)==RUN_OK);
+    assert(s.out.valid && abs(s.out.foc.iq_ma-sign*40)<10);
+    s.upload.commit=MOTION_STOP;assert(tick(&s,1000)==RUN_OK && !s.out.valid);
+    init(&s);
+    assert(RlPlant_Init(&s.electrical,2.5,280e-6,11700));
+    command(&s,1,MOT_HAPTIC,0,5000);
+    for(unsigned n=0;n<80000;n++){
+      if(n && n%400U==380U)s.upload.heartbeat=n/400U+2U;
+      if(n>=1000 && n<21000)s.position+=sign*0.05;
+      assert(tick(&s,n)==RUN_OK && abs(s.r.motor.iq)<=50);
+      if(n==21000)assert(s.r.motor.iq*sign<0);
+    }
+    printf("spring: imposed %+d counts, end error %.1f counts\n",sign*1000,s.position-7000);
+    assert(fabs(s.position-7000)<70);
+    s.upload.commit=MOTION_STOP;assert(tick(&s,80000)==RUN_OK && !s.out.valid);
+  }
+#endif
   for(int encoder=-1;encoder<=1;encoder+=2)
     for(int direction=-1;direction<=1;direction+=2)run_full_turns(direction,encoder);
   for(int direction=-1;direction<=1;direction+=2)

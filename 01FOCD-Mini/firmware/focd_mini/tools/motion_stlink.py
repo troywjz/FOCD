@@ -151,7 +151,7 @@ class StlinkMotionTransport:
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("manifest",type=Path)
-    p.add_argument("action",choices=("status","stop","current","velocity","position","relative"))
+    p.add_argument("action",choices=("status","stop","current","velocity","position","relative","haptic"))
     p.add_argument("target",type=int,nargs="?",default=0)
     p.add_argument("--duration-ms",type=int,default=500)
     p.add_argument("--drive",action="store_true")

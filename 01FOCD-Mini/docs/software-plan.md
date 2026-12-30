@@ -8,6 +8,24 @@
 
 [60 rpm 演奏固件](../firmware/motor_recital/)使用固定 α 轴注入和 10 kHz 四声部合成。两轮实板各完成 280.67 秒和 2,441 个事件，巡航 59.998 / 60.002 rpm，现场确认旋律清楚、转动平顺。另一次用 `play.ps1 -Stop` 在播放 5.13 秒时中止并确认关断。主机回归83项、ARM构建26项通过。[原慢转版](../release/recital_3s_20261229/)保留整曲与外部STOP验收记录。操作见[演奏说明](../firmware/motor_recital/README.md)。
 
+## MotionServo 资源预算
+
+单独的 Release 预设供后续伺服开发使用。与同配置 MotionAdaptive 对比，两者均为 150 mA 每相截止、弱磁放行关闭、20 kHz 采样和保护、10 kHz 编码器和电流控制。保留逐帧 STOP、供电档位锁存和原保护截止时间。2S、3S 正反转与 60 rpm 演奏继续使用已验收固件。
+
+| 项目 | 同配置参考 | MotionServo | 构建限制 |
+|---|---:|---:|---:|
+| SRAM 含堆栈预留 | 19,328 B | 15,240 B | ≤16,384 B |
+| 校零工作区 | 4,000 B | 496 B | ≤512 B |
+| 栈预留 | 1,024 B | 1,536 B | ≥1,536 B |
+| Flash | 49,912 B | 44,240 B | ≤65,536 B |
+
+校零保留 16 帧丢弃、256 帧拟合与 128 帧独立复核，采集时累积统计量。伺服版移除演奏队列，复用演奏版的 SPI 流水读取和定时器进位错峰。剩余 5,240 B 中，首阶段保留 4,096 B 余量，新模块在当前上限内可增加 1,144 B。每次接入模块后复核静态用量、运行栈峰值和实板时序。
+
+[预算配置](../firmware/focd_mini/config/servo_resources.json)由每次 MotionServo 构建自动检查。GCC 文件给出单函数栈帧。[3S 空载记录](evidence/servo_3s_20261230.json)中，所选完整机械闭环测试的栈水位最高 1,132 B，最少余 404 B。水位从 main 开始统计，未覆盖所有负载。在 `firmware/focd_mini` 可追加两类检查。
+
+- 安装 Unicorn 2.1.4 与 pyelftools 后执行 `python -B tools/verify_offline.py --host-gcc gcc --servo-instructions`。模拟寄存器下，584 帧 PWM、使能和端点状态逐帧一致。运行中断峰值由 1,357 降至 1,302 条 Thumb 指令，启动高阻校零由 468 增至 515 条。两段分别限制为 1,330 和 550 条。模拟不计实际 SPI 等待。
+- 实板回归使用同一 BIN 的新版 `servo_trial.py` 或 `continuous_trial.py` 完整日志。离线执行 `python -B tools/verify_resources.py --require-timing --timing-log trial.log`，核对镜像、完整指令段、故障、节拍、20 个时隙、栈余量和最终高阻。帧主体目标 ≤2,880 周期，超标或缺失证据时失败。默认报告中的 `unmeasured` 表示未实测。时序通过后仍需检查实际速度与位移。提前 STOP 单列，不计作完整指令。
+
 ## 本轮范围与约束
 
 1. 固定实测BIN与构建预设，保留可回退标签和原始数值证据。
@@ -16,9 +34,9 @@
 
 ## 后续目标
 
-- 电流、速度、位置和相对运动各自的机械闭环与负载验收。
+- [机械伺服和力反馈](motion_control.md#motionservo-机械闭环)已做 3S 空载测试。优先改善低速波动和速度偏差，复测不同起点、负载和 2S。
+- 用带限位的外力夹具验证回中、阻尼与释放，记录位移和电流。完成伺服验收后再接入 CAN。
 - 使用现场录音量化演奏音量、音高和失真。
-- CAN与上位机接口的产品化。
 - Stage 2外置编码器、Stage 3大功率驱动、Stage 4关节模组。
 
 上述项目保留规划，本轮不扩展实现。[历史设计方案](archive/software_design_20261228.md)保存原接口、引脚表和架构设想；[当前运动说明](motion_control.md)与[实板证据](logic_power_progress.md)为现状入口。

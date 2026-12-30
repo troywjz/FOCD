@@ -99,6 +99,24 @@ static void configure_rotate(Encoderless *e,int32_t mhz,uint32_t ms) {
   if(e->soft_start && !e->voltage_rotate && mag>MOTION_3S_RAMP_THRESHOLD_MHZ)
     e->ramp_ticks=MOTION_3S_RAMP_MS*(ENCODERLESS_TICK_HZ/1000U);
   const uint64_t turn=mag*4294967296ULL;
+#ifdef FOCD_MOTION_SERVO
+  /* Factor 1024 out of numerator and denominator exactly. Both supported
+   * ramps are even and the sum of two reduced residues fits uint32. */
+  _Static_assert(MOTION_3S_RAMP_MS*20U<=50000U && ENCODERLESS_TICK_HZ==20000U,"DDS bounds");
+  e->phase_denominator=390625U*(e->ramp_ticks/10U);
+  /* turn/20,000,000 = (mag*65536)*256/78125. Split the numerator
+   * before shifting to keep every quotient exact in 32-bit hardware.
+   * No sequential 64-bit divisions in the arm slot. */
+  _Static_assert(ENCODERLESS_MAX_ELECTRICAL_MHZ<=65535U,"bounded rotation frequency");
+  uint32_t scaled=(uint32_t)mag<<16;
+  uint32_t frac=(scaled%78125U)<<8;
+  e->phase_const_whole=((scaled/78125U)<<8)+frac/78125U;
+  e->phase_const_remainder=(frac%78125U)*(e->ramp_ticks/2U);
+  e->phase_increment_whole=e->phase_const_whole/(2U*e->ramp_ticks);
+  e->phase_increment_remainder=(uint32_t)(turn>>10)-e->phase_increment_whole*e->phase_denominator;
+  e->phase_accel_whole=e->phase_const_whole/e->ramp_ticks;
+  e->phase_accel_remainder=(uint32_t)(turn>>9)-e->phase_accel_whole*e->phase_denominator;
+#else
   e->phase_denominator=40000000ULL*e->ramp_ticks;
   e->phase_increment_whole=(uint32_t)(turn/e->phase_denominator);
   e->phase_increment_remainder=turn%e->phase_denominator;
@@ -106,6 +124,7 @@ static void configure_rotate(Encoderless *e,int32_t mhz,uint32_t ms) {
   e->phase_accel_remainder=(2ULL*turn)%e->phase_denominator;
   e->phase_const_whole=(uint32_t)(turn/20000000ULL);
   e->phase_const_remainder=(turn%20000000ULL)*(2ULL*e->ramp_ticks);
+#endif
 }
 MOTION_OUTLINE bool Encoderless_StartRotate(Encoderless *e,int32_t mhz,uint16_t ma,uint32_t ms) {
   if(!e||e->fault!=ENCODERLESS_FAULT_NONE||!e->qualified||mhz==0||mhz>ENCODERLESS_MAX_ELECTRICAL_MHZ||mhz<-ENCODERLESS_MAX_ELECTRICAL_MHZ||ma==0||ma>ENCODERLESS_MAX_DRIVE_MA||ms<500U||ms>ENCODERLESS_MAX_DURATION_MS){if(e&&e->fault==ENCODERLESS_FAULT_NONE)trip(e,ENCODERLESS_FAULT_CONFIG);return false;}
@@ -132,7 +151,7 @@ MOTION_FASTCODE bool Encoderless_RotateStep(Encoderless *e,EncoderlessCommand *o
     uint32_t delta;
     if(elapsed<e->ramp_ticks)
     {
-      uint64_t sum=e->phase_remainder+e->phase_increment_remainder;
+      __typeof__(e->phase_remainder) sum=e->phase_remainder+e->phase_increment_remainder;
       uint32_t carry=(sum>=e->phase_denominator);
       if(carry)sum-=e->phase_denominator;
       e->phase_remainder=sum;
@@ -146,7 +165,7 @@ MOTION_FASTCODE bool Encoderless_RotateStep(Encoderless *e,EncoderlessCommand *o
     }
     else
     {
-      uint64_t sum=e->phase_remainder+e->phase_const_remainder;
+      __typeof__(e->phase_remainder) sum=e->phase_remainder+e->phase_const_remainder;
       uint32_t carry=(sum>=e->phase_denominator);
       if(carry)sum-=e->phase_denominator;
       e->phase_remainder=sum;

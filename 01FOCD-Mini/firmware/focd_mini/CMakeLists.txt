@@ -96,6 +96,7 @@ set(FOCD_MOTION_CURRENT_GAIN_MV_A "1200" CACHE STRING "MOC1/MOL1 current-sense g
 set_property(CACHE FOCD_MOTION_CURRENT_GAIN_MV_A PROPERTY STRINGS 150 300 600 1200)
 set(FOCD_MOTION_PHASE_LIMIT_MA "150" CACHE STRING "Explicit bench phase cutoff in mA (150 default, 200 one-shot trial)")
 option(FOCD_MOTION_RECITAL "Enable buffered stator audio on the interleaved bench" OFF)
+option(FOCD_MOTION_SERVO "Compact calibration and motion-only runtime" OFF)
 set(FOCD_MOTION_CONTROL_DIVIDER "1" CACHE STRING "FOC period in ADC frames: 1=50 us, 2=100 us with interleaved SSI")
 option(FOCD_MOTION_ALLOW_WEAK_MAGNET "Bounded weak-field bench operation with CRC and continuity gates" OFF)
 if(FOCD_MOTION_ALLOW_WEAK_MAGNET AND NOT FOCD_MOTION_CONTROL_DIVIDER STREQUAL "2")
@@ -132,6 +133,25 @@ endif()
 if(FOCD_CPU_BENCH_SSI_DMA AND NOT FOCD_CPU_BENCH_SSI)
     message(FATAL_ERROR "FOCD_CPU_BENCH_SSI_DMA needs FOCD_CPU_BENCH_SSI=ON")
 endif()
+if(FOCD_MOTION_SERVO AND (NOT FOCD_MOTION OR FOCD_MOTION_RECITAL OR FOCD_MOTION_ADC_TRACE OR
+   FOCD_CPU_BENCH OR FOCD_RUNTIME_FLASH OR NOT FOCD_MOTION_CONTROL_DIVIDER STREQUAL "2"))
+    message(FATAL_ERROR "MotionServo requires interleaved motion without recital, trace, CPU bench or Flash runtime")
+endif()
+if(FOCD_MOTION_SERVO)
+    find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/config/servo_resources.json" servo_policy)
+    string(JSON servo_stack GET "${servo_policy}" stack_bytes)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS config/servo_resources.json)
+    target_link_options(${CMAKE_PROJECT_NAME} PRIVATE "-Wl,--defsym=__servo_stack_bytes=${servo_stack}")
+    # Recheck even when an incremental build reuses an unchanged ELF.
+    add_custom_target(servo_resources ALL
+        COMMAND "${CMAKE_OBJCOPY}" -O binary "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>"
+                "${CMAKE_CURRENT_BINARY_DIR}/focd_mini_motion.bin"
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/verify_resources.py"
+                --elf "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>" --nm "${CMAKE_NM}"
+                --objdump "${CMAKE_OBJDUMP}" --objcopy "${CMAKE_OBJCOPY}"
+        DEPENDS ${CMAKE_PROJECT_NAME} VERBATIM)
+endif()
 if(FOCD_MOTION)
     if(FOCD_SHADOW OR FOCD_BOARD_CHECK OR FOCD_POR_CHECK OR FOCD_SYNC_CHECK OR
        FOCD_LIVE_CHECK OR FOCD_MUSIC_CHECK OR FOCD_PULSE_CHECK OR FOCD_BRAKE_CHECK OR
@@ -155,6 +175,9 @@ if(FOCD_MOTION)
     # established live/music fixtures' Release LTO; retain hardware deadlines.
     set_property(TARGET focd_motion_core focd_motion_stm32 PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
     foreach(motion_target focd_motion_core focd_motion_stm32 ${CMAKE_PROJECT_NAME})
+        if(FOCD_MOTION_SERVO)
+            target_compile_definitions(${motion_target} PRIVATE FOCD_MOTION_SERVO=1)
+        endif()
         if(FOCD_MOTION_RECITAL)
             if(NOT FOCD_MOTION_CONTROL_DIVIDER STREQUAL "2")
                 message(FATAL_ERROR "Recital requires interleaved control")

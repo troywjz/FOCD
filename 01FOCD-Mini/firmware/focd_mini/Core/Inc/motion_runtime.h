@@ -63,9 +63,13 @@ typedef struct {
   MotionMailbox mailbox;
   MiniFoc foc;
   MiniFocOutput held_output;
+#ifndef FOCD_MOTION_SERVO
   MotionMusic music;
+#endif
   Encoderless electrical;
+#ifndef FOCD_MOTION_SERVO
   volatile MotionMusicUpload *music_upload;
+#endif
   MotionFeedback feedback;
   RuntimeFault fault;
   MiniSpiResult sensor_fault;
@@ -74,15 +78,26 @@ typedef struct {
   uint32_t previous_us, previous_seq, elapsed_ms, frames;
   uint32_t control_seq;
   int32_t speed_q8;
-  uint16_t previous_angle, speed_angle, previous_raw_angle, music_anchor, music_saturated;
+  uint16_t previous_angle, speed_angle, previous_raw_angle;
+#ifndef FOCD_MOTION_SERVO
+  uint16_t music_anchor, music_saturated;
+#endif
   uint8_t last_sensor_mg, voltage_residual_streak;
-  bool seen, foc_active, music_started, electrical_started, prime_pending, slow_started;
+  bool seen, foc_active;
+#ifndef FOCD_MOTION_SERVO
+  bool music_started;
+#endif
+  bool electrical_started, prime_pending, slow_started;
   bool held_valid;
+#ifndef FOCD_MOTION_SERVO
   bool music_prepare_in_main;
   volatile uint32_t music_prepare_fault;
+#endif
 } MotionRuntime;
 RuntimeFault MotionRuntime_Init(MotionRuntime *r, const RuntimeConfig *cfg);
+#ifndef FOCD_MOTION_SERVO
 void MotionRuntime_PrepareMusic(MotionRuntime *runtime);
+#endif
 RuntimeFault MotionRuntime_Step(MotionRuntime *r, const RuntimeInput *in,
                                 volatile MotionUpload *upload, RuntimeOutput *out);
 #endif

@@ -10,6 +10,10 @@ MOTION_SWDEXPORT volatile MotionSnapshot motion_snapshot;
 MOTION_SWDEXPORT volatile MotionSensorReport motion_sensor_report;
 _Static_assert(sizeof(MotionSensorReport)==32,"sensor snapshot ABI");
 static MotionService service={.report={.magic=MOTION_REPORT_MAGIC,.abi=MOTION_ABI}};
+#ifdef FOCD_MOTION_SERVO
+/* SWD reads only after the matching snapshot ACK. No ADC IRQ copy. */
+MOTION_SWDEXPORT volatile int32_t servo_dq_snapshot[4];
+#endif
 static MotionActuator board;
 static bool active;
 static volatile bool revoked;
@@ -76,7 +80,9 @@ static void publish_group(void)
 #else
 void MotionEndpoint_Publish(void)
 {
+#ifndef FOCD_MOTION_SERVO
   if(!revoked)MotionRuntime_PrepareMusic(&service.runtime);
+#endif
 #endif
   uint32_t request=motion_snapshot.request;
   if(request==motion_snapshot.ack)
@@ -104,6 +110,12 @@ void MotionEndpoint_Publish(void)
       motion_sensor_report.status=service.runtime.sensor_fault;
       motion_sensor_report.phase16=service.runtime.foc.last_phase;
       motion_sensor_report.frame_seq=service.runtime.previous_seq;
+#ifdef FOCD_MOTION_SERVO
+      servo_dq_snapshot[0]=service.runtime.held_output.id_ma;
+      servo_dq_snapshot[1]=service.runtime.held_output.iq_ma;
+      servo_dq_snapshot[2]=service.runtime.held_valid;
+      servo_dq_snapshot[3]=(int32_t)batch_generation;
+#endif
       if(!group_stable(epoch))return;
 #ifdef FOCD_MOTION_RECITAL
       /* service.report is a foreground-only copy. Once its epoch and
@@ -113,11 +125,13 @@ void MotionEndpoint_Publish(void)
       motion_sensor_report.generation=batch_generation;
       break;
     case 1:
+#ifndef FOCD_MOTION_SERVO
       motion_music_report.generation=batch_generation-1U;
       MotionMusic_Publish(&service.runtime.music,&motion_music_report);
       if(!group_stable(epoch))
       { motion_music_report.generation=batch_generation-1U; return; }
       motion_music_report.generation=batch_generation;
+#endif
       break;
     case 2:
       encoderless_report.generation=batch_generation-1U;
@@ -157,7 +171,9 @@ void MotionEndpoint_Publish(void)
   }
   motion_report.generation=batch_generation;
   motion_sensor_report.generation=batch_generation;
+#ifndef FOCD_MOTION_SERVO
   motion_music_report.generation=batch_generation;
+#endif
   encoderless_report.generation=batch_generation;
   atomic_thread_fence(memory_order_release);
   motion_snapshot.ack=batch_request;
@@ -191,9 +207,11 @@ bool MotionEndpoint_Init(const RuntimeConfig *config,const MotionActuator *actua
   batch_pending=false;batch_group=0;
   bool bound=board.arm && board.ready && board.apply && board.off && board.quiesce && commissioned;
   RuntimeFault r=MotionService_Init(&service,config,bound,false);
+#ifndef FOCD_MOTION_SERVO
   service.runtime.music_upload=&motion_music_upload;
   service.runtime.music_prepare_in_main=true;
   motion_music_upload=(MotionMusicUpload){0};
+#endif
   motion_endpoint_report.state=bound && !r ? ENDPOINT_READY : ENDPOINT_UNBOUND;
   return motion_endpoint_report.state==ENDPOINT_READY;
 }
