@@ -82,4 +82,81 @@
       </root>
     </mxGraphModel>
   </diagram>
+  <diagram id="servo_3s" name="MotionServo">
+    <mxGraphModel grid="1" page="1" pageWidth="1180" pageHeight="740">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" value="MotionServo    |    编码器闭环、回中和独立保护    ·    3S 空载候选" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#f5f5f5;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="45" y="25" width="1080" height="50" />
+        </mxCell>
+        <mxCell id="p" parent="1" value="位置 P · 1 kHz&#10;绝对或相对位置 → 目标速度" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="45" y="115" width="240" height="80" />
+        </mxCell>
+        <mxCell id="v" parent="1" value="速度 PI · 1 kHz&#10;斜坡、限速和积分回退" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="360" y="115" width="215" height="80" />
+        </mxCell>
+        <mxCell id="q" parent="1" value="电流模式&#10;直接指定 q 轴电流" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="360" y="258" width="215" height="74" />
+        </mxCell>
+        <mxCell id="h" parent="1" value="力反馈 · 1 kHz&#10;捕获中心，弹簧和阻尼&#10;默认关闭，指令 ≤50 mA" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e9e1f5;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="335" y="395" width="240" height="95" />
+        </mxCell>
+        <mxCell id="selector" parent="1" value="互斥模式&#10;q 轴限幅和变化率限制" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e4f3e6;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="660" y="250" width="187" height="90" />
+        </mxCell>
+        <mxCell id="pi" parent="1" value="d/q 电流 PI · 10 kHz&#10;电压矢量限幅、SVPWM" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e4f3e6;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="910" y="250" width="220" height="90" />
+        </mxCell>
+        <mxCell id="motor" parent="1" value="电机与反馈&#10;MT6701 · 10 kHz&#10;三相采样 · 20 kHz" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="910" y="405" width="220" height="100" />
+        </mxCell>
+        <mxCell id="fb" parent="1" value="角度展开、测速&#10;速度在外环前 200 µs 更新" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="45" y="391" width="220" height="100" />
+        </mxCell>
+        <mxCell id="guard" parent="1" value="保护 · 20 kHz&#10;STOP、电流、母线、心跳&#10;异常立即关断或锁错" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#ffe6cf;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="875" y="105" width="255" height="100" />
+        </mxCell>
+        <mxCell id="end" parent="1" value="空载已测电流、正反转、定位和原位保持。速度跟踪仍有偏差，外力回中与加载待验收。&#10;日常演示继续使用原正反转与录像版固件。" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#fff2cc;strokeColor=#6085a5;">
+          <mxGeometry as="geometry" x="45" y="595" width="1085" height="85" />
+        </mxCell>
+        <mxCell id="p_v" parent="1" source="p" target="v" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="q_selector" parent="1" source="q" target="selector" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="selector_pi" parent="1" source="selector" target="pi" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="pi_motor" parent="1" source="pi" target="motor" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="guard_pi" parent="1" source="guard" target="pi" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="fb_p" parent="1" source="fb" target="p" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="fb_h" parent="1" source="fb" target="h" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="v_selector" parent="1" source="v" target="selector" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;exitX=1;exitY=0.5;entryX=0.5;entryY=0;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="h_selector" parent="1" source="h" target="selector" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;exitX=1;exitY=0.5;entryX=0.5;entryY=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="motor_fb" parent="1" source="motor" target="fb" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;exitX=0.5;exitY=1;entryX=0.5;entryY=1;jettySize=40;dashed=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="fb_v" parent="1" source="fb" target="v" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;exitX=0.85;exitY=0;entryX=0.2;entryY=1;dashed=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="motor_pi" parent="1" source="motor" target="pi" edge="1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeWidth=2;strokeColor=#50728d;exitX=0.8;exitY=0;entryX=0.8;entryY=1;dashed=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

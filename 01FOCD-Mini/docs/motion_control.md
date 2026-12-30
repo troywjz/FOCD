@@ -60,6 +60,33 @@ MOL3先完成高阻和中性PWM两轮采集，各有独立检查，再发布工�
 - 活跃采样入口扩展TIM2溢出；独立CC1为200微秒截止。停采样恢复溢出IRQ，保持关断状态时的监督时钟。
 - PWM保留动态预装载时限及3300周期整帧截止。正常停止进入高阻，故障保持关断；恢复由新的显式准备流程开始。
 
+## MotionServo 机械闭环
+
+本轮使用独立候选固件，保留 2S、3S 和演奏入口。见[可编辑图的 MotionServo 页](motion_control.drawio)和[3S 空载数据](evidence/servo_3s_20261230.json)。本轮结束时已恢复录像版并确认高阻。
+
+编码器每 100 µs 采集一次，速度估计安排在 1 kHz 外环更新前 200 µs。位置 P 输出限速目标，速度 PI 输出 q 轴电流，d/q 电流 PI 在 10 kHz 运行。超过目标速度时加速释放同向积分。独立 STOP、三相电流及母线检查每 50 µs 执行。实测安装限制为每相 150 mA、残差 30 mA、矢量 400 mV、心跳 100 ms。
+
+| 模式 | 实板结果与范围 |
+|---|---|
+| 电流 | +20 mA、−40 mA 短测完成。另一次 +40 mA 在不同起点触发超速，已关断。空载恒电流会持续施加转矩。 |
+| 速度 | 同一组参数下 ±1,500 计数/秒各完成 3 秒。目标 ±5.49 rpm，剔除首 400 ms 后位置拟合为 +4.61、−4.59 rpm，速度仍有波动。 |
+| 位置 | 绝对 9,800、相对 −360 计数，保持末段误差分别为 −7、−13 计数。解除驱动后可回弹。 |
+| 力反馈 | 独立模式 12，默认关闭，命令参数为 0。启动时捕获展开位置作为中心，速度阻尼与回中弹簧共同生成 q 轴指令。实板完成零位保持和提前 STOP，外力偏转后的回中仅完成仿真。 |
+
+力反馈参数在 [servo_config.h](../firmware/focd_mini/Core/Inc/servo_config.h) 中。死区 8 计数，弹簧每 32 计数产生 1 mA，阻尼每 128 计数/秒产生 1 mA 反向电流。指令上限 50 mA，变化率上限 5,000 mA/s，超出中心 ±90° 锁错，安装限制更低时取更低值。此模式未测量外部力或标定实际转矩。
+
+### 台架复核
+
+在匹配固件的测试包目录放置 BIN、`manifest.json`、`symbols.txt` 和已核实的本机安装记录。安装记录需有传感器方向、电角零点、相序、极性、增益、工作零点、采样窗口和关断依据。原演示的 `sensor_profile.json` 缺少这些字段。使用仓库 tools 目录中的脚本和依赖，以下示例默认离线。
+
+```powershell
+$tools = Join-Path (git rev-parse --show-toplevel) '01FOCD-Mini/firmware/focd_mini/tools'
+python -B "$tools/servo_trial.py" installation.json velocity 1500 --duration-ms 3000
+python -B "$tools/servo_trial.py" installation.json haptic 0 --duration-ms 2000
+```
+
+实板需使用对应的 MotionServo 镜像、复位后高阻起步、固定空载、断开 ST-LINK 3.3 V 线，明确授权后加 `--drive`。每次只运行一条命令，另一个终端在同一目录写入 `Set-Content stop.request STOP` 可中止，已有停止文件会阻止启动。结束核对 `HIGHZ=true` 后由台架包装脚本复位。切勿用手接触带电转轴。实板未经加载和外力验收。
+
 ## 核对与操作
 
 在`firmware/focd_mini`运行：
