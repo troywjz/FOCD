@@ -56,7 +56,9 @@ void MotionService_StopDeferred(MotionService *s)
 {
   if(!s)return;
   MotorMotion_Stop(&s->runtime.motor);
+#ifndef FOCD_MOTION_SERVO
   MotionMusic_Stop(&s->runtime.music);s->runtime.music_started=false;
+#endif
   Encoderless_Stop(&s->runtime.electrical);s->runtime.electrical_started=false;
   s->runtime.foc.integral_q12[0]=s->runtime.foc.integral_q12[1]=0;
   s->runtime.foc_active=false;s->upload.commit=0;

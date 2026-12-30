@@ -76,7 +76,9 @@ static void publish_group(void)
 #else
 void MotionEndpoint_Publish(void)
 {
+#ifndef FOCD_MOTION_SERVO
   if(!revoked)MotionRuntime_PrepareMusic(&service.runtime);
+#endif
 #endif
   uint32_t request=motion_snapshot.request;
   if(request==motion_snapshot.ack)
@@ -113,11 +115,13 @@ void MotionEndpoint_Publish(void)
       motion_sensor_report.generation=batch_generation;
       break;
     case 1:
+#ifndef FOCD_MOTION_SERVO
       motion_music_report.generation=batch_generation-1U;
       MotionMusic_Publish(&service.runtime.music,&motion_music_report);
       if(!group_stable(epoch))
       { motion_music_report.generation=batch_generation-1U; return; }
       motion_music_report.generation=batch_generation;
+#endif
       break;
     case 2:
       encoderless_report.generation=batch_generation-1U;
@@ -157,7 +161,9 @@ void MotionEndpoint_Publish(void)
   }
   motion_report.generation=batch_generation;
   motion_sensor_report.generation=batch_generation;
+#ifndef FOCD_MOTION_SERVO
   motion_music_report.generation=batch_generation;
+#endif
   encoderless_report.generation=batch_generation;
   atomic_thread_fence(memory_order_release);
   motion_snapshot.ack=batch_request;
@@ -191,9 +197,11 @@ bool MotionEndpoint_Init(const RuntimeConfig *config,const MotionActuator *actua
   batch_pending=false;batch_group=0;
   bool bound=board.arm && board.ready && board.apply && board.off && board.quiesce && commissioned;
   RuntimeFault r=MotionService_Init(&service,config,bound,false);
+#ifndef FOCD_MOTION_SERVO
   service.runtime.music_upload=&motion_music_upload;
   service.runtime.music_prepare_in_main=true;
   motion_music_upload=(MotionMusicUpload){0};
+#endif
   motion_endpoint_report.state=bound && !r ? ENDPOINT_READY : ENDPOINT_UNBOUND;
   return motion_endpoint_report.state==ENDPOINT_READY;
 }

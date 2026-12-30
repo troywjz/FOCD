@@ -139,10 +139,20 @@ static bool trip_if_fault(void)
 
 static bool active_levels_ok(void)
 {
+#ifdef FOCD_MOTION_SERVO
+  /* One volatile read per compare. The IRQ owns writes and all live
+   * fault, enable and preload checks still run before the next commit. */
+  if(!pins_safe_active())return false;
+  const uint32_t u=TIM1->CCR1,v=TIM1->CCR2,w=TIM1->CCR3;
+  return u>=MOTION_CCR_MIN && u<=MOTION_CCR_MAX &&
+         v>=MOTION_CCR_MIN && v<=MOTION_CCR_MAX &&
+         w>=MOTION_CCR_MIN && w<=MOTION_CCR_MAX &&
+#else
   return pins_safe_active() &&
          TIM1->CCR1 >= MOTION_CCR_MIN && TIM1->CCR1 <= MOTION_CCR_MAX &&
          TIM1->CCR2 >= MOTION_CCR_MIN && TIM1->CCR2 <= MOTION_CCR_MAX &&
          TIM1->CCR3 >= MOTION_CCR_MIN && TIM1->CCR3 <= MOTION_CCR_MAX &&
+#endif
          TIM1->CCER == MOTION_PHASE_CCER &&
          (TIM1->BDTR & (TIM_BDTR_MOE | TIM_BDTR_BKE)) ==
            (TIM_BDTR_MOE | TIM_BDTR_BKE);

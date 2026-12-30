@@ -77,7 +77,7 @@ def verify_ram_layout(section_text, symbol_text, *, recital=False):
             raise ValueError("critical control function missing from SRAM: " + name)
 
 
-def verify_symbols(text, variant, mode):
+def verify_symbols(text, variant, mode, *, servo=False):
     names = {line.split()[-1] for line in text.splitlines() if line.strip()}
     if variant == "motion":
         # GCC LTO emits specialized clones and folds board helpers into the
@@ -108,6 +108,11 @@ def verify_symbols(text, variant, mode):
                              "CurrentSync_Poll", "BenchJog_Poll", "MotorPlayer_Poll",
                              "BoardCheck_Poll", "Shadow_Poll", "HAL_TIM_PWM_Start",
                              "HAL_FLASH_Program", "HAL_FLASHEx_Erase"}
+        if servo:
+            audio = {"motion_music_upload", "motion_music_report", "MotionMusic_Next"}
+            required -= audio
+            required.add("servo_zero")
+            forbidden |= names & (audio | {"zero_samples", "MotionMusic_Render", "MotionMusic_Poll"})
         if forbidden or required - names:
             raise ValueError(f"motion symbol boundary: missing={required-names}, forbidden={forbidden}")
         return
@@ -197,6 +202,8 @@ def verify_symbols(text, variant, mode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host-gcc", help="native compiler, e.g. MinGW gcc.exe")
+    parser.add_argument("--servo-instructions", action="store_true",
+                        help="also run the Cortex-M3 mock-board comparison (Unicorn and pyelftools)")
     parser.add_argument("--input", type=Path, help="optional local MIDI or CSV in place of test stimuli")
     parser.add_argument("--reduce", action="store_true", help="allow explicitly reported voice reduction")
     args = parser.parse_args()
@@ -224,7 +231,8 @@ def main():
         "-DCMAKE_BUILD_TYPE=Release", f"-DPython3_EXECUTABLE={sys.executable}")
     run("cmake", "--build", host)
     tests = run("ctest", "--test-dir", host, "-V", "--no-tests=error", log="host.log")
-    if not all(name in tests for name in ("replay_pipeline", "midi_events", "playback", "shadow",
+    if not all(name in tests for name in ("servo_board", "servo_zero", "servo_frames", "servo_math", "servo_resources",
+                                          "replay_pipeline", "midi_events", "playback", "shadow",
                                           "current_stats", "live_foc", "recital", "recording", "music_check",
                                           "stator_pulse", "jog_timing", "field_probe", "step_check", "sweep_check",
                                           "step_log", "motor_song", "motor_player", "motor_score",
@@ -276,6 +284,29 @@ def main():
                 (candidate/'installation_template.json').write_text(template,encoding='utf-8')
             digest[elf.relative_to(ROOT).as_posix()] = hashlib.sha256(elf.read_bytes()).hexdigest()
             print(run("arm-none-eabi-size", elf).strip().splitlines()[-1], flush=True)
+    for preset, folder in (("MotionServo", "motion_servo"), ("MotionRecital", "motion_recital")):
+        build = BUILD / folder
+        run("cmake", "--preset", preset, "-B", build, f"-DPython3_EXECUTABLE={sys.executable}")
+        run("cmake", "--build", build)
+        elf = build / "focd_mini_motion.elf"
+        digest[elf.relative_to(ROOT).as_posix()] = hashlib.sha256(elf.read_bytes()).hexdigest()
+        if preset == "MotionRecital":
+            listing = run("arm-none-eabi-nm", "--defined-only", elf)
+            verify_symbols(listing, "motion", "Release")
+            verify_ram_layout(run("arm-none-eabi-objdump", "-h", elf), listing, recital=True)
+            image = out / "motion_recital.bin"
+            run("arm-none-eabi-objcopy", "-O", "binary", elf, image)
+            if image.read_bytes() != (ROOT.parent/"motor_recital/focd_mini_motion.bin").read_bytes():
+                raise ValueError("MotionRecital differs from the accepted recording image")
+        else:
+            report = (build/"resource_report.json").read_text(encoding="utf-8")
+            if hashlib.sha256((build/"focd_mini_motion.bin").read_bytes()).hexdigest() != json.loads(report)["image_sha256"]:
+                raise ValueError("MotionServo BIN does not match the inspected ELF")
+            (out/"resource_report.json").write_text(report, encoding="utf-8")
+            print("MotionServo:", json.loads(report)["sram_bytes"], "bytes SRAM, offline checks only")
+    if args.servo_instructions:
+        print(run(sys.executable, "-B", "tools/measure_servo.py", "--host-gcc", native))
+        shutil.copyfile(BUILD/"servo_test/instructions.json", out/"instructions.json")
     (out/"hashes.json").write_text(json.dumps(digest, indent=2), encoding="utf-8")
     replay = ["--input", args.input.resolve()] if args.input else ["--demo"]
     if args.reduce:

@@ -132,16 +132,22 @@ _Static_assert(sizeof(MotionAdcTrip)==64U,"MotionAdcTrip must remain 64 bytes");
 MOTION_SWDEXPORT volatile uint32_t motion_cpu_sections[4];
 #endif
 
+#ifdef FOCD_MOTION_SERVO
+/* Share one fast fault path instead of inlining a copy at every check. */
+MOTION_FASTCODE
+#endif
 static RuntimeFault stop(MotionRuntime *r,RuntimeFault reason)
 {
   r->fault=reason;r->foc_active=false;r->held_valid=false;
   MotorMotion_Stop(&r->motor);
+#ifndef FOCD_MOTION_SERVO
 #ifdef FOCD_MOTION_RECITAL
   MotionMusic_Stop(&r->music);
 #else
   if(r->cfg.control_divider!=2U)MotionMusic_Stop(&r->music);
 #endif
   r->music_started=false;
+#endif
   Encoderless_Stop(&r->electrical);r->electrical_started=false;
   r->prime_pending=false;
   r->foc.integral_q12[0]=r->foc.integral_q12[1]=0;
@@ -180,7 +186,9 @@ RuntimeFault MotionRuntime_Init(MotionRuntime *r,const RuntimeConfig *cfg)
   *r=(MotionRuntime){.cfg=c};
   /* Place the 1 kHz mailbox/outer work on SSI frames, away from FOC. */
   if(c.control_divider==2U)r->frames=19U;
+#ifndef FOCD_MOTION_SERVO
   MotionMusic_Init(&r->music);
+#endif
   Encoderless_Init(&r->electrical);
   r->electrical.soft_start=c.encoderless && c.foc.min_bus_mv>=MOTION_SUPPLY_3S_MIN_MV;
 #if (defined(__arm__) || defined(__thumb__)) && defined(FOCD_MOTION_CONTROL_DIVIDER)
@@ -191,6 +199,9 @@ RuntimeFault MotionRuntime_Init(MotionRuntime *r,const RuntimeConfig *cfg)
   if(c.allow_weak_magnet!=(FOCD_MOTION_ALLOW_WEAK_MAGNET!=0))return stop(r,RUN_CONFIG);
 #endif
   if(!c.calibration_valid || c.control_divider>2U ||
+#ifdef FOCD_MOTION_SERVO
+     c.control_divider!=2U ||
+#endif
       (c.allow_weak_magnet && (c.control_divider!=2U || c.foc.max_current_ma>200U || c.foc.max_voltage_mv>400U)) ||
       (c.control_divider==2U && c.encoderless && !c.sensor_tracking) ||
       (c.sensor_tracking&&!c.encoderless) || c.motion.max_current>c.foc.max_current_ma ||
@@ -246,6 +257,7 @@ static bool begin_electrical(MotionRuntime *r)
   r->electrical_started=true;r->foc_active=false;
   return true;
 }
+#ifndef FOCD_MOTION_SERVO
 void MotionRuntime_PrepareMusic(MotionRuntime *r)
 {
 #ifndef FOCD_MOTION_RECITAL
@@ -260,6 +272,7 @@ void MotionRuntime_PrepareMusic(MotionRuntime *r)
 #endif
   }
 }
+#endif
 #ifdef FOCD_RUNTIME_FLASH
 MOTION_OUTLINE
 #else
@@ -286,7 +299,9 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   else MiniMemory_Clear(out,sizeof(*out));
   if(!r)return RUN_CONFIG;
   if(r->fault)return r->fault;
+#ifndef FOCD_MOTION_SERVO
   if(r->music_prepare_fault)return stop(r,RUN_MUSIC);
+#endif
   const bool was_running=r->motor.running;
   if(!in || !u || !in->fresh || !in->driver_ok || !in->calibration_valid ||
       (r->seen && (in->seq-r->previous_seq!=1U || in->time_us-r->previous_us!=50U)))
@@ -426,14 +441,18 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   if(u->commit==MOTION_STOP)
   {
     MotorMotion_Stop(&r->motor);u->commit=0;
+#ifndef FOCD_MOTION_SERVO
 #ifndef FOCD_MOTION_RECITAL
     if(!split)
 #endif
       if(r->music.state!=MOTION_MUSIC_DONE || r->music.tail_ticks)MotionMusic_Stop(&r->music);
     r->music_started=false;
+#endif
     if(r->cfg.encoderless)Encoderless_Stop(&r->electrical);
     r->electrical_started=false;
+#ifndef FOCD_MOTION_SERVO
     if(r->music_upload)r->music_upload->commit=0;
+#endif
     r->foc_active=false;r->held_valid=false;r->foc.integral_q12[0]=r->foc.integral_q12[1]=0;
   }
   if(++r->frames==20)
@@ -484,8 +503,10 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     if(MotorMotion_Update(&r->motor,r->elapsed_ms,&r->feedback)!=MOT_OK)
       return stop(r,RUN_MOTION);
   }
+#ifndef FOCD_MOTION_SERVO
   if(!r->music_prepare_in_main && r->slow_started && r->frames==3U && r->music_upload && r->music_upload->commit &&
       !MotionMusic_Poll(&r->music,r->music_upload,!r->motor.running))return stop(r,RUN_MUSIC);
+#endif
   out->position=r->feedback.position;out->speed=r->feedback.speed;out->iq_ref_ma=r->motor.iq;
 #ifdef FOCD_MOTION_RECITAL
   if(r->motor.running && ((!split || !r->cfg.encoderless || !r->cfg.sensor_tracking || !r->cfg.operating_zero_valid) ||
@@ -510,6 +531,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
                                   r->motor.mode==MOT_VOLTAGE_OPENLOOP))));
     return RUN_OK;
   }
+#ifndef FOCD_MOTION_SERVO
   bool music=MotorMotion_IsMusic(r->motor.mode);
   if(r->motor.running && music && !r->music_started)
     {
@@ -545,6 +567,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     if(movement>MOTION_MUSIC_MOTION_LIMIT || movement< -MOTION_MUSIC_MOTION_LIMIT)
       return stop(r,RUN_MUSIC);
   }
+#endif
   if(r->prime_pending)
   {
 #ifdef FOCD_MOTION_RECITAL
@@ -579,10 +602,12 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   if(!r->motor.running)
   {
     if(r->electrical_started){Encoderless_Stop(&r->electrical);r->electrical_started=false;}
+#ifndef FOCD_MOTION_SERVO
     if(r->music_started)
     {
       MotionMusic_Stop(&r->music);r->music_started=false;
     }
+#endif
     r->foc_active=false;r->held_valid=false;r->foc.integral_q12[0]=r->foc.integral_q12[1]=0;return RUN_OK;
   }
   int32_t id_ref=0;
@@ -617,6 +642,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     MiniMemory_Clear(&electrical,sizeof(electrical));
 #endif
   }
+#ifndef FOCD_MOTION_SERVO
   if(music)
   {
     CPU_TIME_START(music_next_time);
@@ -639,6 +665,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
       return RUN_OK;
     }
   }
+#endif
   /* Sampling/STOP/time/outer-loop and calibration trajectories run at 20 kHz.
    * SSI frames hold the last admitted vector; controller/arm use even frames. */
   if(split && in->ssi_updated && !residual_neutral)
@@ -706,6 +733,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   CPU_TIME_END(3,foc_time);
   if(r->foc_fault!=MINI_FOC_OK)return stop(r,RUN_FOC);
   if(split){r->held_output=out->foc;r->held_valid=true;}
+#ifndef FOCD_MOTION_SERVO
   if(music)
   {
 #ifdef FOCD_MOTION_RECITAL
@@ -734,5 +762,6 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     r->music_saturated=out->foc.saturated?r->music_saturated+1U:0;
     if(r->music_saturated>=MOTION_MUSIC_SATURATED_TICKS)return stop(r,RUN_MUSIC);
   }
+#endif
   out->valid=true;return RUN_OK;
 }

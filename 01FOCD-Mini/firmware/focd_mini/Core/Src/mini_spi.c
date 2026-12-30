@@ -159,7 +159,7 @@ MOTION_FASTCODE MiniSpiResult MiniSpi_StreamRead(uint8_t rx[3])
   __DSB();
   if (!pins_match(DRV_CS_Pin)) stream_error = MINI_SPI_SELECT;
   unsigned budget = 160;
-#ifdef FOCD_MOTION_RECITAL
+#if defined(FOCD_MOTION_RECITAL) || defined(FOCD_MOTION_SERVO)
   /* Pipeline the three bytes at the same 9 MHz. Never queue the third
    * until the first has been drained. All waits share the same bound. */
   if(stream_error==MINI_SPI_OK) {

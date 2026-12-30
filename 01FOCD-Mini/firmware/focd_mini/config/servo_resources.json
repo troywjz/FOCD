@@ -1,0 +1,27 @@
+{
+  "sram_capacity": 20480,
+  "sram_max_bytes": 16384,
+  "flash_max_bytes": 65536,
+  "ram_code_max_bytes": 10752,
+  "stack_bytes": 1536,
+  "heap_min_bytes": 512,
+  "max_function_stack_bytes": {
+    "main": 320,
+    "MotionBoard_Poll": 256,
+    "copy_installation": 576,
+    "capture_zero_frame": 80,
+    "MotionBoard_AdcIRQ": 160,
+    "MotionEndpoint_Step": 96,
+    "MotionRuntime_Step": 192,
+    "calculate": 128
+  },
+  "max_frame_cycles": 2880,
+  "max_simulated_run_instructions": 1330,
+  "max_simulated_zero_instructions": 550,
+  "simulated_output_sha256": "e0ef8a59dd3ccea35dd4fdee2b2ff00f0992b4a87fd785ce8edc5f1f1e2255f4",
+  "accepted_bins": {
+    "release/continuous_rotation_20261228": "831a78b1aa169c6773d36d0bbfe6df58aaf38aaddd148ba738c84be203d597c7",
+    "release/rotation_3s_20261229": "0330becdd6e67339c3c375a11ddbb17be2517aadde1d1804e73854664499364e",
+    "firmware/motor_recital": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61"
+  }
+}

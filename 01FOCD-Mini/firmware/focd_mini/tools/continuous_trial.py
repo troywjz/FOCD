@@ -1,5 +1,6 @@
 """Bounded current-field forward/reverse test using the measured start angle."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import struct
@@ -37,6 +38,7 @@ with motor_lab.connect() as probe:
     t=motion_stlink.StlinkMotionTransport(probe,image,layout);client=None
     try:
         emit('INITIAL',t.verify());client=EncoderlessClient(t,layout)
+        emit('IMAGE_SHA256',hashlib.sha256(t.image).hexdigest())
         emit('PREPARED',client.prepare_operating(cancelled=stop_requested))
         sensor=SensorCalibrationClient(t,layout,client.motion,encoderless=client,allow_weak=True)
         session=0x434f4e31;seq=1
@@ -61,7 +63,8 @@ with motor_lab.connect() as probe:
             emit('START',{'index':index,'ehz':hz,'duration_ms':a.duration_ms,'ma':a.ma,'epoch':time.time()})
             result=client.motion.execute('openloop',encode_jog(hz,a.ma,a.duration_ms),a.duration_ms,
                 session=session,seq=seq,drive=True,on_report=observe,cancelled=cancelled)
-            emit('DONE',dict(result,index=index,epoch=time.time()));time.sleep(1)
+            emit('DONE',dict(result,index=index,epoch=time.time(),
+                             trial_ms=int((time.monotonic()-started)*1000)));time.sleep(1)
             if cancelled():break
     except InterruptedError:
         if not stopped:raise
@@ -76,5 +79,6 @@ with motor_lab.connect() as probe:
             if len(f)==4 and f[3] in ('motion_board_first_fault','motion_adc_trip','motion_pwm_callback_fault','cadence','motion_voltage_residual_events'):
                 address,size=int(f[0],16),int(f[1],16)
                 emit(f[3],list(struct.unpack('<'+'I'*(size//4),t._read(address,size))))
-        assert t.word(0x40012c20)==0 and not t.word(0x40012c44)&32768
+        if t.word(0x40012c20)!=0 or t.word(0x40012c44)&32768:
+            raise RuntimeError("TIM1 output still enabled after STOP")
         emit('HIGHZ',True)

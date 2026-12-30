@@ -59,6 +59,18 @@
             }
         },
         {
+            "name": "MotionServo",
+            "inherits": "MotionAdaptive",
+            "displayName": "Motion-only servo resource candidate",
+            "binaryDir": "${sourceDir}/build/motion_servo",
+            "cacheVariables": {
+                "FOCD_MOTION_SERVO": "ON",
+                "FOCD_MOTION_RECITAL": "OFF",
+                "FOCD_MOTION_PHASE_LIMIT_MA": "150",
+                "FOCD_MOTION_ALLOW_WEAK_MAGNET": "OFF"
+            }
+        },
+        {
             "name": "MotionRecital",
             "inherits": "MotionAdaptive",
             "displayName": "Buffered stator music",
@@ -67,6 +79,7 @@
         }
     ],
     "buildPresets": [
+        { "name": "MotionServo", "configurePreset": "MotionServo" },
         { "name": "MotionRecital", "configurePreset": "MotionRecital" },
         {
             "name": "Debug",

@@ -24,6 +24,7 @@ mini_host_test(mini_spi ../../Core/Src/mini_frames.c)
 target_include_directories(test_mini_spi PRIVATE ../board)
 target_compile_definitions(test_mini_spi PRIVATE FOCD_BOARD_CHECK=1 FOCD_POR_CHECK=1 FOCD_SYNC_CHECK=1 FOCD_MUSIC_CHECK=1)
 mini_host_test(current_stats ../../Core/Src/current_stats.c ../../Core/Src/mini_adc.c)
+mini_host_test(servo_zero ../../Core/Src/current_stats.c ../../Core/Src/mini_adc.c)
 mini_host_test(live_foc ../../Core/Src/live_foc.c ../../Core/Src/mini_foc.c ../../Core/Src/mini_adc.c)
 mini_host_test(mini_adc ../../Core/Src/mini_adc.c)
 mini_host_test(mini_memory)
@@ -36,6 +37,8 @@ endif()
 mini_host_test(electrical_phase ../../Core/Src/mini_foc.c)
 mini_host_test(encoderless ../../Core/Src/encoderless.c)
 mini_host_test(motor_motion ../../Core/Src/motor_motion.c)
+mini_host_test(servo_math ../../Core/Src/motor_motion.c)
+target_compile_definitions(test_servo_math PRIVATE FOCD_MOTION_SERVO=1)
 mini_host_test(motion_mailbox ../../Core/Src/motion_mailbox.c ../../Core/Src/motor_motion.c)
 mini_host_test(motion_runtime ../../Core/Src/motion_runtime.c ../../Core/Src/motion_mailbox.c
     ../../Core/Src/motor_motion.c ../../Core/Src/mini_adc.c ../../Core/Src/mini_frames.c
@@ -91,6 +94,11 @@ target_compile_definitions(test_motion_board PRIVATE FOCD_MOTION=1 FOCD_MOTION_A
 mini_host_test(motion_supply_split ../../Core/Src/motion_endpoint.c ../../Core/Src/motion_commission.c
     ../../Core/Src/motion_cadence.c ../../Core/Src/motion_guard.c ../../Core/Src/current_stats.c ${motion_core})
 target_compile_definitions(test_motion_supply_split PRIVATE FOCD_MOTION=1 FOCD_MOTION_ADC_TRACE=1 FOCD_MOTION_CONTROL_DIVIDER=2)
+foreach(case servo_board servo_frames)
+    mini_host_test(${case} ../../Core/Src/motion_endpoint.c ../../Core/Src/motion_commission.c
+        ../../Core/Src/motion_cadence.c ../../Core/Src/motion_guard.c ${motion_core})
+    target_compile_definitions(test_${case} PRIVATE FOCD_MOTION=1 FOCD_MOTION_SERVO=1 FOCD_MOTION_CONTROL_DIVIDER=2)
+endforeach()
 mini_host_test(recital_sampling ../../Core/Src/motion_endpoint.c ../../Core/Src/motion_commission.c
     ../../Core/Src/motion_cadence.c ../../Core/Src/motion_guard.c ../../Core/Src/current_stats.c ${motion_core})
 target_compile_definitions(test_recital_sampling PRIVATE FOCD_MOTION=1 FOCD_MOTION_CONTROL_DIVIDER=2 FOCD_MOTION_RECITAL=1)
@@ -181,6 +189,7 @@ target_include_directories(test_shadow PRIVATE . ../shadow "${CMAKE_CURRENT_BINA
 
 find_package(Python3 3.10 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
+    add_test(NAME servo_resources COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/test_servo_resources.py)
     add_test(NAME motion_baseline COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/verify_motion_baseline.py)
     add_test(NAME motion_snapshot_native COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/test_motion_snapshot_native.py $<TARGET_FILE:motion_snapshot_model>)

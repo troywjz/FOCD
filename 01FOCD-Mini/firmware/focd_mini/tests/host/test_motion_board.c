@@ -322,7 +322,9 @@ static void test_neutral_calibration_faults(void)
 
   fixture();enter_neutral();calibration_raw[0]=2400U;frame(50U);
   assert(motion_board_report.state==MOTION_BOARD_FAULT&&motion_board_report.fault==17U&&isolated());
+#ifndef FOCD_MOTION_SERVO
   assert(zero_samples.uvw[zero_count][0]==2400U&&zero_samples.time_us[zero_count]!=0U);
+#endif
   MotionBoard_Poll(&watchdog,ticks);assert(motion_board_report.state==MOTION_BOARD_FAULT);
 
   fixture();enter_neutral();calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2068U;frame(50U);
@@ -363,7 +365,11 @@ static void test_operating_zero_is_candidate_only(void)
   assert(motion_board_report.state==MOTION_BOARD_STOPPED&&isolated());
   assert(motion_zero_report.phase==3U&&motion_zero_report.result==SYNC_PASS);
   assert(motion_adc_trace.count==0U&&motion_adc_trace.active_frames==0U);
+#ifdef FOCD_MOTION_SERVO
+  assert(ServoZero_Check(&servo_zero,SYNC_CHECK-1U,0)==2051U);
+#else
   assert(zero_samples.uvw[SYNC_COUNT-1U][0]==2051U);
+#endif
   for(unsigned i=0;i<3;i++)assert(runtime_config.adc.zero[i]==2048U&&motion_zero_report.operating_zero[i]==2051U);
   assert(motion_endpoint_report.state==ENDPOINT_UNBOUND&&!runtime_ready);
 }
@@ -405,6 +411,7 @@ static void test_operating_zero_publication(void)
   MotionBoard_Poll(&watchdog,ticks);
   assert(motion_board_report.fault==8U&&isolated()&&!runtime_config.operating_zero_valid);
 }
+#ifdef FOCD_MOTION_ADC_TRACE
 static void test_adc_trace_ring_and_freeze(void)
 {
   fixture();enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
@@ -437,6 +444,7 @@ static void test_adc_trace_ring_and_freeze(void)
   assert(memcmp(&frozen,(const void *)&motion_adc_trace,sizeof frozen)==0);
   assert(zero_samples.uvw[5U][0]==kept);
 }
+#endif
 static void test_bus_dma_freshness(void)
 {
   fixture();
@@ -607,7 +615,9 @@ int main(void)
   test_neutral_calibration_faults();
   test_operating_zero_is_candidate_only();
   test_operating_zero_publication();
+#ifdef FOCD_MOTION_ADC_TRACE
   test_adc_trace_ring_and_freeze();
+#endif
   test_main_guard_adc_preemption();
   test_interleaved_bus_delivery();
   test_interleaved_clock_overflow();

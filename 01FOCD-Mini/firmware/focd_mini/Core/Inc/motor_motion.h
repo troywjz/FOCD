@@ -52,7 +52,12 @@ typedef struct {
   MotionFault fault;
   uint32_t seq, lease_at, started_at, duration, last_at;
   int32_t target, velocity, iq;
+#ifdef FOCD_MOTION_SERVO
+  /* |I| <= 8000*4096, slew remainders below 1000. */
+  int32_t integral_q12, speed_fraction, current_fraction;
+#else
   int64_t integral_q12, speed_fraction, current_fraction;
+#endif
   bool seen, running, electrical_qualified;
   uint8_t speed_integral_shift; /* Internal gain refinement: Ki / 2^shift; default 0. */
 } MotorMotion;

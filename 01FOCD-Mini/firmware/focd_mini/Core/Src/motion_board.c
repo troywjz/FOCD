@@ -59,7 +59,14 @@ static inline bool interleaved_control(void)
 }
 static MotionCadence cadence;
 static MotionGuard guard;
+#ifdef FOCD_MOTION_SERVO
+#include "servo_zero.h"
+static ServoZero servo_zero;
+#define ZERO_ANALYZE(out) ServoZero_Finish(&servo_zero,(out))
+#else
 static SyncSamples zero_samples;
+#define ZERO_ANALYZE(out) CurrentStats_Analyze(&zero_samples,(out))
+#endif
 static MiniAdcPrepared neutral_adc;
 #ifdef FOCD_MOTION_RECITAL
 /* Independent TIM1 triggers. ADC1 samples U,V,W,U while ADC2 samples W,U,V.
@@ -359,7 +366,7 @@ static bool read_supply(void)
 }
 /* Isolate the duplicate 120-byte commissioning snapshots from the
  * active upload/interrupt stack, including in the LTO release build. */
-#ifdef FOCD_MOTION_RECITAL
+#if defined(FOCD_MOTION_RECITAL) || defined(FOCD_MOTION_SERVO)
 MOTION_OUTLINE
 #endif
 static bool copy_installation(void)
@@ -485,6 +492,9 @@ static bool configure_sampling(void)
  * output pin can be enabled here; only the endpoint's commissioned arm can. */
 static bool start_stream(MotionBoardState next)
 {
+#ifdef FOCD_MOTION_SERVO
+  if(next==MOTION_BOARD_ZERO_CAPTURE)ServoZero_Begin(&servo_zero);
+#endif
   configure_timers();
   if(!configure_sampling())return false;
   if(!runtime_config.encoderless || runtime_config.sensor_tracking)
@@ -532,7 +542,7 @@ static bool start_stream(MotionBoardState next)
 static bool validate_calibration(void)
 {
   SyncStats stats;
-  SyncState result=CurrentStats_Analyze(&zero_samples,&stats);
+  SyncState result=ZERO_ANALYZE(&stats);
   motion_board_report.calibration_state=result;
   if(result!=SYNC_PASS)return false;
   for(unsigned i=0;i<3;i++)
@@ -547,7 +557,7 @@ static bool validate_calibration(void)
 }
 static MOTION_OUTLINE bool analyze_zero_round(SyncStats *stats)
 {
-  SyncState result=CurrentStats_Analyze(&zero_samples,stats);
+  SyncState result=ZERO_ANALYZE(stats);
   motion_board_report.calibration_state=result;
   motion_zero_report.result=(uint32_t)result;
   return result==SYNC_PASS;
@@ -612,7 +622,11 @@ static MOTION_OUTLINE bool approve_operating_zero(const uint16_t candidate_zero[
      (uint64_t)runtime_config.foc.max_residual_ma*4095U*candidate.gain_mv_per_a)return false;
   for(unsigned n=SYNC_DISCARD+SYNC_CAL;n<SYNC_COUNT;n++)
   {
+#ifdef FOCD_MOTION_SERVO
+    for(unsigned k=0;k<3U;k++)counts[k]=ServoZero_Check(&servo_zero,n-SYNC_DISCARD-SYNC_CAL,k);
+#else
     for(unsigned k=0;k<3U;k++)counts[k]=zero_samples.uvw[n][k];
+#endif
     MiniAdcSample check;
     if(MiniAdc_ConvertPrepared(&prepared,counts,&check)!=MINI_ADC_OK)return false;
     int32_t residual=0;
@@ -1001,9 +1015,11 @@ static MOTION_OUTLINE void capture_zero_frame(const uint16_t raw[3],uint16_t ent
     {set_fault(10);return;}
     if(neutral_phase)
     {
+#ifndef FOCD_MOTION_SERVO
       for(unsigned i=0;i<3;i++)zero_samples.uvw[zero_count][i]=raw[i];
       zero_samples.time_us[zero_count]=(uint16_t)now;
       zero_samples.timer[zero_count]=(uint16_t)(phase|0x8000U);
+#endif
       if(now-last_bus_us>BUS_MAX_AGE_US)
       {motion_zero_report.result=18U;set_fault(18U);return;}
       if(!neutral_sample_safe(raw)){motion_zero_report.result=17U;set_fault(17U);return;}
@@ -1024,6 +1040,10 @@ static MOTION_OUTLINE void capture_zero_frame(const uint16_t raw[3],uint16_t ent
       else complete=neutral_actuator && neutral_actuator->apply((const uint16_t[3]){900U,900U,900U});
       if(!complete || !MotionPwm_FrameComplete())
       {set_fault(13U);return;}
+#ifdef FOCD_MOTION_SERVO
+      /* Charge the work to this frame, but keep it off the preload path. */
+      ServoZero_Push(&servo_zero,zero_count,raw,(uint16_t)now,(uint16_t)(phase|0x8000U));
+#endif
       if(bus_pending)service_bus_dma();
       if(motion_board_report.state==MOTION_BOARD_FAULT)return;
       if(!bus_pending && ((zero_count+1U)%BUS_REFRESH_FRAMES)==BUS_REFRESH_PHASE)
@@ -1039,17 +1059,22 @@ static MOTION_OUTLINE void capture_zero_frame(const uint16_t raw[3],uint16_t ent
     else
     {
       MOTION_BOARD_TIM_CLEAR(TIM1,TIM_SR_UIF);
+#ifdef FOCD_MOTION_SERVO
+      ServoZero_Push(&servo_zero,zero_count,raw,(uint16_t)now,(uint16_t)(phase|0x8000U));
+#endif
       if(!MotionCadence_End(&cadence,(uint16_t)TIM3->CNT,
             (TIM1->SR&TIM_SR_UIF)!=0,(ADC1->SR&ADC_SR_JEOC)!=0))
       {set_fault_at(11U,MOTION_BOARD_FAULT_POINT_ZERO_END,entry,now,
                     previous_capture,previous_entry,phase);return;}
     }
+#ifndef FOCD_MOTION_SERVO
     if(!neutral_phase)
     {
       for(unsigned i=0;i<3;i++)zero_samples.uvw[zero_count][i]=raw[i];
       zero_samples.time_us[zero_count]=(uint16_t)now;
       zero_samples.timer[zero_count]=(uint16_t)(phase|0x8000U);
     }
+#endif
     ++zero_count;
     if(neutral_capture_requested)++motion_board_report.frames;
     else motion_board_report.frames=zero_count;
@@ -1078,7 +1103,7 @@ MOTION_FASTCODE void MotionBoard_AdcIRQ(void)
 #endif
   const uint32_t state=motion_board_report.state;
   if(interleaved_control() && (TIM2->SR&TIM_SR_UIF)
-#ifdef FOCD_MOTION_RECITAL
+#if defined(FOCD_MOTION_RECITAL) || defined(FOCD_MOTION_SERVO)
      /* timer_us accounts for a pending wrap. Commit the carry in slot 12
       * within 1 ms, away from the phase update and saturated FOC slots. */
      && (state!=MOTION_BOARD_ACTIVE || active_seq%20U==12U)

@@ -96,12 +96,22 @@ MotionFault MotorMotion_Heartbeat(MotorMotion *m,uint32_t now,uint32_t seq)
   if (now-m->lease_at>=m->cfg.lease_ms) return trip(m,MOT_EXPIRED);
   m->lease_at=now; return MOT_OK;
 }
+#ifdef FOCD_MOTION_SERVO
+static int32_t slew(int32_t old,int32_t desired,uint32_t rate,int32_t *fraction)
+#else
 static int32_t slew(int32_t old,int32_t desired,uint32_t rate,int64_t *fraction)
+#endif
 {
   /* Init bounds rate<=2,000,000; the retained remainder is always 0..999. */
   uint32_t total=(uint32_t)*fraction+rate;
   int32_t step=(int32_t)(total/1000U);*fraction=total%1000U;
+#ifdef FOCD_MOTION_SERVO
+  /* Both setpoints and the slewed state are bounded by max_speed or max_current. */
+  int32_t d=desired-old;
+  return old+(d>step?step:d< -step?-step:d);
+#else
   return old+clip((int64_t)desired-old,-step,step);
+#endif
 }
 static inline MotionFault tick_guards(MotorMotion *m,uint32_t now,const MotionFeedback *f)
 {
@@ -142,7 +152,12 @@ static MOTION_OUTLINE MotionFault step_core(MotorMotion *m,uint32_t now,const Mo
   if (m->mode!=MOT_CURRENT)
   {
     m->velocity=slew(m->velocity,requested,m->cfg.accel,&m->speed_fraction);
+#ifdef FOCD_MOTION_SERVO
+    /* tick_guards bounds both speeds by 163840 counts/s. */
+    int32_t err=m->velocity-f->speed;
+#else
     int64_t err=(int64_t)m->velocity-f->speed;
+#endif
     if (err>m->cfg.max_error || err< -(int32_t)m->cfg.max_error) return trip(m,MOT_TRACKING);
     int64_t lim=(int64_t)m->cfg.max_current*4096;
     /* |err|<=65535 and Ki<=4096: the product fits int32. Explicit signed
@@ -151,11 +166,22 @@ static MOTION_OUTLINE MotionFault step_core(MotorMotion *m,uint32_t now,const Mo
     if(m->speed_integral_shift)
       increment=increment>=0?increment>>m->speed_integral_shift:
                             -((-increment)>>m->speed_integral_shift);
+#ifdef FOCD_MOTION_SERVO
+    /* 65535*4096 + 8000*4096 fits int32. Keep the larger P+I sum wide. */
+    int32_t sum=m->integral_q12+increment;
+    int32_t cap=(int32_t)lim;
+    int32_t candidate=sum>cap?cap:sum< -cap?-cap:sum;
+#else
     int64_t candidate=clip(m->integral_q12+increment,-lim,lim);
-    int64_t demand=err*m->cfg.speed_kp_q12+candidate;
+#endif
+    int64_t demand=(int64_t)err*m->cfg.speed_kp_q12+candidate;
     if ((demand<=lim && demand>=-lim) || (demand>lim && err<0) || (demand< -lim && err>0))
       m->integral_q12=candidate;
+#ifdef FOCD_MOTION_SERVO
+    current=clip(demand,-(int32_t)lim,(int32_t)lim)/4096;
+#else
     current=clip(demand/4096,-m->cfg.max_current,m->cfg.max_current);
+#endif
   }
   m->iq=slew(m->iq,current,m->cfg.current_slew,&m->current_fraction);
   if ((f->position==m->cfg.max_position && m->iq>0) ||
