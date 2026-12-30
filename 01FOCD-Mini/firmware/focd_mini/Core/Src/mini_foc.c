@@ -80,6 +80,9 @@ MiniFocResult MiniFoc_Init(MiniFoc *ctl, const MiniFocConfig *cfg)
   if (!ctl) return MINI_FOC_CONFIG;
   const MiniFocConfig c = cfg ? *cfg : (MiniFocConfig){0};
   *ctl = (MiniFoc){.state = MINI_FOC_CONFIG};
+#ifdef FOCD_MOTION_SERVO
+  if(c.max_current_ma>200U || c.max_voltage_mv>400U)return MINI_FOC_CONFIG;
+#endif
   /* Numerical bounds, not a motor profile. Never assume a 2804 winding. */
   if (!c.pole_pairs || c.zero_count >= 16384U || (c.direction != 1 && c.direction != -1) ||
       !c.max_delta_count || c.max_delta_count >= 8192U ||
@@ -202,14 +205,25 @@ static void regulate(MiniFoc *ctl, const int32_t error[2], int32_t limit,
   /* Apply both components before the existing circular limit and anti-windup. */
   v[1] += in->vq_ff_mv;
 #endif
+#ifdef FOCD_MOTION_SERVO
+  /* Servo limits (200 mA per phase, 400 mV) bound both transformed
+   * errors below 800 mA, |v| below 7201 mV, and both squares in int32. */
+  const int32_t sq=v[0]*v[0]+v[1]*v[1];
+  const bool scale=sq>limit*limit;
+#else
   const int64_t sq = (int64_t)v[0] * v[0] + (int64_t)v[1] * v[1];
   const bool scale = sq > (int64_t)limit * limit;
+#endif
   out->saturated = scale || ff != vd_ff_mv;
   const int32_t norm = scale ? norm_ceil((uint64_t)sq) : 1;
   for (unsigned i = 0; i < 2; ++i)
   {
     /* 电压饱和时仅允许积分回退；母线跌落时旧积分也必须受限。 */
+#ifdef FOCD_MOTION_SERVO
+    if (!out->saturated || error[i]*v[i]<=0)
+#else
     if (!out->saturated || (int64_t)error[i] * v[i] <= 0)
+#endif
       ctl->integral_q12[i] = integral[i];
     else
       ctl->integral_q12[i] = clamp(ctl->integral_q12[i], limit * 4096);

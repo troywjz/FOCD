@@ -3,10 +3,16 @@
 #include "encoderless.h"
 #include <stddef.h>
 #include "mini_memory.h"
+#ifdef FOCD_MOTION_SERVO
+#include "servo_config.h"
+#endif
 
 static bool healthy(const MotionFeedback *f,MotionMode mode,bool electrical_qualified)
 {
   bool electrical=mode>=MOT_OPENLOOP;
+#ifdef FOCD_MOTION_SERVO
+  if(mode==MOT_HAPTIC)electrical=false;
+#endif
   return f && f->calibrated && f->driver_ok && f->current_ok &&
          (electrical ? !f->encoder_ok : f->encoder_ok) &&
          ((mode!=MOT_ALIGN && mode!=MOT_VOLTAGE_OPENLOOP) || electrical_qualified);
@@ -47,6 +53,9 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
   if (m->fault) return m->fault;
   if (!c || c->mode<MOT_CURRENT || c->mode>MOT_LAST_MODE || (m->seen && c->seq-m->seq!=1U))
     return trip(m,MOT_ORDER);
+#ifdef FOCD_MOTION_SERVO
+  if(c->mode==MOT_ROTATING_MUSIC || MotorMotion_IsMusic(c->mode))return trip(m,MOT_ORDER);
+#endif
   if (!healthy(f,c->mode,m->electrical_qualified)) return trip(m,MOT_FEEDBACK);
   if (m->running && (m->mode>=MOT_MUSIC || c->mode>=MOT_MUSIC))return trip(m,MOT_ORDER);
   bool music=MotorMotion_IsMusic(c->mode);
@@ -56,6 +65,13 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
   /* A command arriving after loss of lease cannot silently revive motion. */
   if (m->running && now-m->lease_at>=m->cfg.lease_ms) return trip(m,MOT_EXPIRED);
   int64_t target=c->target;
+#ifdef FOCD_MOTION_SERVO
+  /* Capture the live, unwrapped center only on an idle-to-active command. */
+  if(c->mode==MOT_HAPTIC){
+    if(target!=0)return trip(m,MOT_RANGE);
+    target=f->position;
+  }
+#endif
   if (c->mode==MOT_RELATIVE) target+=f->position;
   if(music && (target<1 || target>m->cfg.max_current))return trip(m,MOT_RANGE);
   if(c->mode==MOT_OPENLOOP || c->mode==MOT_VOLTAGE_OPENLOOP)
@@ -132,6 +148,23 @@ static MOTION_OUTLINE MotionFault step_core(MotorMotion *m,uint32_t now,const Mo
   if(out)MiniMemory_Clear(out,sizeof(*out));
   MotionFault rc=tick_guards(m,now,f);
   if(rc || !m || !m->running)return rc;
+#ifdef FOCD_MOTION_SERVO
+  if(m->mode==MOT_HAPTIC)
+  {
+    int32_t error=m->target-f->position;
+    if(error> SERVO_HAPTIC_TRAVEL || error< -SERVO_HAPTIC_TRAVEL)return trip(m,MOT_TRACKING);
+    int32_t spring=error> SERVO_CENTER_DEADBAND ? error-SERVO_CENTER_DEADBAND :
+                   error< -SERVO_CENTER_DEADBAND ? error+SERVO_CENTER_DEADBAND : 0;
+    int32_t demand=spring/SERVO_SPRING_COUNTS_PER_MA-f->speed/SERVO_DAMPING_CPS_PER_MA;
+    int32_t cap=m->cfg.max_current<SERVO_HAPTIC_MAX_MA?m->cfg.max_current:SERVO_HAPTIC_MAX_MA;
+    uint32_t rate=m->cfg.current_slew<SERVO_HAPTIC_SLEW_MA_S?m->cfg.current_slew:SERVO_HAPTIC_SLEW_MA_S;
+    m->iq=slew(m->iq,clip(demand,-cap,cap),rate,&m->current_fraction);
+    if((f->position==m->cfg.max_position && m->iq>0) ||
+       (f->position==m->cfg.min_position && m->iq<0))return trip(m,MOT_RANGE);
+    if(out){out->position_target=m->target;out->iq_ma=m->iq;out->valid=true;}
+    return MOT_OK;
+  }
+#endif
   if(m->mode>=MOT_MUSIC)
   {
     /* Music owns the d-axis reference in the fast loop. No speed PI or
@@ -169,6 +202,16 @@ static MOTION_OUTLINE MotionFault step_core(MotorMotion *m,uint32_t now,const Mo
 #ifdef FOCD_MOTION_SERVO
     /* 65535*4096 + 8000*4096 fits int32. Keep the larger P+I sum wide. */
     int32_t sum=m->integral_q12+increment;
+    /* A held rotor can build a large bias. Once it breaks free, unwind
+     * stored torque in the direction of overspeed, never through zero.
+     * 只释放同向积分，保留反向制动和原速度保护。 */
+    if(f->speed>0 && err< -SERVO_UNWIND_CPS && sum>0) {
+      sum+=(err+SERVO_UNWIND_CPS)*SERVO_UNWIND_Q12;
+      if(sum<0)sum=0;
+    } else if(f->speed<0 && err>SERVO_UNWIND_CPS && sum<0) {
+      sum+=(err-SERVO_UNWIND_CPS)*SERVO_UNWIND_Q12;
+      if(sum>0)sum=0;
+    }
     int32_t cap=(int32_t)lim;
     int32_t candidate=sum>cap?cap:sum< -cap?-cap:sum;
 #else
@@ -205,7 +248,11 @@ MOTION_FASTCODE
 #endif
 MotionFault MotorMotion_Update(MotorMotion *m,uint32_t now,const MotionFeedback *f)
 {
-  if(m && m->mode>=MOT_MUSIC) {
+  if(m && m->mode>=MOT_MUSIC
+#ifdef FOCD_MOTION_SERVO
+     && m->mode!=MOT_HAPTIC
+#endif
+    ) {
     MotionFault rc=tick_guards(m,now,f);
     if(rc || !m->running)return rc;
     m->velocity=m->iq=0;m->integral_q12=0;

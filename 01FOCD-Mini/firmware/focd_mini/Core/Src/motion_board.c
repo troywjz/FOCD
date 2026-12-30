@@ -12,6 +12,9 @@
 #ifndef FOCD_MOTION_CONTROL_DIVIDER
 #define FOCD_MOTION_CONTROL_DIVIDER 1U
 #endif
+#ifndef FOCD_MOTION_PHASE_LIMIT_MA
+#define FOCD_MOTION_PHASE_LIMIT_MA 150U
+#endif
 #ifndef FOCD_MOTION_ALLOW_WEAK_MAGNET
 #define FOCD_MOTION_ALLOW_WEAK_MAGNET 0
 #endif
@@ -62,6 +65,9 @@ static MotionGuard guard;
 #ifdef FOCD_MOTION_SERVO
 #include "servo_zero.h"
 static ServoZero servo_zero;
+/* Max body cycles per 50 us slot, sampled after the deadline check. */
+MOTION_SWDEXPORT volatile uint32_t servo_slot_peak[20];
+MOTION_SWDEXPORT volatile uint32_t servo_zero_trip[4];
 #define ZERO_ANALYZE(out) ServoZero_Finish(&servo_zero,(out))
 #else
 static SyncSamples zero_samples;
@@ -378,13 +384,14 @@ static bool copy_installation(void)
   __DMB();
   for(unsigned i=0;i<sizeof b;i++)pb[i]=src[i];
   if(memcmp(&a,&b,sizeof a))return false;
+#ifdef FOCD_MOTION_SERVO
+  if(a.phase_limit_ma>FOCD_MOTION_PHASE_LIMIT_MA || a.residual_limit_ma>30U ||
+     a.outer.lease_ms>100U)return false;
+#endif
   return MotionCommission_Config(&a,&runtime_config);
 }
 static void encoderless_defaults(void)
 {
-#ifndef FOCD_MOTION_PHASE_LIMIT_MA
-#define FOCD_MOTION_PHASE_LIMIT_MA 150U
-#endif
   /* Explicit experimental path: limits are design parameters, ADC offsets
    * are measured below. No sensor/electrical-zero commissioning bits are set. */
   runtime_config=(RuntimeConfig){.encoderless=true,
@@ -474,7 +481,11 @@ static bool configure_sampling(void)
    * The actual TIM1 count at JEOC sets the shorter preload deadline. */
   _Static_assert((26U+20U+20U)*6U+MINI_FOC_COMPARE_MAX+90U<=MINI_FOC_CC4,"3S ADC window");
   const uint32_t sample=ADC_SAMPLETIME_7CYCLES_5;
-  const uint32_t first=operating_prepare && runtime_config.foc.min_bus_mv>=MOTION_SUPPLY_3S_MIN_MV?
+  const uint32_t first=(operating_prepare
+#ifdef FOCD_MOTION_SERVO
+                        || !runtime_config.encoderless
+#endif
+                       ) && runtime_config.foc.min_bus_mv>=MOTION_SUPPLY_3S_MIN_MV?
     ADC_SAMPLETIME_13CYCLES_5:sample;
   ADC1->SMPR2=(ADC1->SMPR2&~0xfffU)|first|(sample<<3)|(sample<<6)|
                 (ADC_SAMPLETIME_71CYCLES_5<<9);
@@ -1022,7 +1033,14 @@ static MOTION_OUTLINE void capture_zero_frame(const uint16_t raw[3],uint16_t ent
 #endif
       if(now-last_bus_us>BUS_MAX_AGE_US)
       {motion_zero_report.result=18U;set_fault(18U);return;}
-      if(!neutral_sample_safe(raw)){motion_zero_report.result=17U;set_fault(17U);return;}
+      if(!neutral_sample_safe(raw)){
+        motion_zero_report.result=17U;set_fault(17U);
+#ifdef FOCD_MOTION_SERVO
+        for(unsigned k=0;k<3;k++)servo_zero_trip[k]=raw[k];
+        servo_zero_trip[3]=zero_count+1U;
+#endif
+        return;
+      }
     }
     if(neutral_phase)
     {
@@ -1164,7 +1182,9 @@ MOTION_FASTCODE void MotionBoard_AdcIRQ(void)
 #if defined(FOCD_MOTION_ADC_TRACE)
   trace_adc_frame(raw,now,phase,sample_pwm_active);
 #endif
+#ifndef FOCD_MOTION_SERVO
   uint8_t ssi[3]={0};
+#endif
   const bool ssi_updated=!interleaved_control() || (active_seq&1U)==0U;
   /* Interleave all acquisition work on SSI frames. The 7 us regular bus
    * conversion completes during SSI/runtime, so its TC validation normally
@@ -1181,12 +1201,19 @@ MOTION_FASTCODE void MotionBoard_AdcIRQ(void)
       MiniSpiResult spi=MiniSpi_StreamRead(cached_ssi);
       if(spi!=MINI_SPI_OK){motion_board_report.spi_result=spi;set_fault(12);return;}
     }
+#ifndef FOCD_MOTION_SERVO
     for(unsigned k=0;k<3U;k++)ssi[k]=cached_ssi[k];
+#endif
   }
   ++active_seq;
   RuntimeInput input={.seq=active_seq,.time_us=active_seq*50U,
     .adc={raw[0],raw[1],raw[2],(uint16_t)(current_bus>>16)},
-    .ssi={ssi[0],ssi[1],ssi[2]},.fresh=true,.driver_ok=true,.calibration_valid=true,
+#ifdef FOCD_MOTION_SERVO
+    .ssi={cached_ssi[0],cached_ssi[1],cached_ssi[2]},
+#else
+    .ssi={ssi[0],ssi[1],ssi[2]},
+#endif
+    .fresh=true,.driver_ok=true,.calibration_valid=true,
     .ssi_idle_high=true,.pwm_active=sample_pwm_active,.ssi_updated=ssi_updated};
   MotionEndpoint_Step(&input);
   const bool frame_complete=MotionPwm_FrameComplete();
@@ -1210,6 +1237,10 @@ MOTION_FASTCODE void MotionBoard_AdcIRQ(void)
                  previous_capture,previous_entry,phase);return;
   }
   ++motion_board_report.frames;
+#ifdef FOCD_MOTION_SERVO
+  unsigned slot=(active_seq-1U)%20U;
+  if(cadence.last_body>servo_slot_peak[slot])servo_slot_peak[slot]=cadence.last_body;
+#endif
   motion_board_report.max_cycles=cadence.max_body;
   motion_board_report.cadence_min=cadence.min_period;
   motion_board_report.cadence_max=cadence.max_period;

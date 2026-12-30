@@ -44,8 +44,13 @@ typedef struct {
   uint32_t align_ticks, ramp_ticks, stop_ticks; uint32_t phase_accum;
   /* Exact DDS increments. The ramp increment starts at factor 1 and advances
    * by factor 2; the constant increment is the factor 2*ramp_ticks value. */
+#ifdef FOCD_MOTION_SERVO
+  uint32_t phase_remainder, phase_denominator;
+  uint32_t phase_increment_remainder, phase_accel_remainder, phase_const_remainder;
+#else
   uint64_t phase_remainder, phase_denominator;
   uint64_t phase_increment_remainder, phase_accel_remainder, phase_const_remainder;
+#endif
   uint32_t phase_increment_whole, phase_accel_whole, phase_const_whole;
   int32_t peak_ma, primary_min_ma, primary_max_ma; int8_t common_sign;
 } Encoderless;

@@ -9,11 +9,19 @@
  * Pure control policy: no RAM transport, peripheral access, or output enable. */
 typedef enum { MOT_DISABLED, MOT_CURRENT, MOT_VELOCITY, MOT_POSITION, MOT_RELATIVE, MOT_MUSIC,
                MOT_OPENLOOP, MOT_STATOR_MUSIC, MOT_CURRENT_PROBE, MOT_ALIGN=9,
-               MOT_VOLTAGE_OPENLOOP=10, MOT_ROTATING_MUSIC=11 } MotionMode;
-#ifdef FOCD_MOTION_RECITAL
+               MOT_VOLTAGE_OPENLOOP=10, MOT_ROTATING_MUSIC=11, MOT_HAPTIC=12 } MotionMode;
+#ifdef FOCD_MOTION_SERVO
+#define MOT_LAST_MODE MOT_HAPTIC
+#elif defined(FOCD_MOTION_RECITAL)
 #define MOT_LAST_MODE MOT_ROTATING_MUSIC
 #else
 #define MOT_LAST_MODE MOT_VOLTAGE_OPENLOOP
+#endif
+#ifdef FOCD_MOTION_SERVO
+static inline bool MotorMotion_IsMechanical(MotionMode mode)
+{
+  return (mode>=MOT_CURRENT && mode<=MOT_RELATIVE) || mode==MOT_HAPTIC;
+}
 #endif
 static inline bool MotorMotion_IsMusic(MotionMode mode)
 {

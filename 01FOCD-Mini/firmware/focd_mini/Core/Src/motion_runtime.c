@@ -8,6 +8,12 @@
 MOTION_SWDEXPORT volatile MotionAdcTrip motion_adc_trip;
 MOTION_SWDEXPORT volatile uint32_t motion_voltage_residual_events;
 MOTION_SWDEXPORT volatile uint32_t motion_weak_magnet_frames;
+#ifdef FOCD_MOTION_SERVO
+/* 32 ms of pre-STOP history. Record after the outer loop, off the PI slot. */
+typedef struct { int16_t position_low,speed,request,measured; } ServoTrace;
+MOTION_SWDEXPORT volatile ServoTrace servo_history[32];
+MOTION_SWDEXPORT volatile uint32_t servo_history_count;
+#endif
 #ifdef FOCD_MOTION_RECITAL
 _Static_assert(RECITAL_ROTATE_MV<=500,"3S rotating music voltage ceiling");
 _Static_assert(RECITAL_BOOST_MA+RECITAL_AUDIO_MA<=200,"rotation headroom");
@@ -421,7 +427,11 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     const bool voltage_path=r->cfg.encoderless && r->motor.mode==MOT_VOLTAGE_OPENLOOP &&
        r->electrical_started && r->electrical.qualified && r->electrical.voltage_rotate;
     const bool sensored_path=split &&
+#ifdef FOCD_MOTION_SERVO
+       ((!r->cfg.encoderless && MotorMotion_IsMechanical(r->motor.mode)) ||
+#else
        ((!r->cfg.encoderless && r->motor.mode>=MOT_CURRENT && r->motor.mode<=MOT_RELATIVE) ||
+#endif
         (r->cfg.encoderless && r->cfg.sensor_tracking && r->electrical_started &&
          r->electrical.qualified && (r->motor.mode==MOT_ALIGN || r->motor.mode==MOT_OPENLOOP)));
     if((voltage_path || sensored_path
@@ -474,6 +484,9 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
    * trajectory planning slots (4/14) and torque updates (10/16). */
 #ifdef FOCD_MOTION_RECITAL
   const unsigned speed_slot=12U;
+#elif defined(FOCD_MOTION_SERVO)
+  /* SSI at slot 18 is only 200 us before the next outer update at 2. */
+  const unsigned speed_slot=r->cfg.encoderless?4U:18U;
 #else
   const unsigned speed_slot=split?4U:1U;
 #endif
@@ -492,8 +505,15 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     else
 #endif
     {
+#ifdef FOCD_MOTION_SERVO
+      int divisor=allow_weak?MOTION_WEAK_SPEED_FILTER_DIVIDER:8;
+      if(!r->cfg.encoderless && !allow_weak)divisor=2;
+      if(r->cfg.foc.max_delta_count<=128U)
+        r->speed_q8+=(speed*256-r->speed_q8)/divisor;
+#else
       if(r->cfg.foc.max_delta_count<=128U)
         r->speed_q8+=(speed*256-r->speed_q8)/(allow_weak?MOTION_WEAK_SPEED_FILTER_DIVIDER:8);
+#endif
       else r->speed_q8+=(int32_t)(((int64_t)speed*256-r->speed_q8)/(allow_weak?MOTION_WEAK_SPEED_FILTER_DIVIDER:8));
       r->feedback.speed=r->speed_q8/256;
     }
@@ -508,6 +528,14 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
       !MotionMusic_Poll(&r->music,r->music_upload,!r->motor.running))return stop(r,RUN_MUSIC);
 #endif
   out->position=r->feedback.position;out->speed=r->feedback.speed;out->iq_ref_ma=r->motor.iq;
+#ifdef FOCD_MOTION_SERVO
+  if(r->frames==8U && !r->cfg.encoderless && r->motor.running && r->held_valid)
+  {
+    servo_history[servo_history_count&31U]=(ServoTrace){(int16_t)r->feedback.position,
+      (int16_t)r->feedback.speed,(int16_t)r->motor.iq,(int16_t)r->held_output.iq_ma};
+    ++servo_history_count;
+  }
+#endif
 #ifdef FOCD_MOTION_RECITAL
   if(r->motor.running && ((!split || !r->cfg.encoderless || !r->cfg.sensor_tracking || !r->cfg.operating_zero_valid) ||
      (r->motor.mode!=MOT_STATOR_MUSIC && r->motor.mode!=MOT_ROTATING_MUSIC &&
@@ -525,7 +553,11 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
      * 3S rotating case can override it, after the checks below. */
     r->foc.cfg.max_voltage_mv=r->cfg.foc.max_voltage_mv;
 #endif
+#ifdef FOCD_MOTION_SERVO
+    r->prime_pending=(!r->cfg.encoderless && MotorMotion_IsMechanical(r->motor.mode)) ||
+#else
     r->prime_pending=(!r->cfg.encoderless && r->motor.mode>=MOT_CURRENT && r->motor.mode<=MOT_RELATIVE) ||
+#endif
       (r->cfg.encoderless && (r->motor.mode==MOT_CURRENT_PROBE ||
        (r->electrical.qualified && (r->motor.mode==MOT_OPENLOOP || r->motor.mode==MOT_ALIGN ||
                                   r->motor.mode==MOT_VOLTAGE_OPENLOOP))));

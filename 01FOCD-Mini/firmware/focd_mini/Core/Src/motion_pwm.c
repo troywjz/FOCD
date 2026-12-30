@@ -115,6 +115,9 @@ bool MotionPwm_FaultLatched(void)
   return fault_latched || motion_pwm_callback_fault!=0U || motion_pwm_sample_fault!=0U;
 }
 
+#ifdef FOCD_MOTION_SERVO
+MOTION_OUTLINE
+#endif
 static void reject_callback(uint32_t reason)
 {
   /* Publish the first callback cause before DRV_OFF can assert nFAULT and
@@ -127,7 +130,11 @@ static void reject_callback(uint32_t reason)
   MotionPwm_Fault();
 }
 
+#ifdef FOCD_MOTION_SERVO
+static inline __attribute__((always_inline)) bool trip_if_fault(void)
+#else
 static bool trip_if_fault(void)
+#endif
 {
   if (fault_latched || !fault_input_ok())
   {
@@ -137,6 +144,9 @@ static bool trip_if_fault(void)
   return false;
 }
 
+#ifdef FOCD_MOTION_SERVO
+MOTION_FASTCODE
+#endif
 static bool active_levels_ok(void)
 {
 #ifdef FOCD_MOTION_SERVO

@@ -3,12 +3,60 @@
 #include <assert.h>
 #include <stdint.h>
 #include "motor_motion.h"
+#include "encoderless.h"
 
 int main(void)
 {
+  for(int soft=0;soft<=1;soft++)for(int f=1;f<=ENCODERLESS_MAX_ELECTRICAL_MHZ;f++){
+    Encoderless e={.qualified=true,.soft_start=soft};
+    assert(Encoderless_StartRotate(&e,f,100,2000));
+    uint64_t turn=(uint64_t)f<<32;
+    uint64_t den=40000000ULL*e.ramp_ticks;
+    assert(e.phase_denominator*1024ULL==den);
+    assert(e.phase_increment_whole==turn/den);
+    assert(e.phase_increment_remainder*1024ULL==turn%den);
+    assert(e.phase_accel_whole==2*turn/den);
+    assert(e.phase_accel_remainder*1024ULL==2*turn%den);
+    assert(e.phase_const_whole==turn/20000000U);
+    assert(e.phase_const_remainder*1024ULL==turn%20000000U*2*e.ramp_ticks);
+  }
   MotionConfig cfg={100,10000,163840,2000000,1000000,-16777216,16777216,
                     8000,65535,32768,32768,4096};
   for(int sign=-1;sign<=1;sign+=2){
+    {
+      MotorMotion h;
+      MotionFeedback f={16380,0,true,true,true,true};
+      MotionCommand c={1,MOT_HAPTIC,0,500};
+      MotionConfig limited=cfg;limited.max_current=20;
+      assert(MotorMotion_Init(&h,&limited)==MOT_OK);
+      assert(MotorMotion_Command(&h,0,&c,&f)==MOT_OK && h.target==16380);
+      f.position+=sign*8;
+      assert(MotorMotion_Update(&h,1,&f)==MOT_OK && h.iq==0);
+      f.speed=sign*1280;
+      assert(MotorMotion_Update(&h,2,&f)==MOT_OK && h.iq==-sign*5);
+      f.speed=0;f.position=h.target+sign*2000;
+      for(int k=3;k<=9;k++)assert(MotorMotion_Update(&h,k,&f)==MOT_OK);
+      assert(h.iq==-sign*20);
+      f.position=h.target+sign*4097;
+      assert(MotorMotion_Update(&h,10,&f)==MOT_TRACKING && !h.running && !h.iq);
+      assert(MotorMotion_Init(&h,&limited)==MOT_OK);
+      f.encoder_ok=false;
+      assert(MotorMotion_Command(&h,0,&c,&f)==MOT_FEEDBACK);
+      assert(MotorMotion_Init(&h,&limited)==MOT_OK);
+      f.encoder_ok=true;c.target=sign;
+      assert(MotorMotion_Command(&h,0,&c,&f)==MOT_RANGE);
+    }
+    {
+      MotorMotion loop; MotionFeedback f={0,0,true,true,true,true};
+      MotionCommand cmd={1,MOT_VELOCITY,1500*sign,500};
+      MotionConfig low=cfg;low.speed_kp_q12=80;low.speed_ki_q12=1;
+      assert(MotorMotion_Init(&loop,&low)==MOT_OK);
+      assert(MotorMotion_Command(&loop,0,&cmd,&f)==MOT_OK);
+      loop.integral_q12=sign*100*4096;
+      f.speed=sign*5000;
+      for(unsigned k=1;k<=4;k++)assert(MotorMotion_Update(&loop,k,&f)==MOT_OK);
+      assert(loop.integral_q12*sign>0 && loop.iq*sign<0);
+    }
     for(unsigned shift=0;shift<=8;shift++){
       MotorMotion m;
       MotionFeedback feedback={0,-sign*65535,true,true,true,true};

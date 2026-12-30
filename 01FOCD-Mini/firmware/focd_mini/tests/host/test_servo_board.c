@@ -11,6 +11,14 @@ int main(void)
   test_operating_zero_publication();
   test_interleaved_bus_delivery();
   fixture();prepare();
+  MotionUpload spring={MOTION_COMMIT,17,1,MOT_HAPTIC,0,100,1,0};
+  spring.check=MotionMailbox_Check(&spring);motion_upload=spring;
+  for(unsigned i=0;i<61;i++){frame(50);MotionBoard_Poll(&watchdog,ticks);}
+  assert(motion_endpoint_report.state==ENDPOINT_ACTIVE && motion_report.mode==MOT_HAPTIC);
+  assert(motion_report.iq==0 && motion_report.target==motion_report.position);
+  motion_upload.commit=MOTION_STOP;frame(50U);
+  assert(running_highz() && !motion_upload.commit);
+  fixture();prepare();
   TIM2->CNT=65500U;tim2_high=0;
   last_capture_us=last_bus_us=last_main_us=65500U;
   MotionGuard_Init(&guard,last_capture_us,ticks,motion_board_report.frames);
