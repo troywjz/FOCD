@@ -57,6 +57,7 @@ Set-Content -LiteralPath stop.request -Value STOP
 | 台架用途 | 匹配的固件和清单 | 使用要点 |
 |---|---|---|
 | 3S 演奏 | [MotionRecital](firmware/motor_recital/) | 使用本页开头的播放命令 |
+| 3S 机械速度闭环 | [全圈平顺基线](release/servo_3s_20261231/README.md) | ±5.49 rpm，14 秒，使用匹配的安装标定和速度指令 |
 | 3S 正反转 | [3S 验收包](release/rotation_3s_20261229/) | 上述命令使用 200 mV 相序探测 |
 | 2S 正反转 | [2S 冻结基线](release/continuous_rotation_20261228/README.md) | 启动与 STOP 窗口都进入 `release/continuous_rotation_20261228`，改用 `--probe-mv 150` |
 
@@ -81,7 +82,7 @@ python -B tools/verify_motion_baseline.py --build
 python -B tools/verify_offline.py --host-gcc gcc
 ```
 
-前两条核对并重建 2S 冻结基线。第三条执行主机回归与 29 项 ARM 构建，覆盖符号、SRAM、三份已验收 BIN 的哈希和录像版逐字节重建。全程离线。
+前两条核对并重建 2S 冻结基线。第三条执行主机回归与 29 项 ARM 构建，覆盖符号、SRAM、四份已验收 BIN 的哈希和录像版逐字节重建。全程离线。使用 `python -B tools/verify_servo_baseline.py --build` 从固定提交重建 3S 全圈基线。
 
 后续伺服和力反馈开发使用独立的 [MotionServo 资源候选](docs/software-plan.md#motionservo-资源预算)。日常正反转和演奏继续用上面的验收包。在 `firmware/focd_mini` 执行以下命令即可单独检查候选固件。
 
