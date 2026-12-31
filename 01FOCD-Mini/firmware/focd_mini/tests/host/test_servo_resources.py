@@ -44,6 +44,22 @@ class ResourceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "jitter"):
                 verify()
 
+    def test_current_shutdown(self):
+        from servo_trial import check_shutdown
+
+        final = dict(mode=0, motion_fault=0, runtime_fault=0)
+        board = [0] * 16
+        board[2] = 4
+        check_shutdown(final, board, [[0]])
+        for key in final:
+            with self.assertRaises(ValueError):
+                check_shutdown(dict(final, **{key: 1}), board, [[0]])
+        with self.assertRaises(ValueError):
+            check_shutdown(final, board, [[1]])
+        board[3] = 13
+        with self.assertRaises(ValueError):
+            check_shutdown(final, board, [[0]])
+
     def test_electrical_turns_and_slip(self):
         from electrical_travel import FieldTravel
 

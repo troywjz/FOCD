@@ -22,6 +22,19 @@ def emit(key, value):
     print(key + "=" + json.dumps(value), flush=True)
 
 
+def check_shutdown(final, board, diagnostics):
+    if (
+        final["mode"]
+        or final["motion_fault"]
+        or final["runtime_fault"]
+        or board[2] != 4
+        or board[3]
+        or board[15]
+        or any(any(values) for values in diagnostics)
+    ):
+        raise ValueError("fault or incomplete board state at shutdown")
+
+
 def current_pulse(history, count, duration):
     """Measure the 1 kHz board history, independent of SWD read latency."""
     if not history or count != duration or count != len(history):
@@ -187,13 +200,16 @@ def main():
             time.sleep(0.05)
             final = client.report()
             emit("FINAL", {"motion": final})
-            emit("BOARD", struct.unpack("<16I", t.read(layout["board_report"], 64)))
+            board = struct.unpack("<16I", t.read(layout["board_report"], 64))
+            emit("BOARD", board)
+            diagnostics = []
             for key, count in (
                 ("motion_board_first_fault", 16),
                 ("motion_pwm_callback_fault", 1),
                 ("motion_adc_trip", 16),
             ):
-                emit(key, struct.unpack("<" + str(count) + "I", t._read(symbols[key], 4 * count)))
+                diagnostics.append(struct.unpack("<" + str(count) + "I", t._read(symbols[key], 4 * count)))
+                emit(key, diagnostics[-1])
             if (
                 t.word(0x40012C20)
                 or t.word(0x40012C44) & 32768
@@ -213,6 +229,7 @@ def main():
             emit("HISTORY", history)
         if a.mode == "current" and not interrupted:
             try:
+                check_shutdown(final, board, diagnostics)
                 emit("CURRENT_PULSE", current_pulse(history, count, a.duration_ms))
             except ValueError as error:
                 emit("TRIAL_REJECTED", str(error))
