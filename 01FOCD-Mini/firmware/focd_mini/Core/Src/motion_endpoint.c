@@ -12,7 +12,7 @@ _Static_assert(sizeof(MotionSensorReport)==32,"sensor snapshot ABI");
 static MotionService service={.report={.magic=MOTION_REPORT_MAGIC,.abi=MOTION_ABI}};
 #ifdef FOCD_MOTION_SERVO
 /* SWD reads only after the matching snapshot ACK. No ADC IRQ copy. */
-MOTION_SWDEXPORT volatile int32_t servo_dq_snapshot[4];
+MOTION_SWDEXPORT volatile int32_t servo_dq_snapshot[7];
 #endif
 static MotionActuator board;
 static bool active;
@@ -115,6 +115,9 @@ void MotionEndpoint_Publish(void)
       servo_dq_snapshot[1]=service.runtime.held_output.iq_ma;
       servo_dq_snapshot[2]=service.runtime.held_valid;
       servo_dq_snapshot[3]=(int32_t)batch_generation;
+      servo_dq_snapshot[4]=service.runtime.held_output.vd_mv;
+      servo_dq_snapshot[5]=service.runtime.held_output.vq_mv;
+      servo_dq_snapshot[6]=service.runtime.held_output.saturated;
 #endif
       if(!group_stable(epoch))return;
 #ifdef FOCD_MOTION_RECITAL

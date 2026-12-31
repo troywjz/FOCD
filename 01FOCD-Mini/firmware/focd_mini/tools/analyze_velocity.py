@@ -13,7 +13,7 @@ COUNTS_PER_TURN = 16384
 SETTLE_MS = 400
 
 
-def metrics(log, digest, max_error_pct=5.0):
+def metrics(log, digest, max_error_pct=5.0, *, full_turn=False):
     """Interval speeds describe sparse host snapshots, not the 1 kHz control loop."""
     rows = complete_trial(log, digest)
     check(len(rows["START"]) == 1, "expected exactly one command")
@@ -65,6 +65,23 @@ def metrics(log, digest, max_error_pct=5.0):
                 break
             still = max(still, times[j] - times[i])
     failures = []
+    travel = samples[-1]["position"] - samples[0]["position"]
+    direction = 1 if target > 0 else -1
+    steps = [direction * (b["position"] - a["position"]) for a, b in zip(samples, samples[1:])]
+    if full_turn:
+        if direction * travel < COUNTS_PER_TURN:
+            failures.append("incomplete mechanical turn")
+        if min(steps) <= 0:
+            failures.append("stationary or reversed interval")
+        # Accept either installed polarity, but require one consistent
+        # mapping of every raw encoder reading to its unwrapped position.
+        if not any(
+            all((x["position"] - sign * x["raw_angle"]) % COUNTS_PER_TURN == 0 for x in samples)
+            for sign in (-1, 1)
+        ):
+            failures.append("encoder wrap mismatch")
+        if max(steps) >= COUNTS_PER_TURN // 2:
+            failures.append("ambiguous position jump")
     if rpm * requested <= 0 or (pos[-1] - pos[0]) * target <= 0:
         failures.append("wrong direction or no travel")
     if abs(target) >= 1000 and still >= 250:
@@ -83,7 +100,11 @@ def metrics(log, digest, max_error_pct=5.0):
         steady_samples=len(pos),
         stationary_ms=still,
         mean_iq_error_ma=round(fmean(abs(x["iq_ma"] - x["iq"]) for x in steady), 2),
-        travel_counts=samples[-1]["position"] - samples[0]["position"],
+        travel_counts=travel,
+        turns=round(travel / COUNTS_PER_TURN, 5),
+        sample_count=len(samples),
+        minimum_directed_step=min(steps),
+        max_gap_ms=max(b["elapsed_ms"] - a["elapsed_ms"] for a, b in zip(samples, samples[1:])),
         peak_cycles=rows["BOARD"][0][6],
         failures=failures,
     )
@@ -93,6 +114,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--image", type=Path, required=True)
     p.add_argument("--max-error-pct", type=float, default=5.0, help="engineering target, default 5 percent")
+    p.add_argument(
+        "--full-turn",
+        action="store_true",
+        help="require a complete turn, monotonic samples and consistent encoder wrap",
+    )
     p.add_argument("logs", type=Path, nargs="+")
     a = p.parse_args()
     if not math.isfinite(a.max_error_pct) or not 0 <= a.max_error_pct < 100:
@@ -101,7 +127,9 @@ def main():
     failed = False
     for path in a.logs:
         try:
-            result = metrics(path.read_text(encoding="utf-8-sig"), digest, a.max_error_pct)
+            result = metrics(
+                path.read_text(encoding="utf-8-sig"), digest, a.max_error_pct, full_turn=a.full_turn
+            )
         except (OSError, KeyError, TypeError, ValueError) as exc:
             result = {"failures": [str(exc)]}
         print(json.dumps({"log": path.name, **result}, sort_keys=True))

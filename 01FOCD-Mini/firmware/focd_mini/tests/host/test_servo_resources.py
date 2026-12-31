@@ -1,6 +1,8 @@
 """No probe access. Negative cases must fail before a timing claim can be made."""
 
 import json
+import math
+import re
 from pathlib import Path
 import sys
 import unittest
@@ -11,6 +13,32 @@ from analyze_velocity import metrics
 
 
 class ResourceTests(unittest.TestCase):
+    def test_full_turn_map(self):
+        # Measured Q-current fit, with DC and direction-dependent friction removed.
+        harmonics = [
+            (12, 9.6, -1.6),
+            (14, 24.4, -0.9),
+            (24, -13.9, 11.4),
+            (28, -3.1, -5.8),
+            (36, 14.9, 11.2),
+            (48, 0.1, -2.9),
+            (82, -2.0, 6.5),
+            (84, -37.5, -0.1),
+            (168, -0.6, 3.0),
+        ]
+
+        def torque(count):
+            t = count * math.pi / 8192
+            u = t + (-30 - 37 * math.sin(t) - 8 * math.cos(t) - 7 * math.sin(2 * t)) * math.pi / 8192
+            return round(sum(c * math.cos(n * u) + s * math.sin(n * u) for n, c, s in harmonics))
+
+        header = Path(__file__).resolve().parents[2] / "Core/Inc/servo_config.h"
+        body = header.read_text(encoding="utf-8").split("servo_ripple_table[1024]={")[1].split("};")[0]
+        table = [int(x) for x in re.findall(r"-?\d+", body)]
+        self.assertEqual(table, [torque(i * 16) for i in range(1024)])
+        self.assertTrue(all(abs(x) <= 96 for x in table))
+        self.assertEqual(torque(16384), table[0])
+
     def test_release_identity(self):
         check_releases()
 
@@ -83,7 +111,7 @@ class ResourceTests(unittest.TestCase):
     def test_velocity_and_travel(self):
         # Start 700 ms after boot. Motion before the 400 ms settling point
         # must not bias the steady-state fit. Target units are counts/s.
-        def trace(sign, step, stall=False):
+        def trace(sign, step, stall=False, count=16):
             target = sign * 1500
             common = dict(session=8, seq=1, target=target, index=0, motion_fault=0, runtime_fault=0)
             data = dict(
@@ -94,15 +122,16 @@ class ResourceTests(unittest.TestCase):
                 motion_board_first_fault=[0] * 16,
                 motion_adc_trip=[0] * 16,
                 motion_pwm_callback_fault=[0],
-                START=dict(mode="velocity", index=0, target=target, duration_ms=1600),
-                DONE=dict(common, mode=0, accepted=1, rejected=0, trial_ms=1650),
+                START=dict(mode="velocity", index=0, target=target, duration_ms=count * 100),
+                DONE=dict(common, mode=0, accepted=1, rejected=0, trial_ms=count * 100 + 50),
             )
             lines = [k + "=" + json.dumps(v) for k, v in data.items()]
-            for i in range(16):
-                pos = sign * step * max(0, (min(i, 11) if stall else i) - 4)
+            for i in range(count):
+                pos = sign * step * (i if count > 16 else max(0, (min(i, 11) if stall else i) - 4))
                 row = dict(
                     common,
                     position=pos,
+                    raw_angle=pos % 16384,
                     elapsed_ms=700 + i * 100,
                     held=True,
                     crc_ok=True,
@@ -119,6 +148,11 @@ class ResourceTests(unittest.TestCase):
             result = metrics(run, "0" * 64)
             self.assertAlmostEqual(result["measured_rpm"], sign * 5.4932, places=4)
             self.assertEqual(result["failures"], [])
+            self.assertIn("incomplete mechanical turn", metrics(run, "0" * 64, full_turn=True)["failures"])
+            full = trace(sign, 150, count=125)
+            self.assertEqual(metrics(full, "0" * 64, full_turn=True)["failures"], [])
+            bad = full.replace('"raw_angle": 0,', '"raw_angle": 19,', 1)
+            self.assertIn("encoder wrap mismatch", metrics(bad, "0" * 64, full_turn=True)["failures"])
             self.assertEqual(metrics(trace(sign, 120), "0" * 64)["error_pct"], 20)
             self.assertIn("stationary window", metrics(trace(sign, 150, True), "0" * 64)["failures"])
             self.assertIn("wrong direction or no travel", metrics(trace(sign, -150), "0" * 64)["failures"])

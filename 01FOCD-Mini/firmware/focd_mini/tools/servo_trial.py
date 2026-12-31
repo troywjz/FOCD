@@ -22,8 +22,14 @@ def emit(key, value):
 def check_command(profile, mode, target, duration):
     outer = profile["outer"]
     motion_profile.pack_profile(profile)
-    if not 100 <= duration <= min(5000, outer["max_duration_ms"]):
+    # Only the speed bench needs an uninterrupted full revolution.
+    maximum = 15000 if mode == "velocity" else 5000
+    if not 100 <= duration <= min(maximum, outer["max_duration_ms"]):
         raise ValueError("duration outside bench limits")
+    if duration > 5000 and (abs(target) < 1300 or abs(target) * duration > 24000000):
+        raise ValueError("extended trial must stay within 24000 commanded counts")
+    if duration > 5000 and (outer["max_current"] > 125 or profile["voltage_limit_mv"] > 400):
+        raise ValueError("extended velocity trials require the 125 mA / 400 mV bench envelope")
     if mode == "haptic" and target != 0:
         raise ValueError("haptic mode captures current center, target must be zero")
     if mode == "current" and (abs(target) > min(60, outer["max_current"]) or duration > 500):
@@ -53,13 +59,14 @@ def main():
     check_command(profile, a.mode, a.target, a.duration_ms)
     if a.stop_after_ms and not 0 < a.stop_after_ms < a.duration_ms:
         p.error("invalid early STOP interval")
-    symbols = {
-        r[-1]: int(r[0], 16)
+    entries = {
+        r[-1]: (int(r[0], 16), int(r[1], 16))
         for r in (line.split() for line in Path("symbols.txt").read_text().splitlines())
         if len(r) == 4
     }
-    dq = symbols["servo_dq_snapshot"]
-    if not 0x20000000 <= dq <= 0x20005000 - 16:
+    symbols = {name: entry[0] for name, entry in entries.items()}
+    dq, dq_size = entries["servo_dq_snapshot"]
+    if dq_size not in (16, 28) or not 0x20000000 <= dq <= 0x20005000 - dq_size:
         raise ValueError("invalid servo snapshot address")
     digest = hashlib.sha256(image).hexdigest()
     if not a.drive:
@@ -97,7 +104,12 @@ def main():
             def observe(r):
                 if r["mode"] != motion_command.MODES[a.mode]:
                     return
-                d, q, valid, gen = struct.unpack("<iiiI", t._read(dq, 16))
+                raw = t._read(dq, dq_size)
+                d, q, valid, gen = struct.unpack_from("<iiiI", raw)
+                detail = {}
+                if dq_size == 28:
+                    vd, vq, saturated = struct.unpack_from("<iii", raw, 16)
+                    detail = dict(vd_mv=vd, vq_mv=vq, saturated=bool(saturated))
                 sensor = struct.unpack("<8I", t.read(layout["sensor_report"], 32))
                 if gen != r["snapshot_seq"] or sensor[:3] != (0x31534E45, 1, gen) or sensor[5] != 0:
                     raise ValueError("invalid sensor or d/q snapshot")
@@ -112,6 +124,7 @@ def main():
                         crc_ok=True,
                         raw_angle=sensor[3],
                         mg=sensor[4],
+                        **detail,
                     ),
                 )
 

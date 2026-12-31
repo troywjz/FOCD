@@ -184,7 +184,37 @@ static void run_full_turns(int direction,int encoder_direction)
 int main(void)
 {
 #if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
+  /* Full-turn calibration is direction-specific. Opposite halves have
+   * independently identified peaks, with different preview magnitudes. */
+  static const int cases[][3]={
+    {15827,-1,3600},{7635,-1,3350},{837,-1,3300},{10461,1,3300},
+    {15827,1,0},{7635,1,0},{837,1,0},{10461,-1,0},{837+8192,-1,0}
+  };
+  for(unsigned i=0;i<sizeof cases/sizeof cases[0];i++){
+    Sim s;init(&s);
+    s.position=cases[i][0];
+    s.cfg.motion.max_speed=8000;
+    s.cfg.foc.zero_count=SERVO_RIPPLE_ZERO_COUNT;s.cfg.foc.min_bus_mv=10350;
+    assert(RlPlant_Init(&s.electrical,2.5,280e-6,12200));
+    assert(MotionRuntime_Init(&s.r,&s.cfg)==RUN_OK);
+    int sign=cases[i][1],peak=cases[i][2];
+    command(&s,1,MOT_VELOCITY,sign*1500,1000);
+    assert(tick(&s,0)==RUN_OK);
+    s.r.motor.velocity=sign*1500;
+    for(unsigned n=1;n<=25;n++)assert(tick(&s,n)==RUN_OK);
+    if(peak)assert(sign*s.r.motor.ripple_ma==125);
+    else assert(abs(s.r.motor.ripple_ma)<=FOCD_SERVO_RIPPLE_MA);
+    assert(s.r.motor.crest_cps==(peak?sign*(peak-1500):0));
+    assert(abs(s.r.motor.iq)<=s.cfg.motion.max_current);
+    s.upload.commit=MOTION_STOP;
+    assert(tick(&s,26)==RUN_OK && !s.out.valid && !s.r.motor.crest_cps);
+  }
   /* Fixed positions on opposite map lobes, after the phase trim. */
+  for(int i=0;i<=125;i++){
+    assert(Servo_QFeedforward(i)==-Servo_QFeedforward(-i));
+    assert(Servo_QFeedforward(i)<=233);
+    if(i)assert(Servo_QFeedforward(i)>Servo_QFeedforward(i-1));
+  }
   for(unsigned j=0;j<8;j++){
     Sim s;init(&s);
     s.position=j==1?5808:4162;
@@ -207,7 +237,7 @@ int main(void)
       assert(abs(s.r.motor.iq)<=9);
     }
     assert(s.r.motor.ripple_ready==(j<2));
-    assert(s.r.motor.ripple_ma==(j==0?-36:j==1?36:0));
+    assert(s.r.motor.ripple_ma==(j==0?-52:j==1?58:0));
     s.upload.commit=MOTION_STOP;
     assert(tick(&s,43)==RUN_OK && !s.out.valid && !s.r.motor.ripple_ma);
   }

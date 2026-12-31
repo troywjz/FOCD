@@ -105,7 +105,7 @@ target_compile_definitions(test_recital_sampling PRIVATE FOCD_MOTION=1 FOCD_MOTI
 mini_host_test(runtime_motion ${motion_core} rl_plant.c)
 add_executable(test_servo_runtime test_runtime_motion.c ${motion_core} rl_plant.c)
 target_include_directories(test_servo_runtime PRIVATE ../../Core/Inc)
-target_compile_definitions(test_servo_runtime PRIVATE FOCD_MOTION_SERVO=1 FOCD_MOTION_CONTROL_DIVIDER=2 FOCD_SERVO_RIPPLE_MA=36)
+target_compile_definitions(test_servo_runtime PRIVATE FOCD_MOTION_SERVO=1 FOCD_MOTION_CONTROL_DIVIDER=2 FOCD_SERVO_RIPPLE_MA=96)
 target_compile_features(test_servo_runtime PRIVATE c_std_11)
 add_test(NAME servo_runtime COMMAND test_servo_runtime)
 mini_host_test(music_runtime ${motion_core} rl_plant.c)

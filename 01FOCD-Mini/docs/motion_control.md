@@ -79,9 +79,11 @@ MOL3先完成高阻和中性PWM两轮采集，各有独立检查，再发布工�
 
 通用 `MotionServo` 关闭补偿。实验预设 `MotionServoRipple` 只对本台架已标定的 3S 速度指令生效。控制器检查方向、极对数、电角零点和弱磁选项。更换电机或磁铁后应关闭补偿并重新标定。位置、电流、力反馈及演示固件不使用该表。
 
-参考 [ODrive 位置前馈](https://docs.odriverobotics.com/v/latest/guides/anticogging.html)，按编码器角度补偿重复的转矩扰动。台架数据中，正反向电流均有随位置重复的分量。用 682 个快照拟合 12、14、24、36、84 阶正余弦项，同时拟合并去掉直流和方向项。对照时按方向及角度区间留出样本。拟合对象是实测 q 轴电流，包含机械与控制误差，缺少独立测力标定。
+参考 [ODrive 位置前馈](https://docs.odriverobotics.com/v/latest/guides/anticogging.html)与 [moteus 的非线性分析](https://blog.mjbots.com/2025/02/06/nonlinear-encoder-compensation-with-no-reference/)。用 2,054 个开发阶段的实测快照估计随角度重复的 q 轴电流，去掉直流和方向偏置，离线拟合 12、14、24、28、36、48、82、84、168 阶分量。拟合系数和制表公式见[回归测试](../firmware/focd_mini/tests/host/test_servo_resources.py)。该表包含机械和控制误差，没有独立转矩标定。
 
-查表前仅对索引插值修正。256 字节半圈表存放在 Flash，预计算在时隙 16。补偿随起步渐入，超速时削减助推分量。速度 PI 和补偿共用限流、积分抗饱和与斜率限制。参数见 [servo_config.h](../firmware/focd_mini/Core/Inc/servo_config.h)，构建选项 `FOCD_SERVO_RIPPLE_MA` 的范围是 0～40 mA，实测预设为 36 mA。
+[实测预设](../firmware/focd_mini/CMakePresets.json)使用 1,024 字节 Flash 全圈表，时隙 16 按机械角插值。构建选项 `FOCD_SERVO_RIPPLE_MA` 为 0 时整组补偿关闭，非零时为基础表的截断值，范围 1～96 mA，实测取 96。该值不限制局部修正。四个方向相关窗口在接近阻力峰时短暂调整前馈和速度 PI，正向中心 10,461，反向中心 824、7,625、15,827 计数。原始测量与指令仍用于超速和跟踪保护。最终 q 轴指令受安装上限 125 mA 和斜率限制，局部修正不绕过 STOP、心跳和停滞检测。
+
+电流环根据限幅后的 q 轴指令加入电压前馈，估计电阻压降和过零切换损失。125 mA 时贡献 233 mV，叠加 PI 后仍受 400 mV 矢量限制。参数见 [servo_config.h](../firmware/focd_mini/Core/Inc/servo_config.h)。
 
 两种伺服预设都在时隙 8 每毫秒检查停滞。当目标和斜坡后速度均达到 1,000 计数/秒，且同向 q 轴指令达到安装上限的 90%，持续 250 ms 的位置极差仍 ≤8 计数时，锁存 `MOT_STALLED`（8）并关断。丢失条件、方向变化或位置越界会重新计时。故障后先检查负载和传感器，复位前禁止重启。
 
@@ -91,11 +93,11 @@ MOL3先完成高阻和中性PWM两轮采集，各有独立检查，再发布工�
 cmake --preset MotionServoRipple
 cmake --build --preset MotionServoRipple
 $image = 'build/motion_servo_ripple/focd_mini_motion'
-python -B tools/analyze_velocity.py --image "$image.bin" trial.log
+python -B tools/analyze_velocity.py --image "$image.bin" --full-turn trial.log
 python -B tools/verify_resources.py --elf "$image.elf" --require-timing --timing-log trial.log
 ```
 
-[3S 实板记录](evidence/velocity_3s_20261231.json)区分原版、查表版和加入停滞保护后的版本。最后一版在跨零区间达到 +5.29 / −5.19 rpm，反向偏差 5.44%。另一次在 15,827 计数处停滞，保护已触发。全圈跟踪仍待解决。
+[早期跨零记录](evidence/velocity_3s_20261231.json)显示反向曾在 15,827 计数处停滞。[全圈实板记录](evidence/full_turn_3s_20261231.json)与[编码器及电流快照](evidence/full_turn_3s_20261231.csv)包含本轮四次 14 秒试验和提前 STOP。使用同一固件和安装参数，速度目标 ±1,500 计数/秒，速度 Kp/Ki 为 40/4，电流 Kp/Ki 为 6,000/1,400（Q12，分频补偿前），速度斜率 120,000 计数/秒²，电流斜率 42,000 mA/s。仅限本机 3S 空载验证。长于 5 秒的速度试验需安装记录允许相应时长，主机另限 15 秒、指令行程 24,000 计数。主机 `--full-turn` 核对至少一圈、相邻快照严格同向以及编码器跨零一致性。短时速度仍有波动，快照间的运动需要更高频测量或现场观察。
 
 ### 台架复核
 
