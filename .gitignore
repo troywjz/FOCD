@@ -68,6 +68,16 @@ cmake-build-*/
 .workbuddy/
 
 # Frozen, hardware-accepted baseline image
+!01FOCD-Mini/release/servo_field_3s_20261231/
+01FOCD-Mini/release/servo_field_3s_20261231/*
+!01FOCD-Mini/release/servo_field_3s_20261231/README.md
+!01FOCD-Mini/release/servo_field_3s_20261231/acceptance.json
+!01FOCD-Mini/release/servo_field_3s_20261231/focd_mini_motion.bin
+!01FOCD-Mini/release/servo_field_3s_20261231/manifest.json
+!01FOCD-Mini/release/servo_field_3s_20261231/sensor_profile.json
+!01FOCD-Mini/release/servo_field_3s_20261231/symbols.txt
+01FOCD-Mini/release/servo_3s_20261231/stop.request
+01FOCD-Mini/release/servo_3s_20261231/launch.json
 !01FOCD-Mini/release/
 !01FOCD-Mini/release/continuous_rotation_20261228/
 !01FOCD-Mini/release/continuous_rotation_20261228/focd_mini_motion.bin

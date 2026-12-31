@@ -183,6 +183,28 @@ class ResourceTests(unittest.TestCase):
     def test_release_identity(self):
         check_releases()
 
+    def test_field_release_rejects_modified_inputs(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import shutil
+        import verify_servo_baseline as baseline
+
+        with TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "kit"
+            copy.mkdir()
+            for name in baseline.FIELD_LOCK:
+                shutil.copyfile(baseline.FIELD_PACKAGE / name, copy / name)
+            with patch.object(baseline, "FIELD_PACKAGE", copy):
+                baseline.verify_package(field=True)
+                for name in baseline.FIELD_LOCK:
+                    with self.subTest(name=name):
+                        p = copy / name
+                        data = p.read_bytes()
+                        p.write_bytes(data + b"!")
+                        with self.assertRaisesRegex(ValueError, "frozen servo file changed"):
+                            baseline.verify_package(field=True)
+                        p.write_bytes(data)
+
     def test_limits_and_missing_frames(self):
         metrics = {
             "sram_bytes": POLICY["sram_max_bytes"],
