@@ -220,6 +220,19 @@ static void electrical_3s(int sign,int ma)
     if(n==101 || n==6801 || n==30001 || n==59001){
       assert(s.out.valid);
       ++stages;
+      /* #51: reproduce the observed +6/-1/+27 mA frame. The unknown
+       * preceding fault is synthesized by duplicating it, not inferred. */
+      if(n==30001){
+        MotionRuntime r=s.r;RuntimeInput in=s.in;RuntimeOutput out;MotionUpload u=s.upload;
+        MiniAdcConfig adc={3254,1200,{2074,2064,2060},1};
+        assert(MiniAdc_Prepare(&adc,&r.operating_adc_prepared)==MINI_ADC_OK);
+        in.adc[0]=2083;in.adc[1]=2062;in.adc[2]=2101;in.adc[3]=1134;
+        assert(MotionRuntime_Step(&r,&in,&u,&out)==RUN_OK && out.valid && r.voltage_residual_streak);
+        assert(out.foc.ccr[0]==900 && out.foc.ccr[1]==900 && out.foc.ccr[2]==900);
+        ++in.seq;in.time_us+=50U;in.ssi_updated=false;
+        assert(MotionRuntime_Step(&r,&in,&u,&out)==RUN_ADC && !out.valid && !r.motor.running);
+        assert(motion_adc_trip.reason==MOTION_ADC_TRIP_RESIDUAL && motion_adc_trip.residual_ma==32);
+      }
       const unsigned cases[]={0,2,8,10}; /* STOP, weak, lost track, both */
       for(unsigned i=0;i<sizeof cases/sizeof cases[0];i++){
         const unsigned mg=cases[i];

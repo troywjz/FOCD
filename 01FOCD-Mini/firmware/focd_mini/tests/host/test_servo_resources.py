@@ -142,6 +142,24 @@ class ResourceTests(unittest.TestCase):
         with self.assertRaises(InterruptedError):
             attempt([], True)
 
+    def test_residual_decoder(self):
+        from servo_evidence import residual_log
+        import struct
+
+        buf = bytearray(276)
+        zero = (2072, 2072, 2074, 2074, 2064, 2060, 3, 5)
+        trip = (0x4D415452, 3, 382329)
+        self.assertIsNone(residual_log(buf, zero, 3254, 0, trip))
+        struct.pack_into("<I", buf, 0, 0x33434441)
+        struct.pack_into("<I6H", buf, 4, 382328, 2083, 2062, 2101, 1134, 7325, 63193)
+        event = residual_log(buf, zero, 3254, 1, trip)["events"][0]
+        self.assertEqual(event["ma"], [6, -1, 27])
+        self.assertEqual(event["residual_ma"], 32)
+        self.assertTrue(event["consecutive_trip"])
+        self.assertFalse(residual_log(buf, zero, 3254, 1, (0, 0, 0))["events"][0]["consecutive_trip"])
+        with self.assertRaises(ValueError):
+            residual_log(buf, zero, 3254, 2, trip)
+
     def test_field_cruise(self):
         from electrical_travel import require_continuous_field
         samples = [dict(index=i, elapsed_ms=4000*i+t,

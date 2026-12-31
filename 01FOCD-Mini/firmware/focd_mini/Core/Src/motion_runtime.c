@@ -18,6 +18,11 @@ static MOTION_OUTLINE bool sample_servo_state(MotionRuntime *r)
 {
 #ifdef FOCD_SERVO_FIELD
   if(r->field.active && r->motor.running && r->held_valid){
+#ifdef FOCD_SERVO_MONITOR
+    /* The dedicated residual record replaces the invalid current history
+     * point. This branch does not service mechanical stall detection. */
+    if(r->voltage_residual_streak)return false;
+#endif
     int32_t q=r->field.torque;
     int32_t measured=q?(r->held_output.id_ma*r->field.d+r->held_output.iq_ma*r->field.q)/q:0;
     servo_history[servo_history_count&31U]=(ServoTrace){(int16_t)r->feedback.position,
@@ -662,6 +667,9 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     {
       r->voltage_residual_streak=1U;residual_neutral=true;
       ++motion_voltage_residual_events;
+#ifdef FOCD_SERVO_MONITOR
+      MotionRuntime_RecordResidual(in,r->previous_raw_angle,r->held_output.phase);
+#endif
     }
     else {capture_adc_trip(in,&adc,MOTION_ADC_TRIP_RESIDUAL,r);return stop(r,RUN_ADC);}
   }
