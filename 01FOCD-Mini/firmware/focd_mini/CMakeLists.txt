@@ -97,10 +97,10 @@ set_property(CACHE FOCD_MOTION_CURRENT_GAIN_MV_A PROPERTY STRINGS 150 300 600 12
 set(FOCD_MOTION_PHASE_LIMIT_MA "150" CACHE STRING "Explicit bench phase cutoff in mA (150 default, 200 one-shot trial)")
 option(FOCD_MOTION_RECITAL "Enable buffered stator audio on the interleaved bench" OFF)
 option(FOCD_MOTION_SERVO "Compact calibration and motion-only runtime" OFF)
-set(FOCD_SERVO_RIPPLE_MA "0" CACHE STRING "Bench-specific velocity feedforward, 0=off, 1..40 mA")
-if(NOT FOCD_SERVO_RIPPLE_MA MATCHES "^([0-9]|[1-3][0-9]|40)$" OR
+set(FOCD_SERVO_RIPPLE_MA "0" CACHE STRING "Bench map clip in mA, 0 disables the whole profile, calibrated value 96")
+if(NOT FOCD_SERVO_RIPPLE_MA MATCHES "^([0-9]|[1-8][0-9]|9[0-6])$" OR
    (NOT FOCD_MOTION_SERVO AND NOT FOCD_SERVO_RIPPLE_MA STREQUAL "0"))
-    message(FATAL_ERROR "Ripple compensation requires MotionServo and 0..40 mA")
+    message(FATAL_ERROR "Ripple compensation requires MotionServo and 0..96 mA")
 endif()
 set(FOCD_MOTION_CONTROL_DIVIDER "1" CACHE STRING "FOC period in ADC frames: 1=50 us, 2=100 us with interleaved SSI")
 option(FOCD_MOTION_ALLOW_WEAK_MAGNET "Bounded weak-field bench operation with CRC and continuity gates" OFF)

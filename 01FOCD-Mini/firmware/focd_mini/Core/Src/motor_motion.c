@@ -33,7 +33,7 @@ void MotorMotion_Stop(MotorMotion *m)
   if (!m) return;
   m->mode=MOT_DISABLED; m->running=false;
 #if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
-  m->ripple_ma=0;m->ripple_ready=false;
+  m->ripple_ma=0;m->ripple_ready=false;m->crest_cps=0;
 #endif
   m->velocity=m->iq=0;
   m->integral_q12=m->speed_fraction=m->current_fraction=0;
@@ -105,7 +105,7 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
     return trip(m,MOT_RANGE);
   if (!m->running) { m->velocity=0; m->iq=0; }
 #if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
-  m->ripple_ma=0;m->ripple_ready=false;
+  m->ripple_ma=0;m->ripple_ready=false;m->crest_cps=0;
 #endif
   m->integral_q12=0;
   m->seq=c->seq; m->seen=true; m->running=true;
@@ -211,6 +211,13 @@ MotionFault step_core(MotorMotion *m,uint32_t now,const MotionFeedback *f,Motion
     int64_t err=(int64_t)m->velocity-f->speed;
 #endif
     if (err>m->cfg.max_error || err< -(int32_t)m->cfg.max_error) return trip(m,MOT_TRACKING);
+#if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
+    /* Track the operator's unmodified command for fault admission. The
+     * local trajectory lead affects regulation only, within the same range. */
+    err+=m->crest_cps;
+    if(err< -(int32_t)m->cfg.max_error)err= -(int32_t)m->cfg.max_error;
+    if(err>m->cfg.max_error)err=m->cfg.max_error;
+#endif
     int64_t lim=(int64_t)m->cfg.max_current*4096;
     /* |err|<=65535 and Ki<=4096: the product fits int32. Explicit signed
      * truncation avoids an out-of-line 64-bit divide in the 1 kHz slot. */

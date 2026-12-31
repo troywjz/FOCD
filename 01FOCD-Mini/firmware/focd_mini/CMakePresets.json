@@ -76,7 +76,7 @@
             "inherits": "MotionServo",
             "displayName": "3S bench velocity compensation (experimental)",
             "binaryDir": "${sourceDir}/build/motion_servo_ripple",
-            "cacheVariables": { "FOCD_SERVO_RIPPLE_MA": "36" }
+            "cacheVariables": { "FOCD_SERVO_RIPPLE_MA": "96" }
         },
         {
             "name": "MotionRecital",

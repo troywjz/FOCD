@@ -66,6 +66,8 @@ typedef struct {
   int32_t vd_ff_mv;           /* Optional, 0 unless a timed reference is known */
 #ifdef FOCD_MOTION_RECITAL
   int8_t vq_ff_mv;            /* Stationary audio projected onto the q axis. */
+#elif defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
+  int16_t vq_ff_mv;           /* Bounded resistive and switching loss estimate. */
 #endif
 } MiniFocInput;
 

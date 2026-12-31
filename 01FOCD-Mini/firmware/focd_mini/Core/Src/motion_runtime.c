@@ -20,9 +20,13 @@ static MOTION_OUTLINE bool sample_servo_state(MotionRuntime *r)
     r->stall.direction=0;
     return false;
   }
-  servo_history[servo_history_count&31U]=(ServoTrace){(int16_t)r->feedback.position,
-    (int16_t)r->feedback.speed,(int16_t)r->motor.iq,(int16_t)r->held_output.iq_ma};
-  ++servo_history_count;
+  /* Keep the entry transient instead of 32 identical stalled samples.
+   * The guard below continues to observe every 1 ms without interruption. */
+  if(!r->stall.direction || r->elapsed_ms-r->stall.since_ms<=6U){
+    servo_history[servo_history_count&31U]=(ServoTrace){(int16_t)r->feedback.position,
+      (int16_t)r->feedback.speed,(int16_t)r->motor.iq,(int16_t)r->held_output.iq_ma};
+    ++servo_history_count;
+  }
   return ServoStall_Check(&r->stall,&r->motor,r->feedback.position,r->elapsed_ms);
 }
 #if FOCD_SERVO_RIPPLE_MA
@@ -33,21 +37,39 @@ static MOTION_OUTLINE void prepare_ripple(MotionRuntime *r)
      r->cfg.foc.direction!=1 || r->cfg.foc.pole_pairs!=7 || r->cfg.allow_weak_magnet ||
      r->cfg.foc.zero_count!=SERVO_RIPPLE_ZERO_COUNT ||
      r->cfg.foc.min_bus_mv<MOTION_SUPPLY_3S_MIN_MV)return;
-  /* Interpolate the phase trim without changing encoder feedback or gates. */
-  static const int8_t trim[16]=SERVO_RIPPLE_TRIM_COUNTS;
   uint32_t angle=(uint32_t)r->feedback.position&16383U;
-  unsigned sector=angle>>10;
-  int32_t delta=trim[(sector+1U)&15U]-trim[sector];
-  int32_t corrected=(int32_t)angle+trim[sector]+((delta*(int32_t)(angle&1023U)+512)>>10);
-  unsigned phase=(uint32_t)corrected&8191U,bin=phase>>5;
-  int32_t left=servo_ripple_table[bin],right=servo_ripple_table[(bin+1U)&255U];
-  int32_t ma=left+(((right-left)*(int32_t)(phase&31U)+16)>>5);
+  unsigned bin=angle>>4;
+  int32_t left=servo_ripple_table[bin],right=servo_ripple_table[(bin+1U)&1023U];
+  int32_t ma=left+(((right-left)*(int32_t)(angle&15U)+8)>>4);
   if(ma>FOCD_SERVO_RIPPLE_MA)ma=FOCD_SERVO_RIPPLE_MA;
   if(ma< -FOCD_SERVO_RIPPLE_MA)ma= -FOCD_SERVO_RIPPLE_MA;
-  /* Fade only assisting torque over the next 1024 counts/s of overspeed.
-   * Limit the start ramp as well, avoiding a step in the opposing direction. */
+
+  /* Raw angle is used for preview only. The measured feedback, travel
+   * and protection limits remain independent of the local correction.
+   * 全圈查表和局部预补偿均在最终电流限幅、斜率限制之前。 */
+  /* The four calibrated windows fit wholly in their 1024-count sectors.
+   * Direct indexing keeps slot cost independent of the number of peaks. */
+  static const struct { int16_t count,ma,cps; } crests[16]=SERVO_CRESTS;
   int32_t speed=r->feedback.speed,request=r->motor.velocity;
-  int32_t excess=(ma>0?speed-request:request-speed)-SERVO_RIPPLE_TAPER_CPS;
+  int32_t sign=request<0?-1:1;
+  unsigned i=angle>>10;
+  int32_t x=sign*(crests[i].count-(int32_t)angle);
+  bool approach=sign*crests[i].ma>0 && sign*r->motor.target>=SERVO_STALL_SPEED_CPS &&
+    x>=-SERVO_APPROACH_DECAY-SERVO_APPROACH_EXIT && x<SERVO_APPROACH_HOLD+SERVO_APPROACH_RISE;
+  r->motor.crest_cps=0;
+  if(approach){
+    int32_t weight=1024;
+    if(x>SERVO_APPROACH_HOLD)
+      weight-=(x-SERVO_APPROACH_HOLD)*1024/SERVO_APPROACH_RISE;
+    else if(x< -SERVO_APPROACH_EXIT)weight+=(x+SERVO_APPROACH_EXIT)*1024/SERVO_APPROACH_DECAY;
+    ma+=(crests[i].ma-ma)*weight/1024;
+    int32_t lead=crests[i].cps-sign*r->motor.target;
+    if(lead>0 && r->motor.cfg.max_speed>=(uint32_t)crests[i].cps)
+      r->motor.crest_cps=(int16_t)(sign*lead*weight/1024);
+  }
+  int32_t excess=ma>0?speed-request-r->motor.crest_cps:request+r->motor.crest_cps-speed;
+  if(approach)excess=(excess-SERVO_APPROACH_TAPER_CPS)/4;
+  else excess=(excess-SERVO_RIPPLE_TAPER_CPS)/2;
   int32_t scale=request<0?-request:request;
   if(scale>1024)scale=1024;
   if(((speed>0 && ma>0)||(speed<0 && ma<0)) && excess>0 && scale>1024-excess)
@@ -524,7 +546,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     }
   }
 #if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
-  /* 300 us ahead of the outer PI. Use the existing sine LUT on a quiet
+  /* 300 us ahead of the outer PI. Use the spatial map on a quiet
    * SSI slot, not the 10 kHz current calculation. No offset at rest. */
   if(r->frames==16U)prepare_ripple(r);
 #endif
@@ -791,6 +813,11 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   }
   MiniFocInput current={.adc=adc,.seq=split?++r->control_seq:in->seq,.angle_count=sensor.angle,.valid=true,
                         .adc_checked=true,.iq_ref_ma=r->motor.iq,.id_ref_ma=id_ref};
+#if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
+  /* Iq after the slew and current clamps. The voltage circle and both
+   * PI anti-windup checks see this contribution before PWM admission. */
+  if(r->motor.ripple_ready)current.vq_ff_mv=(int16_t)Servo_QFeedforward(r->motor.iq);
+#endif
 #ifdef FOCD_MOTION_RECITAL
   /* Small alternating references cross zero before the PI can overcome
    * the 3S bridge dead zone. Never add voltage to silence or to the probe. */

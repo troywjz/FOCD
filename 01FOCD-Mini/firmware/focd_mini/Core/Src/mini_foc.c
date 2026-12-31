@@ -204,6 +204,8 @@ static void regulate(MiniFoc *ctl, const int32_t error[2], int32_t limit,
 #ifdef FOCD_MOTION_RECITAL
   /* Apply both components before the existing circular limit and anti-windup. */
   v[1] += in->vq_ff_mv;
+#elif defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
+  v[1]+=clamp(in->vq_ff_mv,limit);
 #endif
 #ifdef FOCD_MOTION_SERVO
   /* Servo limits (200 mA per phase, 400 mV) bound both transformed

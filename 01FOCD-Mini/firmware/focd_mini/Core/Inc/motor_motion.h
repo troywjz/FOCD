@@ -67,6 +67,7 @@ typedef struct {
 #if FOCD_SERVO_RIPPLE_MA
   int8_t ripple_ma;
   bool ripple_ready;
+  int16_t crest_cps;
 #endif
 #else
   int64_t integral_q12, speed_fraction, current_fraction;
