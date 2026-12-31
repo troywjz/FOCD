@@ -13,6 +13,49 @@ MOTION_SWDEXPORT volatile uint32_t motion_weak_magnet_frames;
 typedef struct { int16_t position_low,speed,request,measured; } ServoTrace;
 MOTION_SWDEXPORT volatile ServoTrace servo_history[32];
 MOTION_SWDEXPORT volatile uint32_t servo_history_count;
+/* Store the diagnostic snapshot on slot 8 without occupying fast SRAM. */
+static MOTION_OUTLINE bool sample_servo_state(MotionRuntime *r)
+{
+  if(r->cfg.encoderless || !r->motor.running || !r->held_valid){
+    r->stall.direction=0;
+    return false;
+  }
+  servo_history[servo_history_count&31U]=(ServoTrace){(int16_t)r->feedback.position,
+    (int16_t)r->feedback.speed,(int16_t)r->motor.iq,(int16_t)r->held_output.iq_ma};
+  ++servo_history_count;
+  return ServoStall_Check(&r->stall,&r->motor,r->feedback.position,r->elapsed_ms);
+}
+#if FOCD_SERVO_RIPPLE_MA
+/* The commissioning-specific lookup belongs on the quiet SSI slot. */
+static MOTION_OUTLINE void prepare_ripple(MotionRuntime *r)
+{
+  if(!r->motor.running || r->motor.mode!=MOT_VELOCITY || !r->motor.target || r->cfg.encoderless ||
+     r->cfg.foc.direction!=1 || r->cfg.foc.pole_pairs!=7 || r->cfg.allow_weak_magnet ||
+     r->cfg.foc.zero_count!=SERVO_RIPPLE_ZERO_COUNT ||
+     r->cfg.foc.min_bus_mv<MOTION_SUPPLY_3S_MIN_MV)return;
+  /* Interpolate the phase trim without changing encoder feedback or gates. */
+  static const int8_t trim[16]=SERVO_RIPPLE_TRIM_COUNTS;
+  uint32_t angle=(uint32_t)r->feedback.position&16383U;
+  unsigned sector=angle>>10;
+  int32_t delta=trim[(sector+1U)&15U]-trim[sector];
+  int32_t corrected=(int32_t)angle+trim[sector]+((delta*(int32_t)(angle&1023U)+512)>>10);
+  unsigned phase=(uint32_t)corrected&8191U,bin=phase>>5;
+  int32_t left=servo_ripple_table[bin],right=servo_ripple_table[(bin+1U)&255U];
+  int32_t ma=left+(((right-left)*(int32_t)(phase&31U)+16)>>5);
+  if(ma>FOCD_SERVO_RIPPLE_MA)ma=FOCD_SERVO_RIPPLE_MA;
+  if(ma< -FOCD_SERVO_RIPPLE_MA)ma= -FOCD_SERVO_RIPPLE_MA;
+  /* Fade only assisting torque over the next 1024 counts/s of overspeed.
+   * Limit the start ramp as well, avoiding a step in the opposing direction. */
+  int32_t speed=r->feedback.speed,request=r->motor.velocity;
+  int32_t excess=(ma>0?speed-request:request-speed)-SERVO_RIPPLE_TAPER_CPS;
+  int32_t scale=request<0?-request:request;
+  if(scale>1024)scale=1024;
+  if(((speed>0 && ma>0)||(speed<0 && ma<0)) && excess>0 && scale>1024-excess)
+    scale=excess<1024?1024-excess:0;
+  r->motor.ripple_ma=(int8_t)(ma*scale/1024);
+  r->motor.ripple_ready=true;
+}
+#endif
 #endif
 #ifdef FOCD_MOTION_RECITAL
 _Static_assert(RECITAL_ROTATE_MV<=500,"3S rotating music voltage ceiling");
@@ -480,6 +523,11 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
         return stop(r,RUN_MOTION);
     }
   }
+#if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
+  /* 300 us ahead of the outer PI. Use the existing sine LUT on a quiet
+   * SSI slot, not the 10 kHz current calculation. No offset at rest. */
+  if(r->frames==16U)prepare_ripple(r);
+#endif
   /* Keep speed estimation on an SSI sample, separate from the recital
    * trajectory planning slots (4/14) and torque updates (10/16). */
 #ifdef FOCD_MOTION_RECITAL
@@ -508,6 +556,14 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
 #ifdef FOCD_MOTION_SERVO
       int divisor=allow_weak?MOTION_WEAK_SPEED_FILTER_DIVIDER:8;
       if(!r->cfg.encoderless && !allow_weak)divisor=2;
+#if FOCD_SERVO_RIPPLE_MA
+      /* A 1 ms delta followed by the original 1/2 filter delayed
+       * braking at the measured ~16 ms ringing period. Weight the newest
+       * sample by 3/4 on the commissioned bench velocity path only. */
+      if(r->motor.ripple_ready && r->cfg.foc.max_delta_count<=128U)
+        r->speed_q8=speed*256-(speed*256-r->speed_q8)/4;
+      else
+#endif
       if(r->cfg.foc.max_delta_count<=128U)
         r->speed_q8+=(speed*256-r->speed_q8)/divisor;
 #else
@@ -529,11 +585,9 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
 #endif
   out->position=r->feedback.position;out->speed=r->feedback.speed;out->iq_ref_ma=r->motor.iq;
 #ifdef FOCD_MOTION_SERVO
-  if(r->frames==8U && !r->cfg.encoderless && r->motor.running && r->held_valid)
-  {
-    servo_history[servo_history_count&31U]=(ServoTrace){(int16_t)r->feedback.position,
-      (int16_t)r->feedback.speed,(int16_t)r->motor.iq,(int16_t)r->held_output.iq_ma};
-    ++servo_history_count;
+  if(r->frames==8U && sample_servo_state(r)){
+    r->motor.fault=MOT_STALLED;
+    return stop(r,RUN_MOTION);
   }
 #endif
 #ifdef FOCD_MOTION_RECITAL

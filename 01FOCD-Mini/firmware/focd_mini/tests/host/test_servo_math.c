@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include "motor_motion.h"
 #include "encoderless.h"
+#include "servo_stall.h"
 
 int main(void)
 {
@@ -23,6 +24,25 @@ int main(void)
   MotionConfig cfg={100,10000,163840,2000000,1000000,-16777216,16777216,
                     8000,65535,32768,32768,4096};
   for(int sign=-1;sign<=1;sign+=2){
+    {
+      ServoStall s={0};
+      MotorMotion m={.mode=MOT_VELOCITY,.running=true,.velocity=1000*sign,.target=1500*sign,
+                     .cfg.max_current=125,.iq=113*sign};
+      for(unsigned ms=0;ms<250;ms++)
+        assert(!ServoStall_Check(&s,&m,16380+(int)(ms%9),UINT32_MAX-100U+ms));
+      assert(ServoStall_Check(&s,&m,16384,149U)); /* elapsed = 250, across wrap */
+      m.iq=112*sign;
+      assert(!ServoStall_Check(&s,&m,16384,150U) && !s.direction);
+      m.iq=113*sign;
+      assert(!ServoStall_Check(&s,&m,16384,151U));
+      assert(!ServoStall_Check(&s,&m,16393,401U) && s.since_ms==401U);
+      m.iq*=-1;
+      assert(!ServoStall_Check(&s,&m,16393,651U) && !s.direction);
+      m.iq*=-1;m.mode=MOT_POSITION;
+      assert(!ServoStall_Check(&s,&m,16393,652U) && !s.direction);
+      m.mode=MOT_VELOCITY;m.velocity=sign*999;
+      assert(!ServoStall_Check(&s,&m,16393,653U) && !s.direction);
+    }
     {
       MotorMotion h;
       MotionFeedback f={16380,0,true,true,true,true};

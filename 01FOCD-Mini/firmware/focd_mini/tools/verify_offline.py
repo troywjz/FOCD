@@ -284,7 +284,8 @@ def main():
                 (candidate/'installation_template.json').write_text(template,encoding='utf-8')
             digest[elf.relative_to(ROOT).as_posix()] = hashlib.sha256(elf.read_bytes()).hexdigest()
             print(run("arm-none-eabi-size", elf).strip().splitlines()[-1], flush=True)
-    for preset, folder in (("MotionServo", "motion_servo"), ("MotionRecital", "motion_recital")):
+    for preset, folder in (("MotionServo", "motion_servo"), ("MotionServoRipple", "motion_servo_ripple"),
+                           ("MotionRecital", "motion_recital")):
         build = BUILD / folder
         run("cmake", "--preset", preset, "-B", build, f"-DPython3_EXECUTABLE={sys.executable}")
         run("cmake", "--build", build)
@@ -300,10 +301,12 @@ def main():
                 raise ValueError("MotionRecital differs from the accepted recording image")
         else:
             report = (build/"resource_report.json").read_text(encoding="utf-8")
-            if hashlib.sha256((build/"focd_mini_motion.bin").read_bytes()).hexdigest() != json.loads(report)["image_sha256"]:
-                raise ValueError("MotionServo BIN does not match the inspected ELF")
-            (out/"resource_report.json").write_text(report, encoding="utf-8")
-            print("MotionServo:", json.loads(report)["sram_bytes"], "bytes SRAM, offline checks only")
+            stats = json.loads(report)
+            if stats["profile"] != preset or hashlib.sha256((build/"focd_mini_motion.bin").read_bytes()).hexdigest() != stats["image_sha256"]:
+                raise ValueError(f"{preset} BIN or compensation flag differs from the inspected ELF")
+            name = "resource_report.json" if preset == "MotionServo" else "ripple_resources.json"
+            (out/name).write_text(report, encoding="utf-8")
+            print(preset, stats["sram_bytes"], "bytes SRAM, offline checks only")
     if args.servo_instructions:
         print(run(sys.executable, "-B", "tools/measure_servo.py", "--host-gcc", native))
         shutil.copyfile(BUILD/"servo_test/instructions.json", out/"instructions.json")

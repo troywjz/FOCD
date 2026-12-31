@@ -19,6 +19,9 @@ static bool healthy(const MotionFeedback *f,MotionMode mode,bool electrical_qual
 }
 static int32_t clip(int64_t x, int32_t lo, int32_t hi)
 { return x < lo ? lo : x > hi ? hi : (int32_t)x; }
+#ifdef FOCD_MOTION_SERVO
+MOTION_OUTLINE
+#endif
 static MotionFault trip(MotorMotion *m, MotionFault reason)
 {
   m->fault=reason;
@@ -29,6 +32,9 @@ void MotorMotion_Stop(MotorMotion *m)
 {
   if (!m) return;
   m->mode=MOT_DISABLED; m->running=false;
+#if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
+  m->ripple_ma=0;m->ripple_ready=false;
+#endif
   m->velocity=m->iq=0;
   m->integral_q12=m->speed_fraction=m->current_fraction=0;
 }
@@ -98,6 +104,9 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
       ((c->mode==MOT_POSITION || c->mode==MOT_RELATIVE) && (target<m->cfg.min_position || target>m->cfg.max_position)))
     return trip(m,MOT_RANGE);
   if (!m->running) { m->velocity=0; m->iq=0; }
+#if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
+  m->ripple_ma=0;m->ripple_ready=false;
+#endif
   m->integral_q12=0;
   m->seq=c->seq; m->seen=true; m->running=true;
   m->lease_at=m->started_at=m->last_at=now; m->duration=c->duration_ms;
@@ -143,27 +152,37 @@ static inline MotionFault tick_guards(MotorMotion *m,uint32_t now,const MotionFe
     return trip(m,MOT_RANGE);
   return MOT_OK;
 }
-static MOTION_OUTLINE MotionFault step_core(MotorMotion *m,uint32_t now,const MotionFeedback *f,MotionOutput *out)
+#ifdef FOCD_MOTION_SERVO
+/* Keep infrequent haptic work in Flash. The velocity path shares the
+ * fast update function with its guards, with no second dispatch. */
+static MOTION_OUTLINE MotionFault haptic_update(MotorMotion *m,const MotionFeedback *f,MotionOutput *out)
+{
+  int32_t error=m->target-f->position;
+  if(error> SERVO_HAPTIC_TRAVEL || error< -SERVO_HAPTIC_TRAVEL)return trip(m,MOT_TRACKING);
+  int32_t spring=error> SERVO_CENTER_DEADBAND ? error-SERVO_CENTER_DEADBAND :
+                 error< -SERVO_CENTER_DEADBAND ? error+SERVO_CENTER_DEADBAND : 0;
+  int32_t demand=spring/SERVO_SPRING_COUNTS_PER_MA-f->speed/SERVO_DAMPING_CPS_PER_MA;
+  int32_t cap=m->cfg.max_current<SERVO_HAPTIC_MAX_MA?m->cfg.max_current:SERVO_HAPTIC_MAX_MA;
+  uint32_t rate=m->cfg.current_slew<SERVO_HAPTIC_SLEW_MA_S?m->cfg.current_slew:SERVO_HAPTIC_SLEW_MA_S;
+  m->iq=slew(m->iq,clip(demand,-cap,cap),rate,&m->current_fraction);
+  if((f->position==m->cfg.max_position && m->iq>0) ||
+     (f->position==m->cfg.min_position && m->iq<0))return trip(m,MOT_RANGE);
+  if(out){out->position_target=m->target;out->iq_ma=m->iq;out->valid=true;}
+  return MOT_OK;
+}
+#endif
+#ifdef FOCD_MOTION_SERVO
+static inline __attribute__((always_inline))
+#else
+static MOTION_OUTLINE
+#endif
+MotionFault step_core(MotorMotion *m,uint32_t now,const MotionFeedback *f,MotionOutput *out)
 {
   if(out)MiniMemory_Clear(out,sizeof(*out));
   MotionFault rc=tick_guards(m,now,f);
   if(rc || !m || !m->running)return rc;
 #ifdef FOCD_MOTION_SERVO
-  if(m->mode==MOT_HAPTIC)
-  {
-    int32_t error=m->target-f->position;
-    if(error> SERVO_HAPTIC_TRAVEL || error< -SERVO_HAPTIC_TRAVEL)return trip(m,MOT_TRACKING);
-    int32_t spring=error> SERVO_CENTER_DEADBAND ? error-SERVO_CENTER_DEADBAND :
-                   error< -SERVO_CENTER_DEADBAND ? error+SERVO_CENTER_DEADBAND : 0;
-    int32_t demand=spring/SERVO_SPRING_COUNTS_PER_MA-f->speed/SERVO_DAMPING_CPS_PER_MA;
-    int32_t cap=m->cfg.max_current<SERVO_HAPTIC_MAX_MA?m->cfg.max_current:SERVO_HAPTIC_MAX_MA;
-    uint32_t rate=m->cfg.current_slew<SERVO_HAPTIC_SLEW_MA_S?m->cfg.current_slew:SERVO_HAPTIC_SLEW_MA_S;
-    m->iq=slew(m->iq,clip(demand,-cap,cap),rate,&m->current_fraction);
-    if((f->position==m->cfg.max_position && m->iq>0) ||
-       (f->position==m->cfg.min_position && m->iq<0))return trip(m,MOT_RANGE);
-    if(out){out->position_target=m->target;out->iq_ma=m->iq;out->valid=true;}
-    return MOT_OK;
-  }
+  if(m->mode==MOT_HAPTIC)return haptic_update(m,f,out);
 #endif
   if(m->mode>=MOT_MUSIC)
   {
@@ -200,29 +219,44 @@ static MOTION_OUTLINE MotionFault step_core(MotorMotion *m,uint32_t now,const Mo
       increment=increment>=0?increment>>m->speed_integral_shift:
                             -((-increment)>>m->speed_integral_shift);
 #ifdef FOCD_MOTION_SERVO
-    /* 65535*4096 + 8000*4096 fits int32. Keep the larger P+I sum wide. */
+    /* 65535*4096 + 8000*4096 fits int32. Guard the P+I addition below. */
     int32_t sum=m->integral_q12+increment;
     /* A held rotor can build a large bias. Once it breaks free, unwind
      * stored torque in the direction of overspeed, never through zero.
      * 只释放同向积分，保留反向制动和原速度保护。 */
-    if(f->speed>0 && err< -SERVO_UNWIND_CPS && sum>0) {
-      sum+=(err+SERVO_UNWIND_CPS)*SERVO_UNWIND_Q12;
+    int32_t unwind=SERVO_UNWIND_CPS;
+#if FOCD_SERVO_RIPPLE_MA
+    /* Avoid a persistent low-speed bias from bleeding I on every cog.
+     * Retain the original breakaway rule during acceleration. */
+    if(m->ripple_ready && m->velocity==m->target)unwind=SERVO_RIPPLE_UNWIND_CPS;
+#endif
+    if(f->speed>0 && err< -unwind && sum>0) {
+      sum+=(err+unwind)*SERVO_UNWIND_Q12;
       if(sum<0)sum=0;
-    } else if(f->speed<0 && err>SERVO_UNWIND_CPS && sum<0) {
-      sum+=(err-SERVO_UNWIND_CPS)*SERVO_UNWIND_Q12;
+    } else if(f->speed<0 && err>unwind && sum<0) {
+      sum+=(err-unwind)*SERVO_UNWIND_Q12;
       if(sum>0)sum=0;
     }
     int32_t cap=(int32_t)lim;
     int32_t candidate=sum>cap?cap:sum< -cap?-cap:sum;
+    /* |error| <= 65535 and Kp <= 32768. Preserve the sign of any
+     * overflowing P+I sum for both clamping and conditional integration. */
+    int32_t proportional=err*m->cfg.speed_kp_q12;
+    int32_t offset=candidate;
+    int32_t demand;
+#if FOCD_SERVO_RIPPLE_MA
+    if(m->mode==MOT_VELOCITY && m->velocity)offset+=m->ripple_ma*4096;
+#endif
+    if(__builtin_add_overflow(proportional,offset,&demand))
+      demand=proportional<0?INT32_MIN:INT32_MAX;
+    if((demand<=cap && demand>=-cap) || (demand>cap && err<0) || (demand< -cap && err>0))
+      m->integral_q12=candidate;
+    current=(demand>cap?cap:demand< -cap?-cap:demand)/4096;
 #else
     int64_t candidate=clip(m->integral_q12+increment,-lim,lim);
-#endif
     int64_t demand=(int64_t)err*m->cfg.speed_kp_q12+candidate;
     if ((demand<=lim && demand>=-lim) || (demand>lim && err<0) || (demand< -lim && err>0))
       m->integral_q12=candidate;
-#ifdef FOCD_MOTION_SERVO
-    current=clip(demand,-(int32_t)lim,(int32_t)lim)/4096;
-#else
     current=clip(demand/4096,-m->cfg.max_current,m->cfg.max_current);
 #endif
   }
@@ -248,15 +282,13 @@ MOTION_FASTCODE
 #endif
 MotionFault MotorMotion_Update(MotorMotion *m,uint32_t now,const MotionFeedback *f)
 {
-  if(m && m->mode>=MOT_MUSIC
-#ifdef FOCD_MOTION_SERVO
-     && m->mode!=MOT_HAPTIC
-#endif
-    ) {
+#ifndef FOCD_MOTION_SERVO
+  if(m && m->mode>=MOT_MUSIC) {
     MotionFault rc=tick_guards(m,now,f);
     if(rc || !m->running)return rc;
     m->velocity=m->iq=0;m->integral_q12=0;
     return MOT_OK;
   }
+#endif
   return step_core(m,now,f,NULL);
 }
