@@ -13,6 +13,33 @@ from analyze_velocity import metrics
 
 
 class ResourceTests(unittest.TestCase):
+    def test_unloaded_current_limits(self):
+        from test_motion_profile import good_profile
+        from servo_trial import check_command
+
+        profile = good_profile()
+        for sign in (-1, 1):
+            check_command(profile, "current", sign * 20, 20)
+            for ma, ms in [(40, 300), (21, 20), (20, 21), (20, 9)]:
+                with self.assertRaises(ValueError):
+                    check_command(profile, "current", sign * ma, ms)
+        profile["outer"]["max_current"] = 15
+        with self.assertRaises(ValueError):
+            check_command(profile, "current", 16, 20)
+
+    def test_board_pulse_duration(self):
+        from servo_trial import current_pulse
+
+        history = [[16380 + i, 1000, 20, 18] for i in range(20)]
+        pulse = current_pulse(history, 20, 20)
+        self.assertEqual(pulse["peak_travel_counts"], 19)
+        self.assertEqual(pulse["peak_tracking_error_ma"], 2)
+        history = [[(32760 + i + 32768) % 65536 - 32768, 1000, 20, 18] for i in range(20)]
+        self.assertEqual(current_pulse(history, 20, 20)["peak_travel_counts"], 19)
+        for count in (0, 19, 21, 34):
+            with self.assertRaises(ValueError):
+                current_pulse(history[:count], count, 20)
+
     def test_full_turn_map(self):
         # Measured Q-current fit, with DC and direction-dependent friction removed.
         harmonics = [
@@ -92,6 +119,8 @@ class ResourceTests(unittest.TestCase):
             ("motion_pwm_callback_fault", [1]),
             ("DONE", dict(log["DONE"], trial_ms=50)),
             ("STOP_FILE_SEEN", {}),
+            ("STOP_REQUESTED", True),
+            ("TRIAL_REJECTED", "lost synchronism"),
             ("DONE", dict(log["DONE"], runtime_fault=12)),
             ("SAMPLE", {"index": 1, "crc_ok": True}),
         ):

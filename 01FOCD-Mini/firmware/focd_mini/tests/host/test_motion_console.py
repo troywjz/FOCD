@@ -108,6 +108,23 @@ class SnapshotTransport(FakeTransport):
         super().write(addr, data)
 
 class MotionConsoleTests(unittest.TestCase):
+    def test_current_pulse_finished_between_snapshots(self):
+        for valid in (True,False):
+            client,t,clock=self.make()
+            write=t.write
+            def pulse(addr,data):
+                write(addr,data)
+                if addr==t.U and data==struct.pack("<I",mc.COMMIT):
+                    t.words[3]=0
+                    if not valid:t.words[9]+=1
+            t.write=pulse
+            if valid:
+                self.assertEqual(client.execute("current",10,20,session=1,seq=1)["mode"],0)
+            else:
+                with self.assertRaises(mc.MotionError):
+                    client.execute("current",10,20,session=1,seq=1)
+            self.assertIn((t.U,b"STOP"),t.writes)
+
     def make(self, caps=mc.CAP_SIM, **kwargs):
         clock = FakeClock()
         transport = FakeTransport(caps)

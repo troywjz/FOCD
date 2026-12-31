@@ -76,6 +76,9 @@ MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand 
   if (m->running && now-m->lease_at>=m->cfg.lease_ms) return trip(m,MOT_EXPIRED);
   int64_t target=c->target;
 #ifdef FOCD_MOTION_SERVO
+  /* Retargets within current mode must not move the travel origin. */
+  if(c->mode==MOT_CURRENT && (!m->running || m->mode!=MOT_CURRENT))
+    m->current_origin=f->position;
   /* Capture the live, unwrapped center only on an idle-to-active command. */
   if(c->mode==MOT_HAPTIC){
     if(target!=0)return trip(m,MOT_RANGE);
@@ -209,6 +212,15 @@ MotionFault step_core(MotorMotion *m,uint32_t now,const MotionFeedback *f,Motion
     /* Position error can be large on receipt. Slew determines approach speed. */
   }
   int32_t current=requested;
+#ifdef FOCD_MOTION_SERVO
+  if(m->mode==MOT_CURRENT) {
+    /* 直接电流模式只用于短测。跨零按展开角度计算，正常速度保护仍独立生效。 */
+    int32_t distance=f->position-m->current_origin;
+    if(distance> SERVO_CURRENT_TRAVEL_COUNTS || distance< -SERVO_CURRENT_TRAVEL_COUNTS ||
+       f->speed>SERVO_CURRENT_SPEED_CPS || f->speed< -SERVO_CURRENT_SPEED_CPS)
+      return trip(m,MOT_RANGE);
+  }
+#endif
   if (m->mode!=MOT_CURRENT)
   {
 #ifdef FOCD_MOTION_SERVO

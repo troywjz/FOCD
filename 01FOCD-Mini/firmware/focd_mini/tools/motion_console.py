@@ -197,6 +197,14 @@ class MotionClient:
                 if (report["seq"] == seq and report["accepted"] != before["accepted"] and
                         report["mode"] == motion_command.MODES[mode]):
                     acked = True
+                # A short, board-timed current pulse can finish between SWD
+                # snapshots. Require a fresh, matching command receipt.
+                if (mode == "current" and duration_ms <= 20 and report["mode"] == 0
+                        and report["session"] == session and report["seq"] == seq
+                        and report["target"] == target and report["rejected"] == before["rejected"]
+                        and report["accepted"] == ((before["accepted"] + 1) & 0xffffffff)):
+                    acked = True
+                    break
                 self.sleep(min(0.010, max(0, deadline-self.clock())))
             if not acked and not interrupted:
                 raise MotionError("command was not acknowledged")

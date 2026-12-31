@@ -64,7 +64,8 @@ def complete_trial(log, digest):
     rows = {}
     for line in log.splitlines():
         key, sep, value = line.partition("=")
-        check(key != "STOP_FILE_SEEN", "aborted motion, use a complete run for timing")
+        check(key not in ("STOP_FILE_SEEN", "STOP_REQUESTED", "TRIAL_REJECTED"),
+              "aborted motion, use a complete run for timing")
         if sep and key in (
             "IMAGE_SHA256",
             "START",
