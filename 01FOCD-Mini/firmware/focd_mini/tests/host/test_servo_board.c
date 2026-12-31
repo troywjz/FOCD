@@ -5,6 +5,25 @@
 
 int main(void)
 {
+  /* Exercise the real fault snapshot consumed by encoder_idle, including
+   * the next host read after PWM has been revoked. */
+  for(unsigned mg=2;mg<=10;mg+=4){
+    fixture();prepare();
+    MotionUpload cmd={MOTION_COMMIT,17,1,MOT_CURRENT,10,1000,1,0};
+    cmd.check=MotionMailbox_Check(&cmd);motion_upload=cmd;
+    for(unsigned i=0;i<60;i++){frame(50);MotionBoard_Poll(&watchdog,ticks);}
+    assert(motion_endpoint_report.state==ENDPOINT_ACTIVE);
+    mock_field_flags=mg;frame(50);
+    assert(isolated() && motion_board_report.state==MOTION_BOARD_FAULT);
+    assert(motion_board_report.fault==13U && !motion_board_report.spi_result && !motion_board_report.guard_fault);
+    ++motion_snapshot.request;
+    for(unsigned i=0;i<4;i++)MotionBoard_Poll(&watchdog,ticks);
+    assert(motion_snapshot.request==motion_snapshot.ack && isolated());
+    assert(!motion_report.mode && !motion_report.motion_fault && !motion_report.capabilities);
+    assert(motion_report.runtime_fault==RUN_ENCODER && motion_sensor_report.mg==mg);
+    assert(motion_sensor_report.generation==motion_report.generation);
+    if(mg!=10)assert(motion_sensor_report.status==MINI_SPI_MAGNET);
+  }
   fixture();
   motion_board_report.request=MOTION_BOARD_SSI_FAST;
   MotionBoard_Poll(&watchdog,ticks);
