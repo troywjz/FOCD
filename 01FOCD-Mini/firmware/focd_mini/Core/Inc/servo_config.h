@@ -29,6 +29,7 @@
 #define FIELD_OPPOSING_MA 24 /* cap only the map, never the PD brake */
 #define FIELD_PREVIEW 128 /* counts before peak */
 #define FIELD_CREST_LEAD 64 /* mA before the envelope and slew clamps */
+#define FIELD_TAPER_PHASE 2048 /* zero extra assist at 11.25 electrical degrees ahead */
 #define FIELD_KP_Q12 6000
 #define FIELD_KI_STEP_Q12 2800
 #endif

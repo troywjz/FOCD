@@ -146,11 +146,12 @@ static MOTION_OUTLINE bool plan_field(MotionRuntime *r)
     if(sign*r->field.error>0 && sign*ma< -FIELD_OPPOSING_MA)ma= -sign*FIELD_OPPOSING_MA;
     if(e->counter>e->align_ticks && e->counter<e->duration_ticks-e->stop_ticks &&
        crest && ahead>=-48 && ahead<FIELD_PREVIEW){
-      /* Ramp into the approach before the well, then blend back out.
-       * No boost when ahead by > 1/8 turn. PD still brakes overspeed. */
+      /* Fade the spatial assist when already ahead. Leave the base map
+       * and damping intact, and never offset the measured tracking error. */
       int32_t weight=ahead>64?FIELD_PREVIEW-ahead:ahead<16?48+ahead:64;
-      if(sign*r->field.error> -8192)
-        ma+=(sign*(FIELD_MAX_MA+FIELD_CREST_LEAD)-ma)*weight/64;
+      int32_t lead= -sign*r->field.error;
+      if(lead>0)weight=lead>=FIELD_TAPER_PHASE?0:weight*(FIELD_TAPER_PHASE-lead)/FIELD_TAPER_PHASE;
+      ma+=(sign*(FIELD_MAX_MA+FIELD_CREST_LEAD)-ma)*weight/64;
     }
     r->field.cogging=(int16_t)ma;
   }else if(r->frames==12U){
