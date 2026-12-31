@@ -13,6 +13,26 @@ from analyze_velocity import metrics
 
 
 class ResourceTests(unittest.TestCase):
+    def test_field_cruise(self):
+        from electrical_travel import require_continuous_field
+        samples = [dict(index=i, elapsed_ms=4000*i+t,
+                        position=16380+sign*round(t*16384/3500))
+                   for i,sign in enumerate((1,-1)) for t in range(0,3000,60)]
+        rows = dict(START=[dict(ehz=hz,duration_ms=3000) for hz in (2,-2)],
+                    PREPARED=[dict(supply=dict(cells=3))], SAMPLE=samples)
+        result = require_continuous_field(rows)
+        for i,sign in enumerate((1,-1)):
+            self.assertAlmostEqual(result[i]["rpm"],sign*120/7,places=2)
+        for delta in (0,-1):
+            bad = [dict(s) for s in samples]
+            bad[30]["position"] = bad[29]["position"] + delta
+            with self.assertRaisesRegex(ValueError, "stationary or reversed"):
+                require_continuous_field(dict(rows,SAMPLE=bad))
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            require_continuous_field(dict(rows,SAMPLE=samples[:-5]))
+        with self.assertRaisesRegex(ValueError, "direction"):
+            require_continuous_field(dict(rows,START=rows["START"][:1]))
+
     def test_idle_encoder(self):
         from unittest.mock import patch
         import encoder_idle as idle

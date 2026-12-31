@@ -1,11 +1,63 @@
 """Host-side travel guard for the MotionServo 3S electrical-field trial."""
 
+from statistics import linear_regression, stdev
+
 from motion_supply import RAMP_MS, RAMP_THRESHOLD_MHZ
 
 PHASE = 65536
 COUNTS = 16384
 MAX_LAG = PHASE // 4  # electrical quarter-turn
 MAX_ERROR_PCT = 5
+
+
+def cruise_metrics(samples, hz, duration_ms):
+    """Measure steady 3S ±2 eHz travel using unwrapped *mechanical* counts.
+
+    Use sample age, not wall time. Omit the align+ramp and a 200 ms end
+    margin, including the 100 ms stop phase. Adjacent snapshots cannot
+    resolve faster events, so retain the actual maximum sampling gap.
+    """
+    if abs(hz) != 2 or duration_ms < 3000 or len(samples) < 3:
+        raise ValueError("expected a complete 3S ±2 eHz leg of at least 3 s")
+    first = samples[0]["elapsed_ms"]
+    pts = [(s["elapsed_ms"] - first, s["position"]) for s in samples]
+    gaps = [b[0] - a[0] for a, b in zip(pts, pts[1:])]
+    if min(gaps) <= 0 or max(gaps) > 200 or not duration_ms - 250 <= pts[-1][0] <= duration_ms:
+        raise ValueError("incomplete or irregular encoder coverage")
+    cruise = [(t, p) for t, p in pts if 250 + RAMP_MS <= t <= duration_ms - 200]
+    if len(cruise) < 3:
+        raise ValueError("insufficient cruise samples")
+    scale = 60000 / COUNTS
+    times, positions = zip(*cruise)
+    rpm = linear_regression(times, positions).slope * scale
+    speeds = [scale * (q - p) / (u - t) for (t, p), (u, q) in zip(cruise, cruise[1:])]
+    return dict(
+        samples=len(cruise),
+        max_gap_ms=max(gaps),
+        rpm=round(rpm, 4),
+        interval_sd_rpm=round(stdev(speeds), 3),
+        min_interval_rpm=round(min(speeds), 3),
+        max_interval_rpm=round(max(speeds), 3),
+        nonprogress_intervals=sum(speed * hz <= 0 for speed in speeds),
+    )
+
+
+def require_continuous_field(rows):
+    """Optional acceptance check in addition to verified timing and travel."""
+    if len(rows["START"]) != 2 or {s.get("ehz") for s in rows["START"]} != {-2, 2}:
+        raise ValueError("expected one leg per direction at ±2 eHz")
+    if rows["PREPARED"][0]["supply"]["cells"] != 3:
+        raise ValueError("expected a 3S field trial")
+    results = []
+    for index, start in enumerate(rows["START"]):
+        leg = [s for s in rows["SAMPLE"] if s["index"] == index]
+        stats = cruise_metrics(leg, start["ehz"], start["duration_ms"])
+        if stats["nonprogress_intervals"]:
+            raise ValueError("stationary or reversed interval during cruise")
+        if abs(stats["rpm"] / (start["ehz"] * 60 / 7) - 1) > MAX_ERROR_PCT / 100:
+            raise ValueError("cruise speed outside tolerance")
+        results.append(stats)
+    return results
 
 
 class FieldTravel:
