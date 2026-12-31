@@ -479,17 +479,19 @@ static bool configure_sampling(void)
   _Static_assert(56U*6U+MINI_FOC_COMPARE_MAX+90U<=MINI_FOC_CC4,"paired ADC window");
   ADC1->SMPR2=(ADC1->SMPR2&~0xfffU)|73U*ADC_SAMPLETIME_1CYCLE_5|(ADC_SAMPLETIME_71CYCLES_5<<9);
 #else
-  /* 3S MOL3: allow the first rank to settle 0.5 us longer. All three
-   * sample instants move together, preserving their original spacing.
-   * The actual TIM1 count at JEOC sets the shorter preload deadline. */
-  _Static_assert((26U+20U+20U)*6U+MINI_FOC_COMPARE_MAX+90U<=MINI_FOC_CC4,"3S ADC window");
-  const uint32_t sample=ADC_SAMPLETIME_7CYCLES_5;
+  /* Keep the same aperture from Hi-Z through drive. Only the servo 3S
+   * MOL3 path extends V/W acquisition. JEOC still gates the preload. */
+  _Static_assert(3U*26U*6U+MINI_FOC_COMPARE_MAX+90U<=MINI_FOC_CC4,"3S ADC window");
+  uint32_t sample=ADC_SAMPLETIME_7CYCLES_5;
   const uint32_t first=(operating_prepare
 #ifdef FOCD_MOTION_SERVO
                         || !runtime_config.encoderless
 #endif
                        ) && runtime_config.foc.min_bus_mv>=MOTION_SUPPLY_3S_MIN_MV?
     ADC_SAMPLETIME_13CYCLES_5:sample;
+#ifdef FOCD_MOTION_SERVO
+  if(operating_prepare)sample=first;
+#endif
   ADC1->SMPR2=(ADC1->SMPR2&~0xfffU)|first|(sample<<3)|(sample<<6)|
                 (ADC_SAMPLETIME_71CYCLES_5<<9);
 #endif

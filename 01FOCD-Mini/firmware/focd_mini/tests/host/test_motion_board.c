@@ -548,14 +548,19 @@ static void test_interleaved_clock_overflow(void)
 static void test_supply_latch_and_no_battery(void)
 {
   /* MOL3 uses the same sampling aperture for both calibration and drive.
-   * 2S preserves the original three ranks, 3S shifts all instants by 0.5 us. */
+   * 2S preserves the original three ranks. */
   for(unsigned pack=2;pack<=3;pack++)
   {
     fixture();
     supply_input_raw=dma_input_raw=pack==3?1160U:726U;
     enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
-    const uint32_t ranks=(pack==3?ADC_SAMPLETIME_13CYCLES_5:ADC_SAMPLETIME_7CYCLES_5)
-        |(ADC_SAMPLETIME_7CYCLES_5<<3)|(ADC_SAMPLETIME_7CYCLES_5<<6);
+    const uint32_t first=pack==3?ADC_SAMPLETIME_13CYCLES_5:ADC_SAMPLETIME_7CYCLES_5;
+#ifdef FOCD_MOTION_SERVO
+    const uint32_t rest=first;
+#else
+    const uint32_t rest=ADC_SAMPLETIME_7CYCLES_5;
+#endif
+    const uint32_t ranks=first|(rest<<3)|(rest<<6);
     assert((ADC1->SMPR2&0x1ffU)==ranks);
     for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
     MotionBoard_Poll(&watchdog,ticks);
