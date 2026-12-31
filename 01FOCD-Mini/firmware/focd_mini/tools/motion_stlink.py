@@ -132,6 +132,7 @@ class StlinkMotionTransport:
               (a==self.upload and len(data)==4 and struct.unpack("<I",data)[0] in (0x314f544d,0x504f5453)) or \
               (a==self.upload+24 and len(data)==4)
         if 'installation' in self.layout:
+            valid=valid or (a==self.layout['board_report']+4 and data in (b'SSI1', b'SSI2'))
             valid=valid or (a==self.layout['installation'] and len(data)==120) or \
                   (a==self.layout['board_report']+4 and data in (struct.pack('<I',0x31544f4d),struct.pack('<I',0x314c4f4d),struct.pack('<I',0x31434f4d),struct.pack('<I',0x324c4f4d),struct.pack('<I',0x334c4f4d),struct.pack('<I',0x3150564d)))
         if 'snapshot' in self.layout:

@@ -30,12 +30,16 @@ class Test(unittest.TestCase):
         self.assertEqual(len(t.read(layout['board_report'],64)),64)
         t.write(layout['installation'],bytes(120))
         t.write(layout['board_report']+4,struct.pack('<I',0x31544f4d))
+        for request in (b'SSI1', b'SSI2'):
+            t.write(layout['board_report']+4,request)
+        with self.assertRaises(m.MotionError):
+            t.write(layout['board_report']+4,b'SSI3')
         for address,data in ((layout['installation']+4,bytes(120)),
                              (layout['installation'],bytes(116)),
                              (layout['board_report'],b'STOP'),
                              (layout['board_report']+4,bytes(4))):
             with self.assertRaises(m.MotionError):t.write(address,data)
-        self.assertEqual(len(p.writes),2)
+        self.assertEqual(len(p.writes),4)
     def test_bad_report_revokes_verified_state(self):
         p=Probe();t=m.StlinkMotionTransport(p,IMAGE,LAYOUT)
         with patch.object(t,'client') as client:

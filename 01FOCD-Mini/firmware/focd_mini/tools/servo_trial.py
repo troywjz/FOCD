@@ -98,6 +98,16 @@ def main():
         t = motion_stlink.StlinkMotionTransport(probe, image, layout)
         emit("INITIAL", t.verify())
         emit("IMAGE_SHA256", digest)
+        if "servo_ssi_idle" in entries:
+            from encoder_idle import idle, qualify
+
+            try:
+                emit("ENCODER_READY", qualify(t, Path("symbols.txt"), a.stop_file.exists))
+            except (ValueError, InterruptedError) as error:
+                emit("TRIAL_REJECTED", str(error))
+                idle(t)
+                emit("HIGHZ", True)
+                raise
         client = t.client(encoderless=False)
         try:
             board = motion_prepare.prepare_verified(t, payload)

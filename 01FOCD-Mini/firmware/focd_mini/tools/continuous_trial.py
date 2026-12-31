@@ -46,6 +46,9 @@ with motor_lab.connect() as probe:
     try:
         emit('INITIAL',t.verify());client=EncoderlessClient(t,layout)
         emit('IMAGE_SHA256',hashlib.sha256(t.image).hexdigest())
+        if servo and 'servo_ssi_idle' in Path('symbols.txt').read_text():
+            from encoder_idle import qualify
+            emit('ENCODER_READY',qualify(t,Path('symbols.txt'),stop_requested))
         prepared=client.prepare_operating(cancelled=stop_requested)
         emit('PREPARED',prepared)
         if a.zero_only:

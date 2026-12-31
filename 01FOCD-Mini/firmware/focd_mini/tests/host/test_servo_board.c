@@ -5,6 +5,18 @@
 
 int main(void)
 {
+  fixture();
+  motion_board_report.request=MOTION_BOARD_SSI_FAST;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(!owns_control && isolated() && servo_ssi_idle[0]==1 && !motion_board_report.frames);
+  assert(servo_ssi_idle[16]>>10==1234U);
+  motion_board_report.request=MOTION_BOARD_SSI_SLOW;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(servo_ssi_idle[0]==2 && servo_ssi_idle[16]==15 && isolated() && !owns_control);
+  encoder_fault=true;
+  motion_board_report.request=MOTION_BOARD_SSI_FAST;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(isolated() && servo_ssi_idle[0]==2 && motion_board_report.fault==5);
   /* Different rejection paths must keep the first failure and leave Hi-Z. */
   const unsigned masks[]={1,2,4,8,16,32,64};
   for(unsigned j=0;j<sizeof masks/sizeof masks[0];j++){

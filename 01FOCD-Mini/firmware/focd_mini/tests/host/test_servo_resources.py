@@ -13,6 +13,37 @@ from analyze_velocity import metrics
 
 
 class ResourceTests(unittest.TestCase):
+    def test_idle_encoder(self):
+        from unittest.mock import patch
+        import encoder_idle as idle
+
+        self.assertEqual(idle.decode(6947968), (6785, 2))
+        for bad in (0, 0xFFFFFF, 6947969):
+            with self.assertRaises(ValueError):
+                idle.decode(bad)
+        with (
+            patch.object(idle, "address", return_value=16),
+            patch.object(idle, "idle"),
+            patch.object(idle, "capture", return_value=[6947968] * 16),
+            patch.object(idle, "decode") as decoded,
+        ):
+
+            def verify(stop=False):
+                return idle.qualify(None, None, lambda: stop, sleep=lambda _: None, clock=lambda: 0)
+
+            decoded.side_effect = [(6785, 2)] * 16 + [(16383, 0), (0, 0)] * 64
+            self.assertEqual(verify(), dict(clean_frames=128, weak_batches=1, span_counts=1))
+            decoded.side_effect = None
+            for mg in (1, 2, 3, 8, 10):
+                decoded.return_value = (6785, mg)
+                with self.assertRaises(ValueError):
+                    verify()
+            with self.assertRaises(InterruptedError):
+                verify(True)
+            decoded.side_effect = [(6785, 0), (6812, 0)] * 8
+            with self.assertRaisesRegex(ValueError, "jitter"):
+                verify()
+
     def test_electrical_turns_and_slip(self):
         from electrical_travel import FieldTravel
 

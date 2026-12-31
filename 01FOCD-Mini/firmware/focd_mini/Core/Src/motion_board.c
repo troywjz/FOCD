@@ -71,6 +71,8 @@ MOTION_SWDEXPORT volatile uint32_t servo_zero_trip[4];
 /* Fault 17 detail, published only after physical shutdown. Bit mask:
  * conversion, U, V, W, residual, converted bus, published bus. */
 MOTION_SWDEXPORT volatile int32_t servo_neutral_detail[9];
+/* Generation is committed last. No diagnostic angle enters the controller. */
+MOTION_SWDEXPORT volatile uint32_t servo_ssi_idle[17];
 #define ZERO_ANALYZE(out) ServoZero_Finish(&servo_zero,(out))
 #else
 static SyncSamples zero_samples;
@@ -746,6 +748,23 @@ void MotionBoard_Init(void)
   motion_board_report=(MotionBoardReport){.version=1,.state=MOTION_BOARD_IDLE};
 }
 bool MotionBoard_OwnsControl(void){return owns_control;}
+#ifdef FOCD_MOTION_SERVO
+static MOTION_OUTLINE MiniSpiResult idle_encoder(bool slow)
+{
+  if(slow)return MiniSpi_InhibitedSlow(&servo_ssi_idle[1]);
+  MiniSpiResult rc=MiniSpi_StreamBegin();
+  if(rc!=MINI_SPI_OK)return rc;
+  for(unsigned i=1;i<=16;i++){
+    uint8_t rx[3];
+    rc=MiniSpi_StreamRead(rx);
+    if(rc!=MINI_SPI_OK)break;
+    servo_ssi_idle[i]=((uint32_t)rx[0]<<16)|((uint32_t)rx[1]<<8)|rx[2];
+    for(unsigned j=0;j<72;j++)__NOP();
+  }
+  MiniSpiResult end=MiniSpi_StreamEnd();
+  return rc==MINI_SPI_OK?end:rc;
+}
+#endif
 #ifdef FOCD_MOTION_RECITAL
 /* Keep commissioning locals off the active score-upload stack. */
 static MOTION_OUTLINE void supervise_board(IWDG_HandleTypeDef *watchdog,uint32_t now_ms);
@@ -774,6 +793,16 @@ static void supervise_board(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
   {
     if(motion_board_report.state!=MOTION_BOARD_IDLE)return;
     uint32_t request=motion_board_report.request;
+#ifdef FOCD_MOTION_SERVO
+    if(request==MOTION_BOARD_SSI_FAST || request==MOTION_BOARD_SSI_SLOW){
+      motion_board_report.request=0;
+      if(!isolated() || !BenchSafety_DiagnosticsAllowed(now_ms)){set_fault(1);return;}
+      motion_board_report.spi_result=idle_encoder(request==MOTION_BOARD_SSI_SLOW);
+      if(motion_board_report.spi_result || !isolated()){set_fault(5);return;}
+      ++servo_ssi_idle[0];
+      return;
+    }
+#endif
     if(request==MOTION_BOARD_SUPPLY_REQUEST)
     {
       motion_board_report.request=0U;

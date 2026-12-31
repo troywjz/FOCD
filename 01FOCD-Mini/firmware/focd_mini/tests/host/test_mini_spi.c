@@ -16,7 +16,7 @@ static struct {
   unsigned sync, ignore_gain;
   uint8_t regs[9];
   uint32_t hz;
-  bool permitted;
+  bool permitted, slow;
 } sim;
 
 #undef GPIOA
@@ -70,7 +70,7 @@ HAL_StatusTypeDef HAL_SPI_Init(SPI_HandleTypeDef *h)
   assert(h == &hspi1 && a.IDR == CS_BOTH && a.ODR == CS_BOTH);
   assert(sim.cycles - sim.last_edge >= 72U);
   if (++sim.configs == sim.init_fail) return HAL_ERROR;
-  assert(h->Init.BaudRatePrescaler == (h->Init.DataSize==SPI_DATASIZE_8BIT ?
+  assert(h->Init.BaudRatePrescaler == (h->Init.DataSize==SPI_DATASIZE_8BIT && !(sim.slow && sim.configs==2) ?
        SPI_BAUDRATEPRESCALER_8 : SPI_BAUDRATEPRESCALER_16));
   spi.CR1 = h->Init.Mode | h->Init.NSS | h->Init.DataSize | h->Init.CLKPhase |
             h->Init.CLKPolarity | h->Init.BaudRatePrescaler | h->Init.FirstBit;
@@ -325,6 +325,12 @@ static void test_sync_driver(void)
 
 int main(void)
 {
+  volatile uint32_t raw[16]={0};
+  fixture();sim.slow=true;
+  assert(MiniSpi_InhibitedSlow(raw)==MINI_SPI_OK && bus==IDLE && sim.calls==16);
+  assert(raw[0]==0x48D012U && raw[15]==raw[0] && a.ODR==CS_BOTH);
+  fixture();sim.slow=true;sim.lost_guard=1;
+  assert(MiniSpi_InhibitedSlow(raw)==MINI_SPI_UNSAFE && bus==LOCKED && sim.calls==1);
   fixture();
   assert(MiniSpi_StreamBegin()==MINI_SPI_OK);
   assert((SPI1->CR1&SPI_CR1_BR)==SPI_BAUDRATEPRESCALER_8);
