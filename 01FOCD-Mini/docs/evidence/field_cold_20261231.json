@@ -1,0 +1,1944 @@
+{
+  "date": "2026-12-31",
+  "time_zone": "UTC+8",
+  "scope": "3S unloaded, one battery reconnection; software resets between trials. No physical force or temperature measurements.",
+  "images_sha256": {
+    "e": "8c58d204afa08a1b705d1c803fc21567d1702a0eebd72824af7fab95c3e328ed",
+    "f": "514f5005889902c623b46b31513759502000e6c26a2f2c25aca52dd1b38f6b83",
+    "g": "203935fd82ac4159b6996b0607df84aa4865bc7a6f7bb762f55b0dddd41e2359",
+    "h": "acbb3fcfed3e75cca042b71a41116432a46eb49c87a79f654385b9728f432cc4",
+    "i": "3335c52221bfb649b2bfc6bdf5c3c0a1d2cf40969ac06c87f3d859b2c6b9ab98",
+    "j": "d29ac575bce2d2f2a5ffece1dc70f59eb3a50e6610ea9ed72f2e8e45eb752ff4",
+    "k": "ac9a98f5bae9039654951b57177f517d56e3bdfd22f712667fac43c523f8ddb2"
+  },
+  "firmware_commits": {
+    "e": "3288ad1",
+    "f": "5cacd78",
+    "g": "b6339f7",
+    "h": "7974cc3",
+    "k": "0c18c4f"
+  },
+  "limits": {
+    "peak_cycles": 2880,
+    "lag_deg": 90,
+    "travel_pct": 5,
+    "max_command_ma": 125,
+    "phase_ma": 150,
+    "residual_ma": 30,
+    "voltage_mv": 400
+  },
+  "notes": [
+    "E and F tested sequentially after the same power cycle, at different starting positions.",
+    "Cruise intervals use unwrapped 16384 counts per turn from 1000 ms through duration minus 200 ms, relative to the first moving-mode snapshot. Instantaneous velocity and subjective smoothness are separate.",
+    "Only complete paired trials can pass the continuous field gate. A timed STOP is not a full run. Faults preempt planned stops.",
+    "K first long pair ended on an ADC residual; subsequent completed trials do not erase that fault. The cause of the residual has not been established."
+  ],
+  "idle": [
+    {
+      "id": "cold_idle",
+      "version": "e",
+      "log_sha256": "6b52c00e2bf2a6721304a4482f3f7e0311aa968ec68b264d500f1624ff16efb4",
+      "highz": true,
+      "9_MHz": {
+        "frames": 224,
+        "mg": {
+          "0": 224
+        },
+        "span_counts": 0,
+        "first": [
+          1667
+        ],
+        "last": [
+          1667
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 224,
+        "mg": {
+          "0": 224
+        },
+        "span_counts": 0,
+        "first": [
+          1667
+        ],
+        "last": [
+          1667
+        ]
+      }
+    },
+    {
+      "id": "k_idle",
+      "version": "k",
+      "log_sha256": "195d9cf28fe369b6a972f41a2b0b646841681e7ff07a7b5ceed0f57d5436d1da",
+      "highz": true,
+      "9_MHz": {
+        "frames": 384,
+        "mg": {
+          "0": 384
+        },
+        "span_counts": 0,
+        "first": [
+          7295
+        ],
+        "last": [
+          7295
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 384,
+        "mg": {
+          "0": 384
+        },
+        "span_counts": 0,
+        "first": [
+          7295
+        ],
+        "last": [
+          7295
+        ]
+      }
+    },
+    {
+      "id": "k_finish_idle",
+      "version": "k",
+      "log_sha256": "11dde074f10488eccc75c8a17c1705713a1e12e766b65071377e9d389c9d33b1",
+      "highz": true,
+      "9_MHz": {
+        "frames": 448,
+        "mg": {
+          "0": 448
+        },
+        "span_counts": 1,
+        "first": [
+          896
+        ],
+        "last": [
+          897
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 448,
+        "mg": {
+          "0": 448
+        },
+        "span_counts": 1,
+        "first": [
+          896
+        ],
+        "last": [
+          897
+        ]
+      }
+    }
+  ],
+  "runs": [
+    {
+      "id": "e_cold",
+      "version": "e",
+      "log_sha256": "31de718cf8bbb23ffcb6235cc4c79af6ec7aff8d1b142482022770f2869b5d4a",
+      "highz": true,
+      "bus_mv": 11937,
+      "frames": 207223,
+      "peak_cycles": 2838,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 1,
+      "slots": [2778, 2838, 2820, 2828, 2752, 2838, 2752, 2838, 2720, 2838, 2670, 2828, 2704, 2838, 2646, 2838, 2672, 2838, 2646, 2838],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:15:23",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 3000,
+          "origin": 1667,
+          "snapshots": 46,
+          "sample_span_ms": 2986,
+          "expected_turns": 0.65,
+          "field_turns": 4.549988,
+          "rotor_turns": 0.663025,
+          "error_pct": 2.003831,
+          "peak_error_deg": 80.870361,
+          "cruise": {
+            "samples": 28,
+            "max_gap_ms": 81,
+            "rpm": 16.9052,
+            "interval_sd_rpm": 12.804,
+            "min_interval_rpm": -6.296,
+            "max_interval_rpm": 44.929,
+            "nonprogress_intervals": 2
+          }
+        },
+        {
+          "start_time": "16:15:28",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 3000,
+          "origin": 12520,
+          "snapshots": 46,
+          "sample_span_ms": 2957,
+          "expected_turns": -0.65,
+          "field_turns": -4.550003,
+          "rotor_turns": -0.637024,
+          "error_pct": 1.996319,
+          "peak_error_deg": 88.687134,
+          "cruise": {
+            "samples": 27,
+            "max_gap_ms": 75,
+            "rpm": -16.9598,
+            "interval_sd_rpm": 18.31,
+            "min_interval_rpm": -58.816,
+            "max_interval_rpm": 1.321,
+            "nonprogress_intervals": 4
+          }
+        }
+      ],
+      "result": "pair_nonmonotone"
+    },
+    {
+      "id": "f_cold",
+      "version": "f",
+      "log_sha256": "c9892c6a84f6dc29d15596e08c5d4838cbb43c5446bbaca43a85967dea8193bc",
+      "highz": true,
+      "bus_mv": 11949,
+      "frames": 206679,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 6,
+      "slots": [2832, 2756, 2816, 2756, 2722, 2756, 2724, 2800, 2770, 2756, 2768, 2756, 2812, 2756, 2846, 2824, 2696, 2778, 2706, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:16:12",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 3000,
+          "origin": 2094,
+          "snapshots": 46,
+          "sample_span_ms": 2932,
+          "expected_turns": 0.65,
+          "field_turns": 4.549988,
+          "rotor_turns": 0.649109,
+          "error_pct": 0.137094,
+          "peak_error_deg": 5.240479,
+          "cruise": {
+            "samples": 28,
+            "max_gap_ms": 79,
+            "rpm": 17.154,
+            "interval_sd_rpm": 1.161,
+            "min_interval_rpm": 14.648,
+            "max_interval_rpm": 19.182,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:16:17",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 3000,
+          "origin": 12705,
+          "snapshots": 47,
+          "sample_span_ms": 2959,
+          "expected_turns": -0.65,
+          "field_turns": -4.550003,
+          "rotor_turns": -0.649414,
+          "error_pct": 0.090144,
+          "peak_error_deg": 15.512695,
+          "cruise": {
+            "samples": 28,
+            "max_gap_ms": 73,
+            "rpm": -17.1284,
+            "interval_sd_rpm": 1.883,
+            "min_interval_rpm": -22.875,
+            "max_interval_rpm": -11.74,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "f_reverse",
+      "version": "f",
+      "log_sha256": "c17d98be26bbbeced490527ad2a2029cdb20085cde2580fa6b8cd7df828d28ed",
+      "highz": true,
+      "bus_mv": 11921,
+      "frames": 287325,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 21,
+      "slots": [2786, 2800, 2816, 2756, 2750, 2756, 2752, 2762, 2770, 2756, 2792, 2756, 2814, 2756, 2846, 2806, 2666, 2830, 2670, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:16:41",
+          "ehz": -2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 2096,
+          "snapshots": 78,
+          "sample_span_ms": 4977,
+          "expected_turns": -1.221429,
+          "field_turns": -8.550003,
+          "rotor_turns": -1.219482,
+          "error_pct": 0.159334,
+          "peak_error_deg": 16.501465,
+          "cruise": {
+            "samples": 59,
+            "max_gap_ms": 75,
+            "rpm": -17.1432,
+            "interval_sd_rpm": 1.606,
+            "min_interval_rpm": -22.296,
+            "max_interval_rpm": -12.265,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:16:48",
+          "ehz": 2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 14896,
+          "snapshots": 76,
+          "sample_span_ms": 4936,
+          "expected_turns": 1.221429,
+          "field_turns": 8.549988,
+          "rotor_turns": 1.221497,
+          "error_pct": 0.005568,
+          "peak_error_deg": 10.92041,
+          "cruise": {
+            "samples": 57,
+            "max_gap_ms": 77,
+            "rpm": 17.1362,
+            "interval_sd_rpm": 1.214,
+            "min_interval_rpm": 13.448,
+            "max_interval_rpm": 20.752,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "f_stop_pos",
+      "version": "f",
+      "log_sha256": "9d26e0fd4c08ecb435ebd27a98f4a5c1762c0e36f3626d61fd50fb8303558bc3",
+      "highz": true,
+      "bus_mv": 11862,
+      "frames": 60766,
+      "peak_cycles": 2822,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 1,
+      "slots": [2772, 2756, 2816, 2756, 2722, 2756, 2724, 2762, 2770, 2756, 2768, 2756, 2812, 2732, 2822, 2808, 2666, 2756, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:17:14",
+          "ehz": 2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 2111,
+          "snapshots": 25,
+          "sample_span_ms": 1525
+        }
+      ],
+      "result": "active_stop",
+      "stop_plan_ms": 1600,
+      "final_raw": 6841
+    },
+    {
+      "id": "f_68",
+      "version": "f",
+      "log_sha256": "aee1d723c35f874169571a148bd41e163c71047ee7e501b2c595867116f06ed8",
+      "highz": true,
+      "bus_mv": 11911,
+      "frames": 285440,
+      "peak_cycles": 2850,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 11,
+      "slots": [2832, 2756, 2850, 2756, 2722, 2756, 2724, 2762, 2770, 2756, 2786, 2756, 2812, 2756, 2846, 2808, 2666, 2778, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:17:36",
+          "ehz": -2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 6841,
+          "snapshots": 77,
+          "sample_span_ms": 4953,
+          "expected_turns": -1.221429,
+          "field_turns": -8.550003,
+          "rotor_turns": -1.220032,
+          "error_pct": 0.114361,
+          "peak_error_deg": 24.032593,
+          "cruise": {
+            "samples": 58,
+            "max_gap_ms": 74,
+            "rpm": -17.1272,
+            "interval_sd_rpm": 1.987,
+            "min_interval_rpm": -26.035,
+            "max_interval_rpm": -8.545,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:17:43",
+          "ehz": 2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 3252,
+          "snapshots": 79,
+          "sample_span_ms": 4942,
+          "expected_turns": 1.221429,
+          "field_turns": 8.549988,
+          "rotor_turns": 1.220459,
+          "error_pct": 0.079381,
+          "peak_error_deg": 10.71167,
+          "cruise": {
+            "samples": 60,
+            "max_gap_ms": 73,
+            "rpm": 17.1405,
+            "interval_sd_rpm": 0.952,
+            "min_interval_rpm": 13.745,
+            "max_interval_rpm": 20.926,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "f_68p",
+      "version": "f",
+      "log_sha256": "c4543ffd1843cf3138a3567a54237493250b25a89123899f7a67e7bfc35299a9",
+      "highz": true,
+      "bus_mv": 11900,
+      "frames": 286548,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 13,
+      "slots": [2802, 2756, 2844, 2756, 2750, 2756, 2724, 2762, 2770, 2756, 2770, 2756, 2812, 2756, 2846, 2846, 2696, 2800, 2700, 2778],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:18:08",
+          "ehz": 2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 6852,
+          "snapshots": 78,
+          "sample_span_ms": 4969,
+          "expected_turns": 1.221429,
+          "field_turns": 8.549988,
+          "rotor_turns": 1.217285,
+          "error_pct": 0.339227,
+          "peak_error_deg": 11.689453,
+          "cruise": {
+            "samples": 59,
+            "max_gap_ms": 73,
+            "rpm": 17.1489,
+            "interval_sd_rpm": 1.13,
+            "min_interval_rpm": 13.691,
+            "max_interval_rpm": 21.24,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:18:15",
+          "ehz": -2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 10393,
+          "snapshots": 76,
+          "sample_span_ms": 4938,
+          "expected_turns": -1.221429,
+          "field_turns": -8.550003,
+          "rotor_turns": -1.221619,
+          "error_pct": 0.015562,
+          "peak_error_deg": 17.764893,
+          "cruise": {
+            "samples": 58,
+            "max_gap_ms": 74,
+            "rpm": -17.1359,
+            "interval_sd_rpm": 1.636,
+            "min_interval_rpm": -22.565,
+            "max_interval_rpm": -11.775,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "f_stop_neg",
+      "version": "f",
+      "log_sha256": "0c5c56181f6aa43c0a7414968723e2be8d6a382a721183455412508d90dcf7a6",
+      "highz": true,
+      "bus_mv": 11949,
+      "frames": 65500,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 1,
+      "slots": [2772, 2756, 2816, 2756, 2722, 2756, 2724, 2762, 2770, 2756, 2794, 2756, 2812, 2756, 2846, 2756, 2666, 2830, 2640, 2756],
+      "start_span": 1,
+      "segments": [
+        {
+          "start_time": "16:18:41",
+          "ehz": -2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 6749,
+          "snapshots": 27,
+          "sample_span_ms": 1702
+        }
+      ],
+      "result": "active_stop",
+      "stop_plan_ms": 1800,
+      "final_raw": 1288
+    },
+    {
+      "id": "f_12",
+      "version": "f",
+      "log_sha256": "eda20c9fd9e85b625dcb7ae8d2c550c5d0bf5b4908e3220404ea88727bff775d",
+      "highz": true,
+      "bus_mv": 11939,
+      "frames": 286815,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 18,
+      "slots": [2838, 2756, 2840, 2758, 2722, 2778, 2724, 2762, 2814, 2800, 2794, 2756, 2812, 2756, 2846, 2832, 2726, 2816, 2640, 2816],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:19:03",
+          "ehz": -2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 1289,
+          "snapshots": 78,
+          "sample_span_ms": 4972,
+          "expected_turns": -1.221429,
+          "field_turns": -8.550003,
+          "rotor_turns": -1.220337,
+          "error_pct": 0.089375,
+          "peak_error_deg": 17.265015,
+          "cruise": {
+            "samples": 59,
+            "max_gap_ms": 76,
+            "rpm": -17.1495,
+            "interval_sd_rpm": 2.039,
+            "min_interval_rpm": -24.654,
+            "max_interval_rpm": -9.972,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:19:09",
+          "ehz": 2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 14077,
+          "snapshots": 79,
+          "sample_span_ms": 4949,
+          "expected_turns": 1.221429,
+          "field_turns": 8.549988,
+          "rotor_turns": 1.22168,
+          "error_pct": 0.020559,
+          "peak_error_deg": 9.656982,
+          "cruise": {
+            "samples": 60,
+            "max_gap_ms": 73,
+            "rpm": 17.1349,
+            "interval_sd_rpm": 0.988,
+            "min_interval_rpm": 14.271,
+            "max_interval_rpm": 19.287,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "f_long",
+      "version": "f",
+      "log_sha256": "f6b234c84ec48a644ba4c479bdec9f93f40d3d5831c880d9a7908896668efe2e",
+      "highz": true,
+      "bus_mv": 11691,
+      "frames": 325412,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 13,
+      "motion_fault": 7,
+      "runtime_fault": 5,
+      "neutral_events": 18,
+      "slots": [2772, 2756, 2844, 2756, 2722, 2756, 2752, 2762, 2770, 2756, 2768, 2756, 2812, 2756, 2846, 2830, 2696, 2800, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:19:43",
+          "ehz": 2.0,
+          "ma": 120,
+          "ms": 10000,
+          "origin": 1284,
+          "snapshots": 158,
+          "sample_span_ms": 9946,
+          "expected_turns": 2.65,
+          "field_turns": 18.549988,
+          "rotor_turns": 2.649536,
+          "error_pct": 0.017504,
+          "peak_error_deg": 12.557373,
+          "cruise": {
+            "samples": 138,
+            "max_gap_ms": 80,
+            "rpm": 17.1421,
+            "interval_sd_rpm": 1.514,
+            "min_interval_rpm": 9.766,
+            "max_interval_rpm": 23.193,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:19:55",
+          "ehz": -2.0,
+          "ma": 120,
+          "ms": 10000,
+          "origin": 11740,
+          "snapshots": 48,
+          "sample_span_ms": 3070
+        }
+      ],
+      "result": "tracking_trip",
+      "final_raw": 802,
+      "trip_deg": -90.61
+    },
+    {
+      "id": "g_neg",
+      "version": "g",
+      "log_sha256": "2e78068cf6935a767b1b08731f27c8f76cdd00f395191bc94dbb9cef40e168f4",
+      "highz": true,
+      "bus_mv": 11618,
+      "frames": 40732,
+      "peak_cycles": 2822,
+      "stack_free_bytes": 560,
+      "board_fault": 13,
+      "motion_fault": 7,
+      "runtime_fault": 5,
+      "neutral_events": 1,
+      "slots": [2786, 2756, 2816, 2756, 2720, 2756, 2724, 2762, 2770, 2756, 2794, 2756, 2806, 2732, 2822, 2808, 2666, 2756, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:21:31",
+          "ehz": -2.0,
+          "ma": 120,
+          "ms": 5000,
+          "origin": 892,
+          "snapshots": 12,
+          "sample_span_ms": 682
+        }
+      ],
+      "result": "tracking_trip",
+      "final_raw": 820,
+      "trip_deg": -90.253
+    },
+    {
+      "id": "g_125",
+      "version": "g",
+      "log_sha256": "a2b2a8fb951e1d5d584bd0d476157db99876abd820d7b60c614c1641ff9d6b94",
+      "highz": true,
+      "bus_mv": 11918,
+      "frames": 109428,
+      "peak_cycles": 2832,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 8,
+      "slots": [2802, 2756, 2816, 2756, 2786, 2756, 2724, 2762, 2770, 2756, 2794, 2756, 2812, 2732, 2822, 2832, 2696, 2816, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:22:08",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 3000,
+          "origin": 891,
+          "snapshots": 47,
+          "sample_span_ms": 2974,
+          "expected_turns": -0.65,
+          "field_turns": -4.550003,
+          "rotor_turns": -0.642883,
+          "error_pct": 1.094877,
+          "peak_error_deg": 17.935181,
+          "cruise": {
+            "samples": 28,
+            "max_gap_ms": 76,
+            "rpm": -17.1685,
+            "interval_sd_rpm": 1.055,
+            "min_interval_rpm": -19.226,
+            "max_interval_rpm": -15.259,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "single_leg"
+    },
+    {
+      "id": "g_pair",
+      "version": "g",
+      "log_sha256": "17c2a32717877631423a9e8749fb487eddfe1a00989da9790aa1e94a4b384d7a",
+      "highz": true,
+      "bus_mv": 11928,
+      "frames": 285374,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 14,
+      "slots": [2772, 2800, 2844, 2756, 2750, 2756, 2724, 2806, 2770, 2800, 2792, 2778, 2812, 2756, 2846, 2830, 2696, 2816, 2640, 2800],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:22:33",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 6731,
+          "snapshots": 79,
+          "sample_span_ms": 4948,
+          "expected_turns": 1.221429,
+          "field_turns": 8.549988,
+          "rotor_turns": 1.222717,
+          "error_pct": 0.105509,
+          "peak_error_deg": 10.38208,
+          "cruise": {
+            "samples": 60,
+            "max_gap_ms": 79,
+            "rpm": 17.1438,
+            "interval_sd_rpm": 1.196,
+            "min_interval_rpm": 12.079,
+            "max_interval_rpm": 21.409,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:22:39",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 10382,
+          "snapshots": 78,
+          "sample_span_ms": 4949,
+          "expected_turns": -1.221429,
+          "field_turns": -8.550003,
+          "rotor_turns": -1.221313,
+          "error_pct": 0.009423,
+          "peak_error_deg": 11.881714,
+          "cruise": {
+            "samples": 59,
+            "max_gap_ms": 76,
+            "rpm": -17.1463,
+            "interval_sd_rpm": 1.181,
+            "min_interval_rpm": -21.372,
+            "max_interval_rpm": -12.695,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "g_long",
+      "version": "g",
+      "log_sha256": "20ebe1fa386bb1eed2125ad3a60ecfe5debd0a25fce912f6be6272ef6326f3aa",
+      "highz": true,
+      "bus_mv": 11877,
+      "frames": 485416,
+      "peak_cycles": 2822,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 23,
+      "slots": [2772, 2800, 2816, 2800, 2722, 2756, 2724, 2806, 2770, 2816, 2794, 2800, 2812, 2800, 2822, 2816, 2696, 2816, 2670, 2800],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:23:06",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 6748,
+          "snapshots": 155,
+          "sample_span_ms": 9976,
+          "expected_turns": -2.65,
+          "field_turns": -18.550003,
+          "rotor_turns": -2.647217,
+          "error_pct": 0.105027,
+          "peak_error_deg": 11.942139,
+          "cruise": {
+            "samples": 136,
+            "max_gap_ms": 77,
+            "rpm": -17.1426,
+            "interval_sd_rpm": 1.172,
+            "min_interval_rpm": -20.232,
+            "max_interval_rpm": -14.396,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:23:18",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 12546,
+          "snapshots": 154,
+          "sample_span_ms": 9923,
+          "expected_turns": 2.65,
+          "field_turns": 18.549988,
+          "rotor_turns": 2.65094,
+          "error_pct": 0.035469,
+          "peak_error_deg": 16.726685,
+          "cruise": {
+            "samples": 135,
+            "max_gap_ms": 76,
+            "rpm": 17.1425,
+            "interval_sd_rpm": 1.459,
+            "min_interval_rpm": 8.966,
+            "max_interval_rpm": 23.776,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "g_stop_n",
+      "version": "g",
+      "log_sha256": "77b745a5b04f58255eb44838884be5c4a9dec993da79c476a2ecdf9a084b7d7d",
+      "highz": true,
+      "bus_mv": 11897,
+      "frames": 65902,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 2,
+      "slots": [2772, 2756, 2844, 2756, 2722, 2756, 2724, 2762, 2770, 2756, 2794, 2756, 2812, 2754, 2846, 2756, 2666, 2756, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:23:49",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 6836,
+          "snapshots": 28,
+          "sample_span_ms": 1735
+        }
+      ],
+      "result": "active_stop",
+      "stop_plan_ms": 1810,
+      "final_raw": 1292
+    },
+    {
+      "id": "g_long_p",
+      "version": "g",
+      "log_sha256": "276ec8fd100224016a244afd3a4d88de1f0d872e93dba73f9b46855faeca2348",
+      "highz": true,
+      "bus_mv": 11911,
+      "frames": 486728,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 33,
+      "slots": [2808, 2778, 2844, 2756, 2752, 2756, 2724, 2762, 2814, 2756, 2768, 2756, 2812, 2800, 2846, 2830, 2696, 2824, 2700, 2800],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:24:10",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 1292,
+          "snapshots": 155,
+          "sample_span_ms": 9935,
+          "expected_turns": 2.65,
+          "field_turns": 18.549988,
+          "rotor_turns": 2.649475,
+          "error_pct": 0.019808,
+          "peak_error_deg": 16.759644,
+          "cruise": {
+            "samples": 136,
+            "max_gap_ms": 74,
+            "rpm": 17.1424,
+            "interval_sd_rpm": 1.694,
+            "min_interval_rpm": 8.919,
+            "max_interval_rpm": 24.548,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:24:22",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 11739,
+          "snapshots": 155,
+          "sample_span_ms": 9936,
+          "expected_turns": -2.65,
+          "field_turns": -18.550003,
+          "rotor_turns": -2.649719,
+          "error_pct": 0.010595,
+          "peak_error_deg": 13.447266,
+          "cruise": {
+            "samples": 136,
+            "max_gap_ms": 76,
+            "rpm": -17.1405,
+            "interval_sd_rpm": 1.49,
+            "min_interval_rpm": -22.031,
+            "max_interval_rpm": -11.78,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "g_10",
+      "version": "g",
+      "log_sha256": "c626b2106bc42625d39b59ebc0b40054aa93303c9b5d10d3e51c4d532978bcdf",
+      "highz": true,
+      "bus_mv": 11866,
+      "frames": 285212,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 17,
+      "slots": [2808, 2800, 2816, 2756, 2722, 2800, 2724, 2800, 2812, 2756, 2794, 2756, 2812, 2754, 2846, 2830, 2666, 2830, 2676, 2800],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:24:54",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 1038,
+          "snapshots": 79,
+          "sample_span_ms": 4978,
+          "expected_turns": -1.221429,
+          "field_turns": -8.550003,
+          "rotor_turns": -1.223511,
+          "error_pct": 0.17047,
+          "peak_error_deg": 14.326172,
+          "cruise": {
+            "samples": 60,
+            "max_gap_ms": 75,
+            "rpm": -17.145,
+            "interval_sd_rpm": 1.824,
+            "min_interval_rpm": -22.766,
+            "max_interval_rpm": -11.652,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:25:00",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 13720,
+          "snapshots": 78,
+          "sample_span_ms": 4951,
+          "expected_turns": 1.221429,
+          "field_turns": 8.549988,
+          "rotor_turns": 1.219971,
+          "error_pct": 0.119358,
+          "peak_error_deg": 5.509644,
+          "cruise": {
+            "samples": 59,
+            "max_gap_ms": 78,
+            "rpm": 17.1392,
+            "interval_sd_rpm": 1.181,
+            "min_interval_rpm": 14.353,
+            "max_interval_rpm": 20.006,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "g_stop_p",
+      "version": "g",
+      "log_sha256": "04ef45db1a6a8eadac7f918540507830628eb2ab60c960fa8cea7d616db07f9c",
+      "highz": true,
+      "bus_mv": 11931,
+      "frames": 82069,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 1,
+      "slots": [2786, 2756, 2816, 2756, 2746, 2756, 2748, 2762, 2770, 2756, 2768, 2756, 2812, 2752, 2846, 2830, 2666, 2756, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:25:26",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 888,
+          "snapshots": 41,
+          "sample_span_ms": 2535
+        }
+      ],
+      "result": "active_stop",
+      "stop_plan_ms": 2600,
+      "final_raw": 10380
+    },
+    {
+      "id": "g_103",
+      "version": "g",
+      "log_sha256": "5a8fcd32adb17b3ada558720ac27ee97aeaf97672d14c622431d697cf01a3e59",
+      "highz": true,
+      "bus_mv": 11877,
+      "frames": 284804,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 19,
+      "slots": [2772, 2800, 2844, 2800, 2780, 2756, 2724, 2762, 2814, 2800, 2792, 2800, 2812, 2756, 2846, 2816, 2668, 2816, 2640, 2792],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:26:02",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 10379,
+          "snapshots": 82,
+          "sample_span_ms": 4935,
+          "expected_turns": 1.221429,
+          "field_turns": 8.549988,
+          "rotor_turns": 1.221924,
+          "error_pct": 0.040547,
+          "peak_error_deg": 17.078247,
+          "cruise": {
+            "samples": 62,
+            "max_gap_ms": 74,
+            "rpm": 17.1523,
+            "interval_sd_rpm": 1.467,
+            "min_interval_rpm": 10.887,
+            "max_interval_rpm": 23.092,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:26:08",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 14016,
+          "snapshots": 81,
+          "sample_span_ms": 4981,
+          "expected_turns": -1.221429,
+          "field_turns": -8.550003,
+          "rotor_turns": -1.220947,
+          "error_pct": 0.039405,
+          "peak_error_deg": 23.378906,
+          "cruise": {
+            "samples": 61,
+            "max_gap_ms": 76,
+            "rpm": -17.1347,
+            "interval_sd_rpm": 1.429,
+            "min_interval_rpm": -21.508,
+            "max_interval_rpm": -12.109,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "h_103",
+      "version": "h",
+      "log_sha256": "27c1793d8e2efb550dd9630d2f866c2cb5b115fb1e9dd8fc62d33d9926bc5c61",
+      "highz": true,
+      "bus_mv": 11929,
+      "frames": 283747,
+      "peak_cycles": 2848,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 12,
+      "slots": [2802, 2756, 2816, 2756, 2780, 2756, 2752, 2762, 2770, 2756, 2806, 2756, 2812, 2756, 2848, 2822, 2666, 2778, 2676, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:27:37",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 10390,
+          "snapshots": 82,
+          "sample_span_ms": 4974,
+          "expected_turns": 1.221429,
+          "field_turns": 8.549988,
+          "rotor_turns": 1.221741,
+          "error_pct": 0.025556,
+          "peak_error_deg": 7.630005,
+          "cruise": {
+            "samples": 62,
+            "max_gap_ms": 76,
+            "rpm": 17.1407,
+            "interval_sd_rpm": 1.066,
+            "min_interval_rpm": 14.423,
+            "max_interval_rpm": 20.246,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:27:44",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 14028,
+          "snapshots": 83,
+          "sample_span_ms": 4953,
+          "expected_turns": -1.221429,
+          "field_turns": -8.550003,
+          "rotor_turns": -1.221375,
+          "error_pct": 0.004426,
+          "peak_error_deg": 24.609375,
+          "cruise": {
+            "samples": 63,
+            "max_gap_ms": 71,
+            "rpm": -17.1378,
+            "interval_sd_rpm": 1.114,
+            "min_interval_rpm": -20.253,
+            "max_interval_rpm": -14.191,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "h_long",
+      "version": "h",
+      "log_sha256": "350decc6647bd82375ec5eea6550c1cb73fcc61e38bfae445565ccdd59c62627",
+      "highz": true,
+      "bus_mv": 11890,
+      "frames": 483660,
+      "peak_cycles": 2848,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 36,
+      "slots": [2808, 2756, 2844, 2800, 2750, 2800, 2752, 2762, 2818, 2800, 2782, 2756, 2812, 2734, 2848, 2830, 2666, 2802, 2700, 2778],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:28:15",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 10393,
+          "snapshots": 156,
+          "sample_span_ms": 9955,
+          "expected_turns": -2.65,
+          "field_turns": -18.550003,
+          "rotor_turns": -2.649902,
+          "error_pct": 0.003685,
+          "peak_error_deg": 8.195801,
+          "cruise": {
+            "samples": 136,
+            "max_gap_ms": 76,
+            "rpm": -17.1409,
+            "interval_sd_rpm": 1.123,
+            "min_interval_rpm": -19.866,
+            "max_interval_rpm": -13.962,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:28:27",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 16065,
+          "snapshots": 156,
+          "sample_span_ms": 9936,
+          "expected_turns": 2.65,
+          "field_turns": 18.549988,
+          "rotor_turns": 2.650024,
+          "error_pct": 0.000921,
+          "peak_error_deg": 5.180054,
+          "cruise": {
+            "samples": 137,
+            "max_gap_ms": 76,
+            "rpm": 17.1424,
+            "interval_sd_rpm": 0.968,
+            "min_interval_rpm": 13.245,
+            "max_interval_rpm": 20.773,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "h_stop_p",
+      "version": "h",
+      "log_sha256": "3d83be4555ae76e9c3aa7ff506d8a6b60be41009a3a60b76b89105d5538fcdd1",
+      "highz": true,
+      "bus_mv": 11918,
+      "frames": 68704,
+      "peak_cycles": 2826,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 4,
+      "slots": [2772, 2756, 2816, 2756, 2722, 2756, 2752, 2762, 2770, 2758, 2806, 2756, 2812, 2734, 2826, 2816, 2666, 2800, 2670, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:28:58",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 10378,
+          "snapshots": 32,
+          "sample_span_ms": 1944
+        }
+      ],
+      "result": "active_stop",
+      "stop_plan_ms": 2060,
+      "final_raw": 466
+    },
+    {
+      "id": "h_long_p",
+      "version": "h",
+      "log_sha256": "2b90c12f4d42021c9fe494c80469bb7c70d728c97ab1548ba9d8e17d59819004",
+      "highz": true,
+      "bus_mv": 11877,
+      "frames": 487036,
+      "peak_cycles": 2850,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 30,
+      "slots": [2832, 2756, 2850, 2756, 2780, 2756, 2752, 2762, 2770, 2756, 2782, 2756, 2812, 2756, 2848, 2830, 2666, 2800, 2670, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:29:19",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 467,
+          "snapshots": 154,
+          "sample_span_ms": 9938,
+          "expected_turns": 2.65,
+          "field_turns": 18.549988,
+          "rotor_turns": 2.650452,
+          "error_pct": 0.017044,
+          "peak_error_deg": 8.278198,
+          "cruise": {
+            "samples": 135,
+            "max_gap_ms": 77,
+            "rpm": 17.1429,
+            "interval_sd_rpm": 0.974,
+            "min_interval_rpm": 14.42,
+            "max_interval_rpm": 19.398,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:29:31",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 11171,
+          "snapshots": 153,
+          "sample_span_ms": 9945,
+          "expected_turns": -2.65,
+          "field_turns": -18.550003,
+          "rotor_turns": -2.64978,
+          "error_pct": 0.008292,
+          "peak_error_deg": 9.239502,
+          "cruise": {
+            "samples": 134,
+            "max_gap_ms": 81,
+            "rpm": -17.1444,
+            "interval_sd_rpm": 1.155,
+            "min_interval_rpm": -20.892,
+            "max_interval_rpm": -13.544,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "h_stop_n",
+      "version": "h",
+      "log_sha256": "90fb27771f99645338d106d78d83b4c2bde35c21dc9e989649aca81bf057cac9",
+      "highz": true,
+      "bus_mv": 11621,
+      "frames": 46932,
+      "peak_cycles": 2842,
+      "stack_free_bytes": 560,
+      "board_fault": 13,
+      "motion_fault": 7,
+      "runtime_fault": 5,
+      "neutral_events": 0,
+      "slots": [2772, 2756, 2816, 2756, 2722, 2756, 2724, 2762, 2770, 2756, 2806, 2756, 2812, 2756, 2842, 2756, 2666, 2756, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:30:03",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 512,
+          "snapshots": 17,
+          "sample_span_ms": 972
+        }
+      ],
+      "result": "tracking_trip",
+      "final_raw": 15818,
+      "trip_deg": -90.302
+    },
+    {
+      "id": "i_neg",
+      "version": "i",
+      "log_sha256": "d2ed1570aca71c57e07db2d56bb8de151c52757ef251720df38e42a4e615fe08",
+      "highz": true,
+      "bus_mv": 11743,
+      "frames": 40712,
+      "peak_cycles": 2826,
+      "stack_free_bytes": 560,
+      "board_fault": 13,
+      "motion_fault": 7,
+      "runtime_fault": 5,
+      "neutral_events": 0,
+      "slots": [2772, 2756, 2816, 2756, 2720, 2756, 2724, 2762, 2772, 2756, 2826, 2756, 2796, 2732, 2826, 2770, 2666, 2756, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:31:20",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 15893,
+          "snapshots": 11,
+          "sample_span_ms": 640
+        }
+      ],
+      "result": "tracking_trip",
+      "final_raw": 15828,
+      "trip_deg": -90.011
+    },
+    {
+      "id": "j_neg",
+      "version": "j",
+      "log_sha256": "925e851e2e1f0b0fa0d0d000411e60f1de41107043696c269544f2b2454cb5fb",
+      "highz": true,
+      "bus_mv": 11826,
+      "frames": 40552,
+      "peak_cycles": 2840,
+      "stack_free_bytes": 560,
+      "board_fault": 13,
+      "motion_fault": 7,
+      "runtime_fault": 5,
+      "neutral_events": 0,
+      "slots": [2772, 2756, 2840, 2756, 2722, 2756, 2724, 2762, 2772, 2756, 2822, 2756, 2796, 2734, 2820, 2756, 2666, 2756, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:32:47",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 3000,
+          "origin": 15891,
+          "snapshots": 11,
+          "sample_span_ms": 667
+        }
+      ],
+      "result": "tracking_trip",
+      "final_raw": 15820,
+      "trip_deg": -90.406
+    },
+    {
+      "id": "k_neg",
+      "version": "k",
+      "log_sha256": "c7f460fef505a830b6ca3b3b2e962ddc1b376b4f228039738e4ee0b74119e3b3",
+      "highz": true,
+      "bus_mv": 11867,
+      "frames": 110081,
+      "peak_cycles": 2822,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 3,
+      "slots": [2802, 2756, 2816, 2756, 2722, 2756, 2724, 2762, 2770, 2756, 2822, 2758, 2814, 2734, 2814, 2778, 2666, 2756, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:34:17",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 3000,
+          "origin": 15891,
+          "snapshots": 46,
+          "sample_span_ms": 2982,
+          "expected_turns": -0.65,
+          "field_turns": -4.550003,
+          "rotor_turns": -0.650391,
+          "error_pct": 0.060096,
+          "peak_error_deg": 15.227051,
+          "cruise": {
+            "samples": 27,
+            "max_gap_ms": 77,
+            "rpm": -17.1912,
+            "interval_sd_rpm": 1.309,
+            "min_interval_rpm": -19.642,
+            "max_interval_rpm": -14.922,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "single_leg"
+    },
+    {
+      "id": "k_long_p",
+      "version": "k",
+      "log_sha256": "3e4313aa1b44b7d492fc173204a326e1111becc3c53c77d4ee6bb179e9d47cda",
+      "highz": true,
+      "bus_mv": 11714,
+      "frames": 383128,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 13,
+      "motion_fault": 0,
+      "runtime_fault": 4,
+      "neutral_events": 21,
+      "slots": [2802, 2756, 2844, 2756, 2750, 2756, 2752, 2762, 2822, 2808, 2822, 2830, 2814, 2830, 2838, 2846, 2696, 2808, 2670, 2756],
+      "start_span": 1,
+      "segments": [
+        {
+          "start_time": "16:34:44",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 5210,
+          "snapshots": 150,
+          "sample_span_ms": 9931,
+          "expected_turns": 2.65,
+          "field_turns": 18.549988,
+          "rotor_turns": 2.64917,
+          "error_pct": 0.031324,
+          "peak_error_deg": 12.134399,
+          "cruise": {
+            "samples": 132,
+            "max_gap_ms": 81,
+            "rpm": 17.1449,
+            "interval_sd_rpm": 1.164,
+            "min_interval_rpm": 12.733,
+            "max_interval_rpm": 22.106,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:34:56",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 15852,
+          "snapshots": 90,
+          "sample_span_ms": 5883
+        }
+      ],
+      "result": "adc_trip",
+      "final_raw": 7325,
+      "trip": {
+        "seq": 382329,
+        "adc": [
+          2083,
+          2062,
+          2101,
+          1134
+        ],
+        "uvw_ma": [
+          6,
+          -1,
+          27
+        ],
+        "sum_ma": 32,
+        "bus_mv": 11714
+      }
+    },
+    {
+      "id": "k_zero",
+      "version": "k",
+      "log_sha256": "821b6d860b7dd3b28b6d4cbd2eec8948f880c737c8737e5d1d143f7db3dabfa8",
+      "highz": true,
+      "bus_mv": 11835,
+      "frames": 800,
+      "peak_cycles": 2016,
+      "stack_free_bytes": 792,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 0,
+      "result": "neutral_only",
+      "zero": [
+        2072,
+        2072,
+        2075,
+        2075,
+        2064,
+        2061,
+        3,
+        5
+      ]
+    },
+    {
+      "id": "k_stop_n",
+      "version": "k",
+      "log_sha256": "ea142fa6d401d12ab2431526ada84e2715f9079bb3cf913146afebe5396f64ec",
+      "highz": true,
+      "bus_mv": 11928,
+      "frames": 116485,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 8,
+      "slots": [2772, 2756, 2816, 2756, 2756, 2846, 2724, 2832, 2770, 2832, 2798, 2832, 2814, 2832, 2814, 2832, 2666, 2832, 2640, 2824],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:36:40",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 7295,
+          "snapshots": 68,
+          "sample_span_ms": 4283
+        }
+      ],
+      "result": "active_stop",
+      "stop_plan_ms": 4350,
+      "final_raw": 6208
+    },
+    {
+      "id": "k_long",
+      "version": "k",
+      "log_sha256": "d7106943662f2812c858d8f939d8f11b2c3c43061f9b6d74426c54f160f673f8",
+      "highz": true,
+      "bus_mv": 11890,
+      "frames": 487365,
+      "peak_cycles": 2850,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 30,
+      "slots": [2832, 2756, 2850, 2756, 2750, 2756, 2752, 2800, 2814, 2800, 2796, 2756, 2814, 2756, 2838, 2816, 2666, 2816, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:37:05",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 6345,
+          "snapshots": 164,
+          "sample_span_ms": 9962,
+          "expected_turns": -2.65,
+          "field_turns": -18.550003,
+          "rotor_turns": -2.645203,
+          "error_pct": 0.181033,
+          "peak_error_deg": 12.090454,
+          "cruise": {
+            "samples": 145,
+            "max_gap_ms": 76,
+            "rpm": -17.1409,
+            "interval_sd_rpm": 1.084,
+            "min_interval_rpm": -20.325,
+            "max_interval_rpm": -14.038,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:37:16",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 12182,
+          "snapshots": 162,
+          "sample_span_ms": 9930,
+          "expected_turns": 2.65,
+          "field_turns": 18.549988,
+          "rotor_turns": 2.649963,
+          "error_pct": 0.001382,
+          "peak_error_deg": 10.469971,
+          "cruise": {
+            "samples": 143,
+            "max_gap_ms": 75,
+            "rpm": 17.143,
+            "interval_sd_rpm": 1.201,
+            "min_interval_rpm": 11.695,
+            "max_interval_rpm": 21.371,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "k_stop_p",
+      "version": "k",
+      "log_sha256": "52a45b959b3e34e60b55e8c9fe052eabdbbd4160b9ec685e8d61bdd370ed3103",
+      "highz": true,
+      "bus_mv": 11841,
+      "frames": 86301,
+      "peak_cycles": 2874,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 3,
+      "slots": [2786, 2756, 2874, 2756, 2722, 2756, 2724, 2762, 2770, 2756, 2802, 2756, 2814, 2732, 2814, 2846, 2666, 2816, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:37:48",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 6472,
+          "snapshots": 47,
+          "sample_span_ms": 2850
+        }
+      ],
+      "result": "active_stop",
+      "stop_plan_ms": 2950,
+      "final_raw": 883
+    },
+    {
+      "id": "k_long_p2",
+      "version": "k",
+      "log_sha256": "d520e82f7caafa70c9d049de94111193e2b0bb94e29a9c9d13a76622d522c7e8",
+      "highz": true,
+      "bus_mv": 11821,
+      "frames": 484692,
+      "peak_cycles": 2844,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 26,
+      "slots": [2786, 2756, 2844, 2756, 2722, 2756, 2752, 2762, 2820, 2756, 2796, 2756, 2814, 2734, 2838, 2832, 2666, 2800, 2670, 2778],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:38:11",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 880,
+          "snapshots": 163,
+          "sample_span_ms": 9938,
+          "expected_turns": 2.65,
+          "field_turns": 18.549988,
+          "rotor_turns": 2.649963,
+          "error_pct": 0.001382,
+          "peak_error_deg": 11.293945,
+          "cruise": {
+            "samples": 143,
+            "max_gap_ms": 74,
+            "rpm": 17.1426,
+            "interval_sd_rpm": 1.181,
+            "min_interval_rpm": 11.616,
+            "max_interval_rpm": 21.083,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:38:23",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 10000,
+          "origin": 11545,
+          "snapshots": 159,
+          "sample_span_ms": 9949,
+          "expected_turns": -2.65,
+          "field_turns": -18.550003,
+          "rotor_turns": -2.649719,
+          "error_pct": 0.010595,
+          "peak_error_deg": 6.767578,
+          "cruise": {
+            "samples": 140,
+            "max_gap_ms": 81,
+            "rpm": -17.1431,
+            "interval_sd_rpm": 1.212,
+            "min_interval_rpm": -20.078,
+            "max_interval_rpm": -14.155,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "k_89",
+      "version": "k",
+      "log_sha256": "a7fee86eb080f49ff28003b23b0157b850056f8b43aca2d7e311d919c35c0391",
+      "highz": true,
+      "bus_mv": 11835,
+      "frames": 285058,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 15,
+      "slots": [2808, 2832, 2816, 2756, 2722, 2832, 2724, 2762, 2816, 2808, 2824, 2756, 2814, 2808, 2838, 2846, 2666, 2808, 2670, 2778],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:38:53",
+          "ehz": -2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 896,
+          "snapshots": 79,
+          "sample_span_ms": 4952,
+          "expected_turns": -1.221429,
+          "field_turns": -8.550003,
+          "rotor_turns": -1.218994,
+          "error_pct": 0.19931,
+          "peak_error_deg": 8.613281,
+          "cruise": {
+            "samples": 60,
+            "max_gap_ms": 74,
+            "rpm": -17.1577,
+            "interval_sd_rpm": 1.129,
+            "min_interval_rpm": -20.173,
+            "max_interval_rpm": -14.769,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:39:00",
+          "ehz": 2.0,
+          "ma": 125,
+          "ms": 5000,
+          "origin": 13706,
+          "snapshots": 75,
+          "sample_span_ms": 4916,
+          "expected_turns": 1.221429,
+          "field_turns": 8.549988,
+          "rotor_turns": 1.220886,
+          "error_pct": 0.044402,
+          "peak_error_deg": 5.108643,
+          "cruise": {
+            "samples": 56,
+            "max_gap_ms": 81,
+            "rpm": 17.1357,
+            "interval_sd_rpm": 0.729,
+            "min_interval_rpm": 15.009,
+            "max_interval_rpm": 19.642,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "k_120",
+      "version": "k",
+      "log_sha256": "1754186fdefc69c6fc93def90fa04409de368ee03eb020bdff90693dea0662e3",
+      "highz": true,
+      "bus_mv": 11862,
+      "frames": 206405,
+      "peak_cycles": 2838,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 5,
+      "slots": [2772, 2756, 2816, 2756, 2780, 2756, 2724, 2762, 2814, 2756, 2824, 2756, 2814, 2752, 2838, 2832, 2666, 2756, 2640, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:39:26",
+          "ehz": -2.0,
+          "ma": 120,
+          "ms": 3000,
+          "origin": 886,
+          "snapshots": 47,
+          "sample_span_ms": 2941,
+          "expected_turns": -0.65,
+          "field_turns": -4.550003,
+          "rotor_turns": -0.649475,
+          "error_pct": 0.080754,
+          "peak_error_deg": 19.006348,
+          "cruise": {
+            "samples": 28,
+            "max_gap_ms": 74,
+            "rpm": -17.1444,
+            "interval_sd_rpm": 1.173,
+            "min_interval_rpm": -19.592,
+            "max_interval_rpm": -14.914,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:39:31",
+          "ehz": 2.0,
+          "ma": 120,
+          "ms": 3000,
+          "origin": 6735,
+          "snapshots": 47,
+          "sample_span_ms": 2979,
+          "expected_turns": 0.65,
+          "field_turns": 4.549988,
+          "rotor_turns": 0.647766,
+          "error_pct": 0.343675,
+          "peak_error_deg": 5.657959,
+          "cruise": {
+            "samples": 28,
+            "max_gap_ms": 75,
+            "rpm": 17.0894,
+            "interval_sd_rpm": 0.969,
+            "min_interval_rpm": 15.789,
+            "max_interval_rpm": 18.654,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    },
+    {
+      "id": "k_120p",
+      "version": "k",
+      "log_sha256": "70769f5127c4e475e8ab580fd6e89b81c33a07df41c71a96e57effa3e8d971bf",
+      "highz": true,
+      "bus_mv": 11849,
+      "frames": 206607,
+      "peak_cycles": 2844,
+      "stack_free_bytes": 560,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "neutral_events": 12,
+      "slots": [2802, 2756, 2844, 2756, 2750, 2756, 2724, 2762, 2770, 2756, 2794, 2756, 2814, 2756, 2838, 2816, 2666, 2756, 2694, 2756],
+      "start_span": 0,
+      "segments": [
+        {
+          "start_time": "16:39:55",
+          "ehz": 2.0,
+          "ma": 120,
+          "ms": 3000,
+          "origin": 883,
+          "snapshots": 46,
+          "sample_span_ms": 2934,
+          "expected_turns": 0.65,
+          "field_turns": 4.549988,
+          "rotor_turns": 0.64978,
+          "error_pct": 0.033804,
+          "peak_error_deg": 5.888672,
+          "cruise": {
+            "samples": 28,
+            "max_gap_ms": 72,
+            "rpm": 17.1528,
+            "interval_sd_rpm": 0.89,
+            "min_interval_rpm": 14.962,
+            "max_interval_rpm": 18.611,
+            "nonprogress_intervals": 0
+          }
+        },
+        {
+          "start_time": "16:40:00",
+          "ehz": -2.0,
+          "ma": 120,
+          "ms": 3000,
+          "origin": 11544,
+          "snapshots": 48,
+          "sample_span_ms": 2975,
+          "expected_turns": -0.65,
+          "field_turns": -4.550003,
+          "rotor_turns": -0.649536,
+          "error_pct": 0.071364,
+          "peak_error_deg": 7.168579,
+          "cruise": {
+            "samples": 29,
+            "max_gap_ms": 71,
+            "rpm": -17.1433,
+            "interval_sd_rpm": 1.478,
+            "min_interval_rpm": -19.775,
+            "max_interval_rpm": -14.133,
+            "nonprogress_intervals": 0
+          }
+        }
+      ],
+      "result": "pair_pass"
+    }
+  ],
+  "original_start": {
+    "bus_mv": 11889,
+    "image_sha256": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61",
+    "highz": true,
+    "control_frames": 0
+  },
+  "flash_original": {
+    "bus_mv": 11839,
+    "image_sha256": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61",
+    "highz": true,
+    "control_frames": 0
+  },
+  "snapshot_csv_sha256": "de0edb14139b11cc5b4b1cbe0e3b75ca1c06ae4751a9cc58805eda30225326cd"
+}
