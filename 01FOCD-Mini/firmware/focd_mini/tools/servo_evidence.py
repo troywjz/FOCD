@@ -20,6 +20,19 @@ def read_evidence(transport, listing=Path("symbols.txt")):
     peak = struct.unpack("<20I", transport._read(slots, 80))
     zero = struct.unpack("<8I", transport._read(symbols["motion_zero_report"], 32))
     trip = struct.unpack("<4I", transport._read(symbols["servo_zero_trip"], 16))
+    detail = None
+    if "servo_neutral_detail" in symbols and trip[3]:
+        values = struct.unpack("<9i", transport._read(symbols["servo_neutral_detail"], 36))
+        names = ("conversion", "phase_u", "phase_v", "phase_w", "residual", "converted_bus", "reported_bus")
+        detail = dict(
+            causes=[n for i, n in enumerate(names) if values[0] & (1 << i)],
+            adc_status=values[1],
+            phase_ma=values[2:5],
+            residual_ma=values[5],
+            raw_bus=values[6],
+            converted_mv=values[7],
+            reported_mv=values[8],
+        )
     # Read only the painted prefix. No stack contents are persisted.
     untouched = 0
     for address in range(base, end, 64):
@@ -30,6 +43,7 @@ def read_evidence(transport, listing=Path("symbols.txt")):
                     slot_cycles=peak,
                     zero=zero,
                     zero_trip=trip,
+                    neutral_trip=detail,
                     reserve=end - base,
                     untouched=untouched,
                     observed_used=end - base - untouched,

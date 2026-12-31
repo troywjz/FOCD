@@ -13,6 +13,80 @@ from analyze_velocity import metrics
 
 
 class ResourceTests(unittest.TestCase):
+    def test_electrical_turns_and_slip(self):
+        from electrical_travel import FieldTravel
+
+        profile = dict(pole_pairs=7, encoder_direction=1, electrical_zero=398)
+        anchor = dict(raw_angle=16200, phase=((16200 - 398) * 28) % 65536)
+        for sign in (-1, 1):
+            tracker = FieldTravel(profile, anchor, 2 * sign, 3000, 3)
+            for i in range(47):
+                turns = sign * min(i / 10, 4.55)
+                pos = 16200 + round(turns * 16384 / 7)
+                tracker.update(
+                    dict(
+                        elapsed_ms=50 * i,
+                        position=pos,
+                        raw_angle=pos % 16384,
+                        crc_ok=True,
+                        mg=0,
+                        phase16=(anchor["phase"] + round(turns * 65536)) % 65536,
+                    )
+                )
+            self.assertAlmostEqual(tracker.finish()["rotor_turns"], sign * 0.65, places=4)
+            held = FieldTravel(profile, anchor, 2 * sign, 3000, 3)
+            with self.assertRaisesRegex(ValueError, "tracking error"):
+                for i in range(11):
+                    held.update(
+                        dict(
+                            elapsed_ms=50 * i,
+                            position=16200,
+                            raw_angle=16200,
+                            crc_ok=True,
+                            mg=0,
+                            phase16=(anchor["phase"] + round(sign * i * 65536 / 10)) % 65536,
+                        )
+                    )
+            partial = FieldTravel(profile, anchor, 2 * sign, 3000, 3)
+            with self.assertRaisesRegex(ValueError, "travel"):
+                partial.finish()
+            sample = dict(
+                elapsed_ms=1, position=16200, raw_angle=16200, crc_ok=True, mg=0, phase16=anchor["phase"]
+            )
+            for changes in (dict(mg=2), dict(crc_ok=False), dict(raw_angle=0)):
+                with self.assertRaisesRegex(ValueError, "encoder"):
+                    partial.update(dict(sample, **changes))
+            partial.update(sample)
+            with self.assertRaisesRegex(ValueError, "interval"):
+                partial.update(dict(sample, elapsed_ms=202))
+
+    def test_unloaded_current_limits(self):
+        from test_motion_profile import good_profile
+        from servo_trial import check_command
+
+        profile = good_profile()
+        for sign in (-1, 1):
+            check_command(profile, "current", sign * 20, 20)
+            for ma, ms in [(40, 300), (21, 20), (20, 21), (20, 9)]:
+                with self.assertRaises(ValueError):
+                    check_command(profile, "current", sign * ma, ms)
+        profile["outer"]["max_current"] = 15
+        with self.assertRaises(ValueError):
+            check_command(profile, "current", 16, 20)
+
+    def test_board_pulse_duration(self):
+        from servo_trial import current_pulse
+
+        history = [[16380 + i, 1000, 20, 18] for i in range(20)]
+        pulse = current_pulse(history, 20, 20)
+        self.assertEqual(pulse["peak_travel_counts"], 19)
+        self.assertEqual(pulse["peak_tracking_error_ma"], 2)
+        history = [[(32760 + i + 32768) % 65536 - 32768, 1000, 20, 18] for i in range(20)]
+        self.assertEqual(current_pulse(history, 20, 20)["peak_travel_counts"], 19)
+        for count in (0, 19, 21, 34):
+            with self.assertRaises(ValueError):
+                current_pulse(history[:count], count, 20)
+
     def test_full_turn_map(self):
         # Measured Q-current fit, with DC and direction-dependent friction removed.
         harmonics = [
@@ -92,6 +166,8 @@ class ResourceTests(unittest.TestCase):
             ("motion_pwm_callback_fault", [1]),
             ("DONE", dict(log["DONE"], trial_ms=50)),
             ("STOP_FILE_SEEN", {}),
+            ("STOP_REQUESTED", True),
+            ("TRIAL_REJECTED", "lost synchronism"),
             ("DONE", dict(log["DONE"], runtime_fault=12)),
             ("SAMPLE", {"index": 1, "crc_ok": True}),
         ):

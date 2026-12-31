@@ -5,6 +5,34 @@
 
 int main(void)
 {
+  /* Different rejection paths must keep the first failure and leave Hi-Z. */
+  const unsigned masks[]={1,2,4,8,16,32,64};
+  for(unsigned j=0;j<sizeof masks/sizeof masks[0];j++){
+    fixture();enter_neutral();
+    for(unsigned i=0;i<(j%2?126U:337U);i++)frame(50U);
+    if(j==0)calibration_raw[1]=4095U;
+    if(j>=1 && j<=3)calibration_raw[j-1]=2400U;
+    if(j==4)calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2068U;
+    if(j==5)motion_board_report.vbat_raw=400U;
+    if(j==6)motion_board_report.vbat_mv=6500U;
+    frame(50U);
+    assert(isolated() && motion_board_report.fault==17U && !runtime_ready);
+    assert((servo_neutral_detail[0] & masks[j]) && servo_zero_trip[3]==(j%2?127U:338U));
+    if(j==0)assert(servo_neutral_detail[1]==MINI_ADC_CLIPPED);
+    if(j==4)assert(servo_neutral_detail[0]==16 && servo_neutral_detail[5]>30);
+    MotionBoard_Poll(&watchdog,ticks);
+    assert(isolated() && motion_board_first_fault.code==17U);
+  }
+  /* Replay the captured frame 147 residual against its own Hi-Z zeros. */
+  fixture();enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+  for(unsigned i=0;i<146U;i++)frame(50U);
+  const MiniAdcConfig captured={3259,1200,{2072,2071,2075},1};
+  assert(MiniAdc_Prepare(&captured,&neutral_adc)==MINI_ADC_OK);
+  calibration_raw[0]=2060;calibration_raw[1]=2050;calibration_raw[2]=2059;
+  frame(50U);
+  assert(isolated() && motion_board_report.fault==17U && !runtime_ready);
+  assert(servo_zero_trip[3]==147U && servo_neutral_detail[0]==16 &&
+         servo_neutral_detail[5]==-33);
   test_supply_latch_and_no_battery();
   test_neutral_calibration_faults();
   test_operating_zero_is_candidate_only();

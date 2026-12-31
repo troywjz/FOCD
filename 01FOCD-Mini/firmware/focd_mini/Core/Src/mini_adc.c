@@ -106,7 +106,7 @@ MiniAdcResult MiniAdc_Prepare(const MiniAdcConfig *config,MiniAdcPrepared *prepa
   return MINI_ADC_OK;
 }
 
-#if defined(FOCD_MOTION_CONTROL_DIVIDER) && FOCD_MOTION_CONTROL_DIVIDER == 2
+#if defined(FOCD_MOTION_CONTROL_DIVIDER) && FOCD_MOTION_CONTROL_DIVIDER == 2 && !defined(FOCD_MOTION_SERVO)
 /* Interleaved current control admits ADC guards every 50 us. Avoid Flash
  * wait states on this shared acquisition path without changing its math. */
 #if defined(FOCD_MOTION_RAM) && (defined(__arm__) || defined(__thumb__))

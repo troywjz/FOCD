@@ -1,0 +1,1006 @@
+{
+  "date": "2026-12-31",
+  "scope": "3S unloaded trials, software reset, no cold power cycles. Experimental only.",
+  "images_sha256": {
+    "a": "cc4d0db495c3bea15f3102b7306ca41791d298c1c2f4cad5ad4926f4fc07a16d",
+    "b": "1b0c9be1b0578411c4d3c95cb3bce459e9cf45e5c2a6a57fb41605f5328d1f22",
+    "c": "e426b2260b8c90a58f785144018ccbf3ec68241af4a11b96fff620d59311dbca"
+  },
+  "thresholds": {
+    "phase_ma": 150,
+    "residual_ma": 30,
+    "frame_cycles": 2880,
+    "current_pulse_speed_cps": 3000,
+    "current_pulse_travel_counts": 32
+  },
+  "calibration": {
+    "a": {
+      "trials": 2,
+      "failures": 0,
+      "runs": [
+        {
+          "trial": "a_elec",
+          "end_mv": 12104,
+          "hiz": [
+            2072,
+            2071,
+            2074
+          ],
+          "neutral": [
+            2073,
+            2067,
+            2062
+          ],
+          "fault": 0,
+          "highz": true
+        },
+        {
+          "trial": "a_zero_1",
+          "end_mv": 12130,
+          "hiz": [
+            2072,
+            2071,
+            2075
+          ],
+          "neutral": [
+            2073,
+            2067,
+            2062
+          ],
+          "fault": 0,
+          "highz": true,
+          "log_sha256": "3662610c39219e52985abe7e274196b8ab9318a63423b5873a6add3a7a7b6d47"
+        }
+      ],
+      "failure_pct": 0.0
+    },
+    "b": {
+      "trials": 8,
+      "failures": 1,
+      "runs": [
+        {
+          "trial": "b_elec",
+          "end_mv": 12151,
+          "hiz": [
+            2072,
+            2071,
+            2075
+          ],
+          "neutral": [
+            2073,
+            2067,
+            2062
+          ],
+          "fault": 0,
+          "highz": true
+        },
+        {
+          "trial": "b_elec125",
+          "end_mv": 12148,
+          "hiz": [
+            2072,
+            2071,
+            2074
+          ],
+          "neutral": [
+            2074,
+            2066,
+            2062
+          ],
+          "fault": 0,
+          "highz": true
+        },
+        {
+          "trial": "b_guard",
+          "end_mv": 12086,
+          "hiz": [
+            2072,
+            2071,
+            2074
+          ],
+          "neutral": [
+            2074,
+            2066,
+            2062
+          ],
+          "fault": 0,
+          "highz": true
+        },
+        {
+          "trial": "b_guard120",
+          "end_mv": 12177,
+          "hiz": [
+            2072,
+            2071,
+            2075
+          ],
+          "neutral": null,
+          "fault": 17,
+          "highz": true,
+          "trigger": {
+            "causes": [
+              "residual"
+            ],
+            "adc_status": 0,
+            "phase_ma": [
+              -8,
+              -14,
+              -11
+            ],
+            "residual_ma": -33,
+            "raw_bus": 1177,
+            "converted_mv": 12177,
+            "reported_mv": 12177
+          },
+          "uvw_raw": [
+            2060,
+            2050,
+            2059
+          ],
+          "frame": 147,
+          "log_sha256": "b6d2883d45a2333ded5faebf0b4426f02cf5676585567c296422175f3ef5bddd"
+        },
+        {
+          "trial": "b_rev125",
+          "end_mv": 12114,
+          "hiz": [
+            2072,
+            2072,
+            2074
+          ],
+          "neutral": [
+            2073,
+            2066,
+            2061
+          ],
+          "fault": 0,
+          "highz": true
+        },
+        {
+          "trial": "b_zero1",
+          "end_mv": 12145,
+          "hiz": [
+            2072,
+            2071,
+            2074
+          ],
+          "neutral": [
+            2074,
+            2066,
+            2062
+          ],
+          "fault": 0,
+          "highz": true,
+          "log_sha256": "d7d090820e7d0f77f36da437dd4cf023431a85a4464ca1a8e8af8064b284a77c"
+        },
+        {
+          "trial": "b_zero2",
+          "end_mv": 12114,
+          "hiz": [
+            2072,
+            2070,
+            2075
+          ],
+          "neutral": [
+            2074,
+            2067,
+            2061
+          ],
+          "fault": 0,
+          "highz": true,
+          "log_sha256": "420b343e28046c156f76d42427788d5a381bff37f2713e59f7dae0af2bf50144"
+        },
+        {
+          "trial": "b_zero3",
+          "end_mv": 12145,
+          "hiz": [
+            2072,
+            2071,
+            2074
+          ],
+          "neutral": [
+            2075,
+            2066,
+            2061
+          ],
+          "fault": 0,
+          "highz": true,
+          "log_sha256": "8cbf1c1e2f364187159bce1f133fd491f28663ae435ea0a0836efa5fc0fa0454"
+        }
+      ],
+      "failure_pct": 12.5
+    },
+    "c": {
+      "trials": 7,
+      "failures": 0,
+      "runs": [
+        {
+          "trial": "c_120",
+          "end_mv": 12083,
+          "hiz": [
+            2072,
+            2071,
+            2075
+          ],
+          "neutral": [
+            2074,
+            2065,
+            2060
+          ],
+          "fault": 0,
+          "highz": true
+        },
+        {
+          "trial": "c_pair",
+          "end_mv": 12083,
+          "hiz": [
+            2073,
+            2071,
+            2074
+          ],
+          "neutral": [
+            2073,
+            2065,
+            2061
+          ],
+          "fault": 0,
+          "highz": true
+        },
+        {
+          "trial": "c_zero1",
+          "end_mv": 12177,
+          "hiz": [
+            2072,
+            2071,
+            2075
+          ],
+          "neutral": [
+            2074,
+            2064,
+            2061
+          ],
+          "fault": 0,
+          "highz": true,
+          "log_sha256": "e9833797acd5b59e8c8a6802435a09d9af2128dfd990026b53557472955ad2c8"
+        },
+        {
+          "trial": "c_zero2",
+          "end_mv": 12125,
+          "hiz": [
+            2072,
+            2071,
+            2074
+          ],
+          "neutral": [
+            2074,
+            2065,
+            2061
+          ],
+          "fault": 0,
+          "highz": true,
+          "log_sha256": "1e76b1eef2e68bd81009aaaaf1481920f7d5fbe32e5909cb7c458fa9159e1dd1"
+        },
+        {
+          "trial": "c_zero3",
+          "end_mv": 12145,
+          "hiz": [
+            2072,
+            2071,
+            2074
+          ],
+          "neutral": [
+            2074,
+            2065,
+            2061
+          ],
+          "fault": 0,
+          "highz": true,
+          "log_sha256": "cb2b5a1a72fd1b44e753738224881fc83f88d05b7748426262e80755a772ca55"
+        },
+        {
+          "trial": "c_zero4",
+          "end_mv": 12097,
+          "hiz": [
+            2072,
+            2071,
+            2075
+          ],
+          "neutral": [
+            2073,
+            2065,
+            2060
+          ],
+          "fault": 0,
+          "highz": true,
+          "log_sha256": "191ad6fb5160e2eb511dbdbe7daa1f0fcedeae52a4e1f199274203e3de645d0d"
+        },
+        {
+          "trial": "c_zero5",
+          "end_mv": 12145,
+          "hiz": [
+            2073,
+            2071,
+            2074
+          ],
+          "neutral": [
+            2073,
+            2065,
+            2061
+          ],
+          "fault": 0,
+          "highz": true,
+          "log_sha256": "cd9d75fb2232dfa518872f60454538d5ad20e56454857d6a24df85b340b91227"
+        }
+      ],
+      "failure_pct": 0.0
+    }
+  },
+  "current": [
+    {
+      "trial": "a_current_p",
+      "log_sha256": "d1d099a1740352617f76fc77892776d9ce517658e74b6d7a68c4c0f310a72217",
+      "end_mv": 12125,
+      "highz": true,
+      "board_fault": 13,
+      "motion_fault": 6,
+      "runtime_fault": 5,
+      "peak_cycles": 2664,
+      "stack_free": 396,
+      "request_ma": 20,
+      "request_ms": 200,
+      "origin": 14325,
+      "last_10ms_mean_iq_ma": 20.1,
+      "trip_speed": 8353,
+      "installation_limit_cps": 8000
+    },
+    {
+      "trial": "b_n10",
+      "log_sha256": "dd810f7a2e07011de83f3f2a5ad5188aaa5b44c36c3fd51b646b35ecf1097724",
+      "end_mv": 12128,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2618,
+      "stack_free": 396,
+      "request_ma": -10,
+      "request_ms": 20,
+      "origin": 886,
+      "last_10ms_mean_iq_ma": -10.2,
+      "frames_ms": 20,
+      "peak_travel_counts": 6,
+      "peak_speed_cps": 1187,
+      "peak_tracking_error_ma": 12,
+      "mean_iq_ma": -7.9
+    },
+    {
+      "trial": "b_n20",
+      "log_sha256": "c5bf618ebabdc99d73461462e2eca4b9fd1433c704d00a099d9f34515afe81c8",
+      "end_mv": 12117,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2618,
+      "stack_free": 396,
+      "request_ma": -20,
+      "request_ms": 20,
+      "origin": 888,
+      "last_10ms_mean_iq_ma": -20.5,
+      "frames_ms": 20,
+      "peak_travel_counts": 13,
+      "peak_speed_cps": 1843,
+      "peak_tracking_error_ma": 14,
+      "mean_iq_ma": -17.35
+    },
+    {
+      "trial": "b_p10",
+      "log_sha256": "e13ed0988a69fcc4168e284e5483b3eadf07f91ccbb2611c960dde11b6f4d110",
+      "end_mv": 12176,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2618,
+      "stack_free": 396,
+      "request_ma": 10,
+      "request_ms": 20,
+      "origin": 886,
+      "last_10ms_mean_iq_ma": 9.5,
+      "frames_ms": 20,
+      "peak_travel_counts": 6,
+      "peak_speed_cps": 1281,
+      "peak_tracking_error_ma": 7,
+      "mean_iq_ma": 7.8
+    },
+    {
+      "trial": "b_p20",
+      "log_sha256": "96b0a2602c89defb61f5bcc3175fe2a77fcef60bce680ab134a2f11e584f070a",
+      "end_mv": 12117,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2618,
+      "stack_free": 396,
+      "request_ma": 20,
+      "request_ms": 20,
+      "origin": 886,
+      "last_10ms_mean_iq_ma": 18.6,
+      "frames_ms": 20,
+      "peak_travel_counts": 13,
+      "peak_speed_cps": 1625,
+      "peak_tracking_error_ma": 17,
+      "mean_iq_ma": 16.85
+    },
+    {
+      "trial": "c_n20",
+      "log_sha256": "340052ef1184e911122376ec0de6c78afdff91f4c5828ea9fb72df98fd3378aa",
+      "end_mv": 12166,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2618,
+      "stack_free": 396,
+      "request_ma": -20,
+      "request_ms": 20,
+      "origin": 3027,
+      "last_10ms_mean_iq_ma": -22.0,
+      "frames_ms": 20,
+      "peak_travel_counts": 21,
+      "peak_speed_cps": 2562,
+      "peak_tracking_error_ma": 16,
+      "mean_iq_ma": -17.85
+    },
+    {
+      "trial": "c_p20",
+      "log_sha256": "8b30ee1c82154c85dff50d87411c01c5b3e010a186f613067cfc1ff879b38281",
+      "end_mv": 12114,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2618,
+      "stack_free": 396,
+      "request_ma": 20,
+      "request_ms": 20,
+      "origin": 3026,
+      "last_10ms_mean_iq_ma": 18.8,
+      "frames_ms": 20,
+      "peak_travel_counts": 19,
+      "peak_speed_cps": 1982,
+      "peak_tracking_error_ma": 14,
+      "mean_iq_ma": 16.9
+    }
+  ],
+  "electrical": [
+    {
+      "trial": "a_elec",
+      "log_sha256": "eb01f6f68c2a6ba24beac61155b419a25eaf6b35fa03d9977b49fd27042b5a3f",
+      "end_mv": 12104,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2912,
+      "stack_free": 560,
+      "current_ma": 120,
+      "duration_ms": 3000,
+      "slots": [
+        2832,
+        2912,
+        2902,
+        2902,
+        2840,
+        2898,
+        2784,
+        2902,
+        2746,
+        2896,
+        2728,
+        2902,
+        2716,
+        2888,
+        2700,
+        2890,
+        2726,
+        2890,
+        2700,
+        2890
+      ],
+      "segments": [
+        {
+          "ehz": 2.0,
+          "origin": 14496,
+          "samples": 50,
+          "last_travel_counts": 10752,
+          "expected_turns": 0.65,
+          "field_turns": 4.54999,
+          "rotor_turns": 0.65625,
+          "error_pct": 0.96154,
+          "peak_error_deg": 84.79248
+        },
+        {
+          "ehz": -2.0,
+          "origin": 9033,
+          "samples": 51,
+          "last_travel_counts": -8177,
+          "rejected": "electrical tracking error exceeds 90 degrees",
+          "first_violation_deg": 96.372
+        }
+      ],
+      "online_check": false,
+      "timing_rejected": "measured peak 2912 cycles outside target 1..2880"
+    },
+    {
+      "trial": "b_elec",
+      "log_sha256": "a46ac6f55693c997f909e30504d5113766133b59fd5d6243abb46660db729de8",
+      "end_mv": 12151,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2846,
+      "stack_free": 560,
+      "current_ma": 120,
+      "duration_ms": 3000,
+      "slots": [
+        2792,
+        2840,
+        2806,
+        2840,
+        2716,
+        2840,
+        2714,
+        2846,
+        2736,
+        2840,
+        2632,
+        2840,
+        2662,
+        2840,
+        2632,
+        2840,
+        2658,
+        2840,
+        2632,
+        2840
+      ],
+      "segments": [
+        {
+          "ehz": 2.0,
+          "origin": 888,
+          "samples": 42,
+          "last_travel_counts": 9508,
+          "rejected": "electrical tracking error exceeds 90 degrees",
+          "first_violation_deg": 93.087
+        },
+        {
+          "ehz": -2.0,
+          "origin": 10392,
+          "samples": 42,
+          "last_travel_counts": -9507,
+          "rejected": "electrical tracking error exceeds 90 degrees",
+          "first_violation_deg": 99.789
+        }
+      ],
+      "online_check": false,
+      "status": "measured",
+      "frames": 206784,
+      "observed_stack_bytes": 976,
+      "stack_free_bytes": 560
+    },
+    {
+      "trial": "b_elec125",
+      "log_sha256": "590d211e34d4a8755ca35af3f291174ca31345b3a60546f78d43ba67ca2d5c7e",
+      "end_mv": 12148,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2846,
+      "stack_free": 560,
+      "current_ma": 125,
+      "duration_ms": 3000,
+      "slots": [
+        2770,
+        2840,
+        2806,
+        2840,
+        2716,
+        2840,
+        2714,
+        2846,
+        2682,
+        2824,
+        2632,
+        2840,
+        2662,
+        2840,
+        2632,
+        2840,
+        2658,
+        2840,
+        2632,
+        2840
+      ],
+      "segments": [
+        {
+          "ehz": 2.0,
+          "origin": 887,
+          "samples": 41,
+          "last_travel_counts": 10504,
+          "expected_turns": 0.65,
+          "field_turns": 4.54999,
+          "rotor_turns": 0.64111,
+          "error_pct": 1.36719,
+          "peak_error_deg": 82.47986
+        },
+        {
+          "ehz": -2.0,
+          "origin": 11374,
+          "samples": 42,
+          "last_travel_counts": -10489,
+          "expected_turns": -0.65,
+          "field_turns": -4.55,
+          "rotor_turns": -0.6402,
+          "error_pct": 1.50804,
+          "peak_error_deg": 75.03113
+        }
+      ],
+      "online_check": false,
+      "status": "measured",
+      "frames": 206756,
+      "observed_stack_bytes": 976,
+      "stack_free_bytes": 560
+    },
+    {
+      "trial": "b_guard",
+      "log_sha256": "2aeb04f426a2b50d3f3fa85e221e416105ad26c09cdbe5ca9946a7786d4b3500",
+      "end_mv": 12086,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2864,
+      "stack_free": 560,
+      "current_ma": 125,
+      "duration_ms": 3000,
+      "slots": [
+        2768,
+        2840,
+        2806,
+        2844,
+        2714,
+        2864,
+        2714,
+        2846,
+        2682,
+        2850,
+        2632,
+        2844,
+        2662,
+        2840,
+        2640,
+        2840,
+        2658,
+        2844,
+        2632,
+        2844
+      ],
+      "segments": [
+        {
+          "ehz": 2.0,
+          "origin": 3246,
+          "samples": 42,
+          "last_travel_counts": 10442,
+          "expected_turns": 0.65,
+          "field_turns": 4.54999,
+          "rotor_turns": 0.63733,
+          "error_pct": 1.94937,
+          "peak_error_deg": 78.8269
+        },
+        {
+          "ehz": -2.0,
+          "origin": 13683,
+          "samples": 42,
+          "last_travel_counts": -10604,
+          "expected_turns": -0.65,
+          "field_turns": -4.55,
+          "rotor_turns": -0.64722,
+          "error_pct": 0.42819,
+          "peak_error_deg": 89.60999
+        }
+      ],
+      "online_check": true,
+      "status": "measured",
+      "frames": 207744,
+      "observed_stack_bytes": 976,
+      "stack_free_bytes": 560
+    },
+    {
+      "trial": "b_rev125",
+      "log_sha256": "b7155179a2ae0915dd3326a56b272fd65df716b3f7b1b383241c64955310bf09",
+      "end_mv": 12114,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2848,
+      "stack_free": 560,
+      "current_ma": 125,
+      "duration_ms": 3000,
+      "slots": [
+        2796,
+        2844,
+        2806,
+        2840,
+        2768,
+        2840,
+        2714,
+        2844,
+        2682,
+        2838,
+        2632,
+        2838,
+        2662,
+        2840,
+        2632,
+        2848,
+        2658,
+        2838,
+        2640,
+        2840
+      ],
+      "segments": [
+        {
+          "ehz": -2.0,
+          "origin": 890,
+          "samples": 41,
+          "last_travel_counts": -8242,
+          "rejected": "electrical tracking error exceeds 90 degrees",
+          "first_violation_deg": 96.855
+        },
+        {
+          "ehz": 2.0,
+          "origin": 9043,
+          "samples": 42,
+          "last_travel_counts": 10583,
+          "expected_turns": 0.65,
+          "field_turns": 4.54999,
+          "rotor_turns": 0.64594,
+          "error_pct": 0.62538,
+          "peak_error_deg": 77.43713
+        }
+      ],
+      "online_check": false,
+      "status": "measured",
+      "frames": 206480,
+      "observed_stack_bytes": 976,
+      "stack_free_bytes": 560
+    },
+    {
+      "trial": "c_120",
+      "log_sha256": "86488c4d40f65e82e64c1c50b49f10079e3fae5c7a9fd2362beb9f6b050ae6ea",
+      "end_mv": 12083,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2848,
+      "stack_free": 560,
+      "current_ma": 120,
+      "duration_ms": 3000,
+      "slots": [
+        2768,
+        2848,
+        2806,
+        2848,
+        2718,
+        2848,
+        2714,
+        2848,
+        2682,
+        2848,
+        2632,
+        2848,
+        2662,
+        2840,
+        2632,
+        2840,
+        2658,
+        2840,
+        2632,
+        2830
+      ],
+      "segments": [
+        {
+          "ehz": 2.0,
+          "origin": 3192,
+          "samples": 22,
+          "last_travel_counts": 3537,
+          "rejected": "electrical tracking error exceeds 90 degrees",
+          "first_violation_deg": 105.128
+        }
+      ],
+      "online_check": true,
+      "timing_rejected": "aborted motion, use a complete run for timing"
+    },
+    {
+      "trial": "c_pair",
+      "log_sha256": "2462e6a6ea99ac43ae83ededac87685853bbb4c9a4d25b85508db49aaf1817af",
+      "end_mv": 12083,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2846,
+      "stack_free": 560,
+      "current_ma": 125,
+      "duration_ms": 3000,
+      "slots": [
+        2792,
+        2840,
+        2806,
+        2840,
+        2716,
+        2840,
+        2714,
+        2846,
+        2682,
+        2840,
+        2632,
+        2840,
+        2662,
+        2840,
+        2632,
+        2840,
+        2658,
+        2840,
+        2632,
+        2840
+      ],
+      "segments": [
+        {
+          "ehz": 2.0,
+          "origin": 3025,
+          "samples": 42,
+          "last_travel_counts": 10796,
+          "expected_turns": 0.65,
+          "field_turns": 4.54999,
+          "rotor_turns": 0.65894,
+          "error_pct": 1.3747,
+          "peak_error_deg": 89.81873
+        },
+        {
+          "ehz": -2.0,
+          "origin": 13820,
+          "samples": 42,
+          "last_travel_counts": -10626,
+          "expected_turns": -0.65,
+          "field_turns": -4.55,
+          "rotor_turns": -0.64856,
+          "error_pct": 0.2216,
+          "peak_error_deg": 78.48633
+        }
+      ],
+      "online_check": true,
+      "status": "measured",
+      "frames": 207608,
+      "observed_stack_bytes": 976,
+      "stack_free_bytes": 560
+    }
+  ],
+  "velocity": [
+    {
+      "trial": "b_full_n",
+      "log_sha256": "3b3d819e276235b4722d88ddf03eff0652d52fbe8f4fb679014429b9152c95ee",
+      "end_mv": 12138,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2812,
+      "stack_free": 396,
+      "image": "1b0c9be1b0578411c4d3c95cb3bce459e9cf45e5c2a6a57fb41605f5328d1f22",
+      "target_rpm": -5.4932,
+      "measured_rpm": -5.377,
+      "error_pct": 2.11,
+      "max_error_pct": 5.0,
+      "interval_std_rpm": 0.918,
+      "min_rpm": -8.881,
+      "max_rpm": -2.979,
+      "steady_samples": 172,
+      "stationary_ms": 0,
+      "mean_iq_error_ma": 4.26,
+      "travel_counts": -20605,
+      "turns": -1.25763,
+      "sample_count": 177,
+      "minimum_directed_step": 61,
+      "max_gap_ms": 95,
+      "failures": [],
+      "status": "measured",
+      "frames": 287194,
+      "segments": 1,
+      "observed_stack_bytes": 1140,
+      "stack_free_bytes": 396
+    },
+    {
+      "trial": "b_full_p",
+      "log_sha256": "c5ce00d8213a0eddbe0fad01c71fedbe480d54e1a64af9d62695ba46971cd32e",
+      "end_mv": 12135,
+      "highz": true,
+      "board_fault": 0,
+      "motion_fault": 0,
+      "runtime_fault": 0,
+      "peak_cycles": 2750,
+      "stack_free": 396,
+      "image": "1b0c9be1b0578411c4d3c95cb3bce459e9cf45e5c2a6a57fb41605f5328d1f22",
+      "target_rpm": 5.4932,
+      "measured_rpm": 5.3246,
+      "error_pct": 3.07,
+      "max_error_pct": 5.0,
+      "interval_std_rpm": 0.95,
+      "min_rpm": 2.546,
+      "max_rpm": 8.466,
+      "steady_samples": 171,
+      "stationary_ms": 0,
+      "mean_iq_error_ma": 4.19,
+      "travel_counts": 20400,
+      "turns": 1.24512,
+      "sample_count": 177,
+      "minimum_directed_step": 51,
+      "max_gap_ms": 90,
+      "failures": [],
+      "status": "measured",
+      "frames": 287005,
+      "segments": 1,
+      "observed_stack_bytes": 1140,
+      "stack_free_bytes": 396
+    },
+    {
+      "trial": "c_full_p",
+      "log_sha256": "eab3af6f81a77014f87dbca2d8f782ed5cf7c1abb0879d579d38b4d84be77f8a",
+      "end_mv": 11835,
+      "highz": true,
+      "board_fault": 13,
+      "motion_fault": 7,
+      "runtime_fault": 5,
+      "peak_cycles": 2750,
+      "stack_free": 396,
+      "origin": 7086,
+      "trip_position": 7600,
+      "target_cps": 1500,
+      "speed_cps": -5622,
+      "max_error_cps": 6000,
+      "trip_elapsed_ms": 671,
+      "last_mg": 0
+    }
+  ],
+  "inhibited_recheck": {
+    "image": "c",
+    "mg": 2,
+    "decode_status": 12,
+    "runtime_fault": 3,
+    "control_frames": 0,
+    "bus_mv": 12129,
+    "highz": true,
+    "relation_to_previous_trip": "unproven"
+  },
+  "restored": {
+    "image_sha256": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61",
+    "highz": true,
+    "bus_mv": 12126
+  },
+  "firmware_commits": {
+    "b": "44649b70124de93b9af44b71dfc3420cb849c3ce",
+    "c": "f2ee382452d28a3691d542cb0b0ad64a23deb71d"
+  },
+  "notes": [
+    "B and C rebuilt byte-for-byte. Trial scripts later gained stricter checks for board history and magnet status.",
+    "Calibration counts include both standalone and pre-motion MOL3, with one result per software reset.",
+    "The electrical travel guard ran offline for older trials. Only online_check=true could interrupt a live trial.",
+    "Timing status covers frame and stack measurements. Check rejected segments separately for rotor slip."
+  ]
+}

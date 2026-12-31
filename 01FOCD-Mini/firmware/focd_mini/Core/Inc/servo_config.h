@@ -111,6 +111,8 @@ static const int8_t servo_ripple_table[1024]={
 /* MotionServo only. Mechanical position uses 16384 counts/revolution.
  * 虚拟弹簧与阻尼共同输出 q 轴电流，机械行程和电流仍受安装参数约束。 */
 enum {
+  SERVO_CURRENT_TRAVEL_COUNTS = 32,  /* direct-current bench excursion, ~0.70 degrees */
+  SERVO_CURRENT_SPEED_CPS = 3000,    /* independent early trip during a short pulse */
   SERVO_STALL_SPEED_CPS = 1000,    /* minimum slewed speed command, counts/s */
   SERVO_STALL_CURRENT_PCT = 90,    /* signed q command vs installed max current */
   SERVO_STALL_WINDOW_MS = 250,

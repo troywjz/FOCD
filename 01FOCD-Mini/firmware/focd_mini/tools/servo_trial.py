@@ -14,9 +14,26 @@ import motion_stlink
 import motor_lab
 from servo_evidence import read_evidence
 
+CURRENT_TEST_MA = 20
+CURRENT_TEST_MS = 20
+
 
 def emit(key, value):
     print(key + "=" + json.dumps(value), flush=True)
+
+
+def current_pulse(history, count, duration):
+    """Measure the 1 kHz board history, independent of SWD read latency."""
+    if not history or count != duration or count != len(history):
+        raise ValueError("incomplete board current pulse")
+    return dict(
+        frames_ms=count,
+        # The history holds only the low signed 16 bits of unwrapped position.
+        peak_travel_counts=max(abs((x[0] - history[0][0] + 32768) % 65536 - 32768) for x in history),
+        peak_speed_cps=max(abs(x[1]) for x in history),
+        peak_tracking_error_ma=max(abs(x[3] - x[2]) for x in history),
+        mean_iq_ma=sum(x[3] for x in history) / count,
+    )
 
 
 def check_command(profile, mode, target, duration):
@@ -24,7 +41,8 @@ def check_command(profile, mode, target, duration):
     motion_profile.pack_profile(profile)
     # Only the speed bench needs an uninterrupted full revolution.
     maximum = 15000 if mode == "velocity" else 5000
-    if not 100 <= duration <= min(maximum, outer["max_duration_ms"]):
+    minimum = 10 if mode == "current" else 100
+    if not minimum <= duration <= min(maximum, outer["max_duration_ms"]):
         raise ValueError("duration outside bench limits")
     if duration > 5000 and (abs(target) < 1300 or abs(target) * duration > 24000000):
         raise ValueError("extended trial must stay within 24000 commanded counts")
@@ -32,8 +50,10 @@ def check_command(profile, mode, target, duration):
         raise ValueError("extended velocity trials require the 125 mA / 400 mV bench envelope")
     if mode == "haptic" and target != 0:
         raise ValueError("haptic mode captures current center, target must be zero")
-    if mode == "current" and (abs(target) > min(60, outer["max_current"]) or duration > 500):
-        raise ValueError("current test limited to 60 mA and 500 ms")
+    if mode == "current" and (
+        abs(target) > min(CURRENT_TEST_MA, outer["max_current"]) or duration > CURRENT_TEST_MS
+    ):
+        raise ValueError(f"unloaded current pulse limited to ±{CURRENT_TEST_MA} mA and {CURRENT_TEST_MS} ms")
     if mode == "velocity" and abs(target) > min(4000, outer["max_speed"]):
         raise ValueError("velocity outside bench limits")
     if mode == "relative" and abs(target) > 4096:
@@ -96,10 +116,16 @@ def main():
             emit("ORIGIN", first)
             started = time.monotonic()
 
+            interrupted = False
+
             def cancelled():
-                return a.stop_file.exists() or (
-                    a.stop_after_ms and (time.monotonic() - started) * 1000 >= a.stop_after_ms
+                nonlocal interrupted
+                interrupted = (
+                    interrupted
+                    or a.stop_file.exists()
+                    or (a.stop_after_ms and (time.monotonic() - started) * 1000 >= a.stop_after_ms)
                 )
+                return interrupted
 
             def observe(r):
                 if r["mode"] != motion_command.MODES[a.mode]:
@@ -142,11 +168,15 @@ def main():
                 on_report=observe,
                 cancelled=cancelled,
             )
-            emit("DONE", dict(result, index=0, trial_ms=int(1000 * (time.monotonic() - started))))
+            if interrupted:
+                emit("STOP_REQUESTED", True)
+            else:
+                emit("DONE", dict(result, index=0, trial_ms=int(1000 * (time.monotonic() - started))))
         finally:
             client.stop()
             time.sleep(0.05)
-            emit("FINAL", {"motion": client.report()})
+            final = client.report()
+            emit("FINAL", {"motion": final})
             emit("BOARD", struct.unpack("<16I", t.read(layout["board_report"], 64)))
             for key, count in (
                 ("motion_board_first_fault", 16),
@@ -162,10 +192,21 @@ def main():
             ):
                 raise RuntimeError("failed to confirm gate off")
             emit("HIGHZ", True)
+            if final["runtime_fault"] and "sensor_report" in layout:
+                sensor = struct.unpack("<8I", t.read(layout["sensor_report"], 32))
+                if sensor[:3] == (0x31534E45, 1, final["snapshot_seq"]):
+                    emit("FINAL_SENSOR", dict(mg=sensor[4], status=sensor[5], frame=sensor[7]))
             emit("SERVO", read_evidence(t))
             count = t.word(symbols["servo_history_count"])
             data = list(struct.iter_unpack("<4h", t._read(symbols["servo_history"], 256)))
-            emit("HISTORY", [data[i % 32] for i in range(max(0, count - 32), count)])
+            history = [data[i % 32] for i in range(max(0, count - 32), count)]
+            emit("HISTORY", history)
+        if a.mode == "current" and not interrupted:
+            try:
+                emit("CURRENT_PULSE", current_pulse(history, count, a.duration_ms))
+            except ValueError as error:
+                emit("TRIAL_REJECTED", str(error))
+                raise
 
 
 if __name__ == "__main__":

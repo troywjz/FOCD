@@ -5,7 +5,7 @@ import re
 _HEADER = Path(__file__).resolve().parents[1] / 'Core/Inc/motion_supply_config.h'
 if not _HEADER.is_file():
     _HEADER = Path(__file__).with_name('motion_supply_config.h')
-_MACRO = re.compile(r"^\s*#define\s+(MOTION_SUPPLY_[A-Z0-9_]+)\s+(\d+)U?\s*$", re.M)
+_MACRO = re.compile(r"^\s*#define\s+(MOTION_(?:SUPPLY|3S)_[A-Z0-9_]+)\s+(\d+)U?\s*$", re.M)
 _text = _HEADER.read_text(encoding="utf-8-sig")
 _cfg = {name: int(value) for name, value in _MACRO.findall(_text)}
 _REQUIRED = ("MOTION_SUPPLY_2S_MIN_MV", "MOTION_SUPPLY_2S_MAX_MV",
@@ -16,6 +16,9 @@ if any(name not in _cfg for name in _REQUIRED):
 S2_MIN, S2_MAX, S3_MIN, S3_MAX, ABS_MAX, LEGACY_MAX = (_cfg[n] for n in _REQUIRED)
 if not (0 < S2_MIN <= S2_MAX < S3_MIN <= S3_MAX <= ABS_MAX):
     raise RuntimeError("invalid or overlapping supply configuration intervals")
+
+RAMP_MS = _cfg["MOTION_3S_RAMP_MS"]
+RAMP_THRESHOLD_MHZ = _cfg["MOTION_3S_RAMP_THRESHOLD_MHZ"]
 
 
 def classify_supply(mv: int) -> int | None:

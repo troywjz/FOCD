@@ -25,6 +25,29 @@ int main(void)
                     8000,65535,32768,32768,4096};
   for(int sign=-1;sign<=1;sign+=2){
     {
+      MotorMotion m;
+      MotionFeedback f={16380,0,true,true,true,true};
+      MotionCommand c={1,MOT_CURRENT,sign*20,200};
+      assert(MotorMotion_Init(&m,&cfg)==MOT_OK);
+      assert(MotorMotion_Command(&m,0,&c,&f)==MOT_OK);
+      f.position+=sign*SERVO_CURRENT_TRAVEL_COUNTS;
+      assert(MotorMotion_Update(&m,1,&f)==MOT_OK);
+      c.seq++;
+      assert(MotorMotion_Command(&m,2,&c,&f)==MOT_OK);
+      f.position+=sign;
+      assert(MotorMotion_Update(&m,3,&f)==MOT_RANGE && !m.iq && !m.running);
+      MotionConfig guarded=cfg;guarded.max_speed=8000;
+      assert(MotorMotion_Init(&m,&guarded)==MOT_OK);
+      assert(MotorMotion_Command(&m,0,&c,&f)==MOT_OK);
+      f.speed=sign*8001;
+      assert(MotorMotion_Update(&m,1,&f)==MOT_RANGE && !m.running && !m.iq);
+      assert(MotorMotion_Init(&m,&guarded)==MOT_OK);
+      f.speed=0;
+      assert(MotorMotion_Command(&m,0,&c,&f)==MOT_OK);
+      f.speed=sign*(SERVO_CURRENT_SPEED_CPS+1);
+      assert(MotorMotion_Update(&m,1,&f)==MOT_RANGE && !m.running && !m.iq);
+    }
+    {
       ServoStall s={0};
       MotorMotion m={.mode=MOT_VELOCITY,.running=true,.velocity=1000*sign,.target=1500*sign,
                      .cfg.max_current=125,.iq=113*sign};
