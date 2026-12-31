@@ -17,6 +17,19 @@ int main(void)
   motion_board_report.request=MOTION_BOARD_SSI_FAST;
   MotionBoard_Poll(&watchdog,ticks);
   assert(isolated() && servo_ssi_idle[0]==2 && motion_board_report.fault==5);
+  fixture();
+  supply_input_raw=dma_input_raw=1160U;
+  enter_neutral();
+  assert((ADC1->SMPR2&0x1ffU)==73U*ADC_SAMPLETIME_13CYCLES_5);
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.state==MOTION_BOARD_STOPPED && isolated());
+  assert(!runtime_ready && !runtime_config.operating_zero_valid && !runtime_config.calibration_valid);
+  fixture();enter_neutral();
+  calibration_raw[0]=2080U;calibration_raw[1]=2016U;
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(motion_board_report.fault==8 && isolated() && !runtime_ready);
   /* Different rejection paths must keep the first failure and leave Hi-Z. */
   const unsigned masks[]={1,2,4,8,16,32,64};
   for(unsigned j=0;j<sizeof masks/sizeof masks[0];j++){

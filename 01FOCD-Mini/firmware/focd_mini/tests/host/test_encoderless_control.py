@@ -300,6 +300,22 @@ class EncoderlessControlTests(unittest.TestCase):
         self.assertEqual(result["motion"]["capabilities"], ec.CAP_ENCODERLESS)
         self.assertFalse(result["mechanical_feedback"])
 
+    def test_neutral_only_requires_complete_inhibited_stop(self):
+        for state, frames, caps in ((5,800,0),(4,800,4),(5,799,0),(5,800,4)):
+            t = FakeTransport()
+            def issue(addr, data):
+                self.assertEqual(data, b"MOL2")
+                t.board[2],t.board[4] = state,frames
+                t.motion.state["capabilities"] = caps
+            t.write = issue
+            c = ec.EncoderlessClient(t,t.layout)
+            if state==5 and frames==800 and not caps:
+                self.assertFalse(c.neutral_only()["motion"]["capabilities"])
+            else:
+                with self.assertRaises(ec.EncoderlessError):
+                    c.neutral_only()
+                self.assertEqual(t.motion.stops,1)
+
     def test_prepare_rejects_bad_start_and_stops_after_request_failure(self):
         t = FakeTransport(board_state=1)
         c = ec.EncoderlessClient(t, t.layout)

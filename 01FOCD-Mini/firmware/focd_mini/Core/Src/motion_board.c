@@ -481,18 +481,18 @@ static bool configure_sampling(void)
   _Static_assert(56U*6U+MINI_FOC_COMPARE_MAX+90U<=MINI_FOC_CC4,"paired ADC window");
   ADC1->SMPR2=(ADC1->SMPR2&~0xfffU)|73U*ADC_SAMPLETIME_1CYCLE_5|(ADC_SAMPLETIME_71CYCLES_5<<9);
 #else
-  /* Keep the same aperture from Hi-Z through drive. Only the servo 3S
-   * MOL3 path extends V/W acquisition. JEOC still gates the preload. */
+  /* Match standalone MOL2 to MOL3 for the servo 3S calibration.
+   * The same aperture is used from Hi-Z through drive. */
   _Static_assert(3U*26U*6U+MINI_FOC_COMPARE_MAX+90U<=MINI_FOC_CC4,"3S ADC window");
   uint32_t sample=ADC_SAMPLETIME_7CYCLES_5;
   const uint32_t first=(operating_prepare
 #ifdef FOCD_MOTION_SERVO
-                        || !runtime_config.encoderless
+                        || neutral_capture_requested || !runtime_config.encoderless
 #endif
                        ) && runtime_config.foc.min_bus_mv>=MOTION_SUPPLY_3S_MIN_MV?
     ADC_SAMPLETIME_13CYCLES_5:sample;
 #ifdef FOCD_MOTION_SERVO
-  if(operating_prepare)sample=first;
+  if(neutral_capture_requested)sample=first;
 #endif
   ADC1->SMPR2=(ADC1->SMPR2&~0xfffU)|first|(sample<<3)|(sample<<6)|
                 (ADC_SAMPLETIME_71CYCLES_5<<9);
@@ -689,6 +689,9 @@ static MOTION_OUTLINE bool approve_operating_zero(const uint16_t candidate_zero[
     if(residual>runtime_config.foc.max_residual_ma ||
        residual<-(int32_t)runtime_config.foc.max_residual_ma)return false;
   }
+#ifdef FOCD_MOTION_SERVO
+  if(!operating_prepare)return true; /* MOL2 checks the same limits without publishing. */
+#endif
   for(unsigned k=0;k<3U;k++)runtime_config.operating_zero[k]=candidate.zero[k];
   runtime_config.operating_zero_valid=true;
   runtime_config.calibration_valid=true;
@@ -927,7 +930,11 @@ static void supervise_board(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
     }
     uint16_t candidate_zero[3]; /* Private publication source; SWD report is telemetry. */
     if(!neutral_capture_requested || !validate_operating_calibration(candidate_zero)){set_fault(8);return;}
+#ifdef FOCD_MOTION_SERVO
+    if(!approve_operating_zero(candidate_zero))
+#else
     if(operating_prepare && !approve_operating_zero(candidate_zero))
+#endif
     {motion_zero_report.result=SYNC_BIAS;set_fault(8);return;}
 #ifdef FOCD_MOTION_RECITAL
     if(operating_prepare && !prepare_pair(candidate_zero)){set_fault(8);return;}
