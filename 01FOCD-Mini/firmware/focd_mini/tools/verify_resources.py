@@ -57,8 +57,8 @@ def enforce(metrics):
         check(size is not None and 0 <= size <= limit, f"{name}: stack frame {size}, limit {limit}")
 
 
-def timing(log, digest):
-    """Check one continuous_trial or servo_trial log. Travel is a separate acceptance test."""
+def complete_trial(log, digest):
+    """Validate shared motion and shutdown evidence before assessing speed or timing."""
     rows = {}
     for line in log.splitlines():
         key, sep, value = line.partition("=")
@@ -120,13 +120,22 @@ def timing(log, digest):
             and all(s["crc_ok"] is True for s in samples),
             "incomplete motion segment",
         )
+    return rows
+
+
+def timing(log, digest):
+    """Check one continuous_trial or servo_trial log. Travel is a separate acceptance test."""
+    rows = complete_trial(log, digest)
+    board = rows["BOARD"][0]
+    starts = rows["START"]
     peak = board[6]
     check(
         board[4] >= sum(start["duration_ms"] for start in starts) * 20
         and 0 < peak <= POLICY["max_frame_cycles"],
         f"measured peak {peak} cycles outside target 1..{POLICY['max_frame_cycles']}",
     )
-    evidence = one("SERVO")
+    check(len(rows.get("SERVO", [])) == 1, "missing or duplicate SERVO")
+    evidence = rows["SERVO"][0]
     slots = evidence["slot_cycles"]
     check(
         len(slots) == 20 and all(type(x) is int and 0 < x <= peak for x in slots) and max(slots) == peak,
@@ -183,7 +192,7 @@ def inspect(args):
         blob = binary.read_bytes()
     digest = hashlib.sha256(blob).hexdigest()
     metrics = dict(
-        profile="MotionServo",
+        profile="MotionServoRipple" if "servo_ripple_table" in symbols else "MotionServo",
         image_sha256=digest,
         flash_bytes=len(blob),
         sram_budget_remaining=POLICY["sram_max_bytes"] - used,
@@ -218,7 +227,7 @@ def main():
     report = args.elf.parent / ("measured_resources.json" if args.timing_log else "resource_report.json")
     report.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(
-        f"MotionServo: SRAM {data['sram_bytes']}/{POLICY['sram_capacity']}, "
+        f"{data['profile']}: SRAM {data['sram_bytes']}/{POLICY['sram_capacity']}, "
         f"free {data['sram_free']} B, flash {data['flash_bytes']} B, timing {data['timing']}"
     )
 

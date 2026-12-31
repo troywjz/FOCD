@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 from verify_resources import POLICY, enforce, timing, check_releases
+from analyze_velocity import metrics
 
 
 class ResourceTests(unittest.TestCase):
@@ -78,6 +79,53 @@ class ResourceTests(unittest.TestCase):
                 timing(encode(dict(log, BOARD=changed)), digest)
         with self.assertRaises(ValueError):
             timing(encode(log) + "\n" + encode(log), digest)
+
+    def test_velocity_and_travel(self):
+        # Start 700 ms after boot. Motion before the 400 ms settling point
+        # must not bias the steady-state fit. Target units are counts/s.
+        def trace(sign, step, stall=False):
+            target = sign * 1500
+            common = dict(session=8, seq=1, target=target, index=0, motion_fault=0, runtime_fault=0)
+            data = dict(
+                IMAGE_SHA256="0" * 64,
+                BOARD=[1, 0, 4, 0, 40000, 0, 2800, 0, 0, 0, 0, 0, 5, 3594, 3606, 0],
+                HIGHZ=True,
+                FINAL={"motion": dict(common, mode=0)},
+                motion_board_first_fault=[0] * 16,
+                motion_adc_trip=[0] * 16,
+                motion_pwm_callback_fault=[0],
+                START=dict(mode="velocity", index=0, target=target, duration_ms=1600),
+                DONE=dict(common, mode=0, accepted=1, rejected=0, trial_ms=1650),
+            )
+            lines = [k + "=" + json.dumps(v) for k, v in data.items()]
+            for i in range(16):
+                pos = sign * step * max(0, (min(i, 11) if stall else i) - 4)
+                row = dict(
+                    common,
+                    position=pos,
+                    elapsed_ms=700 + i * 100,
+                    held=True,
+                    crc_ok=True,
+                    mode=2,
+                    iq=10,
+                    iq_ma=8,
+                    snapshot_seq=2 * i + 2,
+                )
+                lines.append("SAMPLE=" + json.dumps(row))
+            return "\n".join(lines)
+
+        for sign in (-1, 1):
+            run = trace(sign, 150)
+            result = metrics(run, "0" * 64)
+            self.assertAlmostEqual(result["measured_rpm"], sign * 5.4932, places=4)
+            self.assertEqual(result["failures"], [])
+            self.assertEqual(metrics(trace(sign, 120), "0" * 64)["error_pct"], 20)
+            self.assertIn("stationary window", metrics(trace(sign, 150, True), "0" * 64)["failures"])
+            self.assertIn("wrong direction or no travel", metrics(trace(sign, -150), "0" * 64)["failures"])
+            with self.assertRaises(ValueError):
+                metrics(run, "1" * 64)
+            with self.assertRaises(ValueError):
+                metrics(run.replace('"crc_ok": true', '"crc_ok": false'), "0" * 64)
 
 
 if __name__ == "__main__":
