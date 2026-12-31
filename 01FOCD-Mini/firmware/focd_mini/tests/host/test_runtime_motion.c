@@ -181,9 +181,72 @@ static void run_full_turns(int direction,int encoder_direction)
          encoder_direction,direction,travel,s.peak_phase_ma);
 }
 
+#ifdef FOCD_MOTION_SERVO
+/* The field is commanded, not measured. A static synthetic SSI input lets us
+ * check phase timing and fault handling independently of mechanical travel. */
+static void electrical_3s(int sign,int ma)
+{
+  Sim s={0};
+  RuntimeConfig c=fixture();
+  c.encoderless=c.sensor_tracking=c.operating_zero_valid=true;
+  c.adc=(MiniAdcConfig){3256,1200,{2072,2071,2074},1};
+  c.foc.min_bus_mv=10350;c.foc.max_bus_mv=12800;
+  c.foc.max_voltage_mv=400;c.foc.max_current_ma=150;
+  c.motion.max_current=125;
+  for(unsigned i=0;i<3;i++)c.operating_zero[i]=c.adc.zero[i];
+  assert(MotionRuntime_Init(&s.r,&c)==RUN_OK && s.r.electrical.soft_start);
+  s.r.electrical.qualified=s.r.electrical.identity_map=true;
+  s.r.electrical.state=ENCODERLESS_QUALIFIED;
+  s.in=(RuntimeInput){.fresh=true,.driver_ok=true,.calibration_valid=true,.ssi_idle_high=true,
+                        .adc={2072,2071,2074,1165}};
+  encoder_frame(6785,s.in.ssi);
+  command(&s,1,MOT_OPENLOOP,sign*((ma<<16)|2000),3000);
+  int64_t travel=0;
+  uint16_t previous=0;
+  unsigned stages=0;
+  for(uint32_t n=1;n<=60001;n++){
+    s.in.seq=n;s.in.time_us=n*50U;s.in.ssi_updated=(n&1U)!=0;s.in.pwm_active=s.out.valid;
+    if(n%400U==0U)++s.upload.heartbeat;
+    if(n==101 || n==6801 || n==30001 || n==59001){
+      assert(s.out.valid);
+      ++stages;
+      const unsigned cases[]={0,2,8,10}; /* STOP, weak, lost track, both */
+      for(unsigned i=0;i<sizeof cases/sizeof cases[0];i++){
+        const unsigned mg=cases[i];
+        MotionRuntime r=s.r;
+        RuntimeInput in=s.in;RuntimeOutput out;
+        MotionUpload stop=s.upload;
+        if(!mg)stop.commit=MOTION_STOP;
+        else {
+          uint32_t payload=(6785U<<4)|mg,raw=(payload<<6)|crc6(payload);
+          in.ssi[0]=(uint8_t)(raw>>16);in.ssi[1]=(uint8_t)(raw>>8);in.ssi[2]=(uint8_t)raw;
+        }
+        assert(MotionRuntime_Step(&r,&in,&stop,&out)==(mg?RUN_ENCODER:RUN_OK));
+        assert(!out.valid && !r.held_valid && !r.motor.running);
+        if(mg)assert(r.last_sensor_mg==mg && r.sensor_fault==MINI_SPI_MAGNET);
+      }
+    }
+    assert(MotionRuntime_Step(&s.r,&s.in,&s.upload,&s.out)==RUN_OK);
+    if(s.out.valid){
+      int16_t delta=(int16_t)(s.out.foc.phase-previous);
+      assert(sign*delta>=0 && sign*delta<=14);
+      travel+=delta;
+      previous=s.out.foc.phase;
+    }
+  }
+  /* 2 Hz * (3 - 0.25 - 0.75/2 - 0.1) = 4.55 electrical turns. */
+  assert(stages==4 && !s.out.valid && !s.r.motor.running);
+  assert(sign*travel>=298188 && sign*travel<=298189);
+}
+#endif
+
 int main(void)
 {
 #ifdef FOCD_MOTION_SERVO
+  for(int sign=-1;sign<=1;sign+=2){
+    electrical_3s(sign,120);
+    electrical_3s(sign,125);
+  }
   /* Both offset sets share the same gain and VDDA. Check every LUT entry
    * against the original converter, including exact half-code rounding. */
   for(unsigned mv=2400;mv<=3600;mv++){

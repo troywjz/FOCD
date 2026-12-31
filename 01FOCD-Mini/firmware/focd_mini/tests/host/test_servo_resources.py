@@ -205,6 +205,44 @@ class ResourceTests(unittest.TestCase):
             return "\n".join(k + "=" + json.dumps(v) for k, v in row.items())
 
         self.assertEqual(timing(encode(log), digest)["peak_cycles"], 2880)
+        # A fully timed electrical command can still miss a field revolution.
+        phase = ((16000 - 398) * 28) % 65536
+        electrical = dict(
+            log,
+            START=dict(log["START"], ehz=2, duration_ms=3000),
+            DONE=dict(log["DONE"], trial_ms=3100),
+            ANCHOR=dict(index=0, raw_angle=16000, phase=phase),
+            PREPARED=dict(supply=dict(cells=3)),
+        )
+        del electrical["SAMPLE"]
+
+        def trial(follows):
+            records = [encode(electrical)]
+            for i in range(47):
+                turns = min(i / 10, 4.55)
+                pos = 16000 + (round(turns * 16384 / 7) if follows else 0)
+                records.append(
+                    encode(
+                        dict(
+                            SAMPLE=dict(
+                                index=0,
+                                crc_ok=True,
+                                mg=0,
+                                raw_angle=pos % 16384,
+                                position=pos,
+                                elapsed_ms=i * 50,
+                                phase16=(phase + round(turns * 65536)) % 65536,
+                            )
+                        )
+                    )
+                )
+            return "\n".join(records)
+
+        self.assertEqual(timing(trial(True), digest)["peak_cycles"], 2880)
+        with self.assertRaisesRegex(ValueError, "tracking error"):
+            timing(trial(False), digest)
+        with self.assertRaisesRegex(ValueError, "inconsistent travel"):
+            timing(trial(True) + '\nTRAVEL={"index":0}', digest)
         for key, value in (
             ("HIGHZ", False),
             ("SERVO", dict(log["SERVO"], slot_cycles=[2850] * 20)),
