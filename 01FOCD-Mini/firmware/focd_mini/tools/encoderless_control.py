@@ -26,6 +26,7 @@ REPORT_BYTES = 64
 MATRIX_BYTES = 72
 CAP_ENCODERLESS = 4
 MOL1 = 0x314C4F4D
+MOL2 = 0x324C4F4D
 MOL3 = 0x334C4F4D
 MODES = {"openloop": 6, "stator_music": 7, "current_probe": 8, "voltage_openloop":10}
 CALIBRATION_HOLD_MS = 2000
@@ -117,6 +118,10 @@ class EncoderlessClient:
     def prepare(self, timeout=2.0) -> dict:
         return self._prepare(MOL1,timeout)
 
+    def neutral_only(self, timeout=2.0, *, cancelled=None) -> dict:
+        """Bounded neutral-only diagnostic. No sensor angle or motion endpoint."""
+        return self._prepare(MOL2,timeout,cancelled)
+
     def prepare_operating(self, timeout=2.0, *, cancelled=None) -> dict:
         """Explicit drive operation: bounded neutral calibration then Hi-Z ready."""
         return self._prepare(MOL3,timeout,cancelled)
@@ -150,8 +155,14 @@ class EncoderlessClient:
                 if board[3] or board[15] or board[2] == 6:
                     raise EncoderlessError(f"board preparation fault {board[3]}/{board[15]}")
                 if board[2] == 5:
+                    if request == MOL2 and board[4] == 800 and not board[11]:
+                        final = self.read_report()
+                        if not any(final["motion"][k] for k in ("mode","motion_fault","runtime_fault","capabilities")):
+                            return final
                     raise EncoderlessError("board stopped before ACTIVE")
                 if board[2] == 4:
+                    if request == MOL2:
+                        raise EncoderlessError("neutral diagnostic unexpectedly bound a motion endpoint")
                     motion = self.motion.report()
                     if motion.get("mode") or motion.get("motion_fault") or motion.get("runtime_fault") or not (motion.get("capabilities", 0) & CAP_ENCODERLESS):
                         raise EncoderlessError("ACTIVE board lacks idle CAP_ENCODERLESS report")

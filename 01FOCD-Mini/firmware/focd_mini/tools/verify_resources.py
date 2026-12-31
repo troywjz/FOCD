@@ -70,6 +70,9 @@ def complete_trial(log, digest):
             "IMAGE_SHA256",
             "START",
             "SAMPLE",
+            "PREPARED",
+            "ANCHOR",
+            "TRAVEL",
             "DONE",
             "FINAL",
             "BOARD",
@@ -113,6 +116,14 @@ def complete_trial(log, digest):
     starts = rows.get("START", [])
     done = rows.get("DONE", [])
     check(starts and len(starts) == len(done), "no completed motion")
+    electrical = any("ehz" in s for s in starts)
+    if electrical:
+        from electrical_travel import FieldTravel
+        profile_path = ROOT.parents[1] / "release/rotation_3s_20261229/sensor_profile.json"
+        profile = json.loads(profile_path.read_text(encoding="utf-8"))
+        cells = one("PREPARED")["supply"]["cells"]
+        check(len(rows.get("ANCHOR", [])) == len(starts), "missing electrical anchor")
+        check(len(rows.get("TRAVEL", [])) in (0, len(starts)), "partial travel results")
     for i, (start, end) in enumerate(zip(starts, done)):
         samples = [s for s in rows.get("SAMPLE", []) if s["index"] == i]
         check(
@@ -123,11 +134,20 @@ def complete_trial(log, digest):
             and all(s["crc_ok"] is True for s in samples),
             "incomplete motion segment",
         )
+        if electrical:
+            anchor = rows["ANCHOR"][i]
+            check(anchor["index"] == i and "ehz" in start, "invalid electrical segment")
+            tracker = FieldTravel(profile, anchor, start["ehz"], start["duration_ms"], cells)
+            for sample in samples:
+                tracker.update(sample)
+            result = tracker.finish()
+            if "TRAVEL" in rows:
+                check(rows["TRAVEL"][i] == dict(result, index=i), "inconsistent travel summary")
     return rows
 
 
 def timing(log, digest):
-    """Check one continuous_trial or servo_trial log. Travel is a separate acceptance test."""
+    """Verify timing and electrical travel. Mechanical speed has a separate acceptance test."""
     rows = complete_trial(log, digest)
     board = rows["BOARD"][0]
     starts = rows["START"]

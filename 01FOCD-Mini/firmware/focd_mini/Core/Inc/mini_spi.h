@@ -49,6 +49,10 @@ MiniSpiResult Mt6701_DecodeContinuous(const uint8_t bytes[3], Mt6701Sample *out,
  */
 MiniSpiResult MiniSpi_ReadDriver(Drv8316Status *out);
 MiniSpiResult MiniSpi_ReadEncoder(Mt6701Sample *out);
+#ifdef FOCD_MOTION_SERVO
+/* Inhibited bench diagnostic. Report raw words, never control feedback. */
+MiniSpiResult MiniSpi_InhibitedRead(volatile uint32_t frames[16],bool slow);
+#endif
 
 #if defined(FOCD_MUSIC_CHECK) || defined(FOCD_MOTION)
 /* Exclusive SSI ownership between Begin and End. No HAL tick waits in IRQ. */

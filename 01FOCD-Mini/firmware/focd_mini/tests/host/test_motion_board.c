@@ -194,6 +194,15 @@ MiniSpiResult MiniSpi_SyncDriver(uint32_t a[9],uint32_t b[9],uint16_t gain)
   memset(a,0,36);memset(b,0,36);return MINI_SPI_OK;
 }
 MiniSpiResult MiniSpi_StreamBegin(void){assert(!irq_context && isolated());return MINI_SPI_OK;}
+#ifdef FOCD_MOTION_SERVO
+MiniSpiResult MiniSpi_InhibitedRead(volatile uint32_t words[16],bool slow)
+{
+  assert(!irq_context && isolated());
+  if(encoder_fault)return MINI_SPI_TIMEOUT;
+  for(unsigned i=0;i<16;i++)words[i]=slow?i:(1234U<<10);
+  return MINI_SPI_OK;
+}
+#endif
 MiniSpiResult MiniSpi_StreamEnd(void){assert(!irq_context);++closes;return MINI_SPI_OK;}
 MiniSpiResult MiniSpi_StreamRead(uint8_t out[3])
 {

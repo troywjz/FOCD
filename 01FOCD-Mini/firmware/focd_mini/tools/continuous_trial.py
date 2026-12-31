@@ -13,7 +13,7 @@ from sensored_calibration import SensorCalibrationClient
 def emit(k,v):print(k+'='+json.dumps(v),flush=True)
 p=argparse.ArgumentParser()
 p.add_argument('--drive',action='store_true')
-p.add_argument('--zero-only',action='store_true',help='MOL3 neutral PWM check only, no probe or rotation')
+p.add_argument('--zero-only',action='store_true',help='MOL2 neutral PWM diagnostic only, no endpoint binding')
 p.add_argument('--ehz',type=float,nargs='+',default=[2,-2])
 p.add_argument('--ma',type=int)
 p.add_argument('--probe-mv',type=int,default=150,help='bounded phase qualification voltage, 100..200 mV')
@@ -46,11 +46,19 @@ with motor_lab.connect() as probe:
     try:
         emit('INITIAL',t.verify());client=EncoderlessClient(t,layout)
         emit('IMAGE_SHA256',hashlib.sha256(t.image).hexdigest())
-        prepared=client.prepare_operating(cancelled=stop_requested)
-        emit('PREPARED',prepared)
         if a.zero_only:
+            emit('DIAGNOSTIC',client.neutral_only(cancelled=stop_requested))
+            if servo:
+                from servo_evidence import read_evidence
+                if read_evidence(t)['zero'][6:] != (3,5):
+                    raise ValueError("incomplete neutral diagnostic")
             emit('ZERO_ONLY',True)
             raise SystemExit(0)  # finally still sends STOP and checks physical shutdown
+        if servo and 'servo_ssi_idle' in Path('symbols.txt').read_text():
+            from encoder_idle import qualify
+            emit('ENCODER_READY',qualify(t,Path('symbols.txt'),stop_requested))
+        prepared=client.prepare_operating(cancelled=stop_requested)
+        emit('PREPARED',prepared)
         sensor=SensorCalibrationClient(t,layout,client.motion,encoderless=client,allow_weak=not servo)
         if servo:
             sensor._sensor_sample(client.motion.report())  # before the phase probe

@@ -322,6 +322,35 @@ MiniSpiResult MiniSpi_ReadDriver(Drv8316Status *out)
   return rc == MINI_SPI_OK ? Drv8316_Decode(rx, out) : rc;
 }
 
+#ifdef FOCD_MOTION_SERVO
+/* Foreground can be preempted between bytes. Do not pipeline the next
+ * byte ahead of RXNE as in the high-priority ADC handler. */
+MiniSpiResult MiniSpi_InhibitedRead(volatile uint32_t frames[16],bool slow)
+{
+  MiniSpiResult rc=acquire();
+  if(rc!=MINI_SPI_OK)return rc;
+  rc=configure(ENC_CS_Pin);
+  if(rc==MINI_SPI_OK && slow){
+    hspi1.Init.BaudRatePrescaler=SPI_BAUDRATEPRESCALER_16;
+    if(HAL_SPI_Init(&hspi1)!=HAL_OK)rc=MINI_SPI_CONFIG;
+    else {
+      __HAL_SPI_ENABLE(&hspi1);
+      guard_time();
+      if((SPI1->CR1&SPI_CR1_BR)!=SPI_BAUDRATEPRESCALER_16)rc=MINI_SPI_CONFIG;
+    }
+  }
+  const uint8_t tx[3]={255,255,255};
+  for(unsigned i=0;i<16 && rc==MINI_SPI_OK;i++){
+    uint8_t rx[3];
+    if(!(GPIOB->IDR&GPIO_PIN_4)){rc=MINI_SPI_IO;break;}
+    rc=transfer(ENC_CS_Pin,tx,rx,3);
+    if(rc==MINI_SPI_OK)frames[i]=((uint32_t)rx[0]<<16)|((uint32_t)rx[1]<<8)|rx[2];
+  }
+  if(rc==MINI_SPI_OK)rc=configure(DRV_CS_Pin);
+  return finish(rc);
+}
+#endif
+
 MiniSpiResult MiniSpi_ReadEncoder(Mt6701Sample *out)
 {
   if (!out) return MINI_SPI_INVALID;

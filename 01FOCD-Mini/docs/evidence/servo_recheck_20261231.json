@@ -1,0 +1,860 @@
+{
+  "date": "2026-12-31",
+  "scope": "3S unloaded after one reported battery reconnection; subsequent MCU software resets",
+  "firmware": "MotionServoRipple E",
+  "image_sha256": "8c58d204afa08a1b705d1c803fc21567d1702a0eebd72824af7fab95c3e328ed",
+  "image_commit": "3288ad1",
+  "limits": {
+    "command_ma": 125,
+    "phase_ma": 150,
+    "residual_ma": 30,
+    "vector_mv": 400,
+    "peak_cycles": 2880
+  },
+  "ssi": [
+    {
+      "id": "start_ssi",
+      "sha256": "cbb0509076920a5d8e246bf6b5efb0b6a6421b818a4c4411bf978c9ecbf55476",
+      "highz": true,
+      "span_seconds": 3.969,
+      "9_MHz": {
+        "frames": 416,
+        "mg": {
+          "0": 416
+        },
+        "span_counts": 0,
+        "first": [
+          7674
+        ],
+        "last": [
+          7674
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 416,
+        "mg": {
+          "0": 416
+        },
+        "span_counts": 0,
+        "first": [
+          7674
+        ],
+        "last": [
+          7674
+        ]
+      }
+    },
+    {
+      "id": "end_ssi",
+      "sha256": "3838aedf44b0c023be9ab198bea27c3dd492c18f6bf9645ee44faa166e4a649f",
+      "highz": true,
+      "span_seconds": 6.328,
+      "9_MHz": {
+        "frames": 640,
+        "mg": {
+          "0": 640
+        },
+        "span_counts": 0,
+        "first": [
+          8
+        ],
+        "last": [
+          8
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 640,
+        "mg": {
+          "0": 640
+        },
+        "span_counts": 0,
+        "first": [
+          8
+        ],
+        "last": [
+          8
+        ]
+      }
+    }
+  ],
+  "calibration": [
+    {
+      "id": "zero1",
+      "sha256": "4c595f4601c41c0786364adce5b7463574b2557d585aec139146707cc41fa010",
+      "bus_mv": 11962,
+      "frames": 800,
+      "peak_cycles": 2012,
+      "stack_free_bytes": 792,
+      "highz": true,
+      "board_fault": 0,
+      "mode": "MOL2",
+      "hiz": [
+        2072,
+        2071,
+        2075
+      ],
+      "neutral": [
+        2074,
+        2064,
+        2061
+      ],
+      "fault17": false
+    },
+    {
+      "id": "field125",
+      "mode": "MOL3",
+      "hiz": [
+        2072,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2074,
+        2063,
+        2061
+      ],
+      "fault17": false
+    },
+    {
+      "id": "field120",
+      "mode": "MOL3",
+      "hiz": [
+        2072,
+        2071,
+        2075
+      ],
+      "neutral": [
+        2074,
+        2063,
+        2060
+      ],
+      "fault17": false
+    },
+    {
+      "id": "field125_rev",
+      "mode": "MOL3",
+      "hiz": [
+        2073,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2075,
+        2063,
+        2060
+      ],
+      "fault17": false
+    },
+    {
+      "id": "field1",
+      "mode": "MOL3",
+      "hiz": [
+        2072,
+        2071,
+        2075
+      ],
+      "neutral": [
+        2074,
+        2064,
+        2060
+      ],
+      "fault17": false
+    },
+    {
+      "id": "field2_compare",
+      "mode": "MOL3",
+      "hiz": [
+        2073,
+        2072,
+        2075
+      ],
+      "neutral": [
+        2076,
+        2065,
+        2061
+      ],
+      "fault17": false
+    },
+    {
+      "id": "zero2",
+      "sha256": "5fd9515c95ab9ef33e50972c8b207bbb93925f04dfa9b61afd30f586b63c265d",
+      "bus_mv": 11990,
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free_bytes": 792,
+      "highz": true,
+      "board_fault": 0,
+      "mode": "MOL2",
+      "hiz": [
+        2073,
+        2072,
+        2074
+      ],
+      "neutral": [
+        2075,
+        2064,
+        2060
+      ],
+      "fault17": false
+    },
+    {
+      "id": "zero3",
+      "sha256": "98535caa71ca7e964cca8b8be13b50df746175ffa80020527eafcd31f4bbe35a",
+      "bus_mv": 11949,
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free_bytes": 792,
+      "highz": true,
+      "board_fault": 0,
+      "mode": "MOL2",
+      "hiz": [
+        2072,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2074,
+        2063,
+        2060
+      ],
+      "fault17": false
+    },
+    {
+      "id": "zero4",
+      "sha256": "b3c727a6690cee8de8c23c052248dd68d523377b623dfe2cc7bcf47e2c4e8399",
+      "bus_mv": 11996,
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free_bytes": 792,
+      "highz": true,
+      "board_fault": 0,
+      "mode": "MOL2",
+      "hiz": [
+        2073,
+        2072,
+        2076
+      ],
+      "neutral": [
+        2076,
+        2066,
+        2061
+      ],
+      "fault17": false
+    },
+    {
+      "id": "zero5",
+      "sha256": "0dc4d3e8ac758fa54df5a25bcc77e3663a28ae28863a7c87cb351317fcf499ea",
+      "bus_mv": 11939,
+      "frames": 800,
+      "peak_cycles": 2012,
+      "stack_free_bytes": 792,
+      "highz": true,
+      "board_fault": 0,
+      "mode": "MOL2",
+      "hiz": [
+        2072,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2074,
+        2063,
+        2061
+      ],
+      "fault17": false
+    },
+    {
+      "id": "zero6",
+      "sha256": "caa6f00fef9694115fdf7fb1e094b3aabc82eecb5b4e07d6de006f9af12c79cc",
+      "bus_mv": 11990,
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free_bytes": 792,
+      "highz": true,
+      "board_fault": 0,
+      "mode": "MOL2",
+      "hiz": [
+        2072,
+        2071,
+        2075
+      ],
+      "neutral": [
+        2074,
+        2065,
+        2060
+      ],
+      "fault17": false
+    }
+  ],
+  "current": [
+    {
+      "id": "p10",
+      "sha256": "744a0da54f609a46c3966d9649d9a22ed9b1910f9fc674f99dc0eccc5a6a431d",
+      "bus_mv": 12014,
+      "frames": 7220,
+      "peak_cycles": 2618,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 7673,
+      "command_ma": 10,
+      "last_10ms_mean_iq_ma": 10.7,
+      "frames_ms": 20,
+      "peak_travel_counts": 5,
+      "peak_speed_cps": 874,
+      "peak_tracking_error_ma": 6,
+      "mean_iq_ma": 9.55
+    },
+    {
+      "id": "n10",
+      "sha256": "b63954aa980df6c8f0b6c51b1d0d2b13feed5b6825d574d4e1a2441e26e1faac",
+      "bus_mv": 12011,
+      "frames": 7141,
+      "peak_cycles": 2618,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 7673,
+      "command_ma": -10,
+      "last_10ms_mean_iq_ma": -10.5,
+      "frames_ms": 20,
+      "peak_travel_counts": 7,
+      "peak_speed_cps": 1343,
+      "peak_tracking_error_ma": 10,
+      "mean_iq_ma": -7.25
+    },
+    {
+      "id": "p20",
+      "sha256": "978f8d6f03a15f074f97474e8458f2041bb4929d3fdf7d441255c4e0d7541878",
+      "bus_mv": 11983,
+      "frames": 7426,
+      "peak_cycles": 2618,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 7673,
+      "command_ma": 20,
+      "last_10ms_mean_iq_ma": 20.3,
+      "frames_ms": 20,
+      "peak_travel_counts": 13,
+      "peak_speed_cps": 1808,
+      "peak_tracking_error_ma": 13,
+      "mean_iq_ma": 17.65
+    },
+    {
+      "id": "n20",
+      "sha256": "b709b696e97c826ad69f9c6adb4dcdbc82b1d394e7a282224b8aa4a52647b3b0",
+      "bus_mv": 11970,
+      "frames": 6550,
+      "peak_cycles": 2618,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 7674,
+      "command_ma": -20,
+      "last_10ms_mean_iq_ma": -19.9,
+      "frames_ms": 20,
+      "peak_travel_counts": 15,
+      "peak_speed_cps": 2218,
+      "peak_tracking_error_ma": 22,
+      "mean_iq_ma": -16.6
+    },
+    {
+      "id": "near_p10",
+      "sha256": "6ae9f409b1f02aadc8d33afd6c0b4213bef74189adfa34a9790d0eb3fff5a8fb",
+      "bus_mv": 11928,
+      "frames": 7773,
+      "peak_cycles": 2618,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 9828,
+      "command_ma": 10,
+      "last_10ms_mean_iq_ma": 8.9,
+      "frames_ms": 20,
+      "peak_travel_counts": 8,
+      "peak_speed_cps": 937,
+      "peak_tracking_error_ma": 6,
+      "mean_iq_ma": 7.9
+    },
+    {
+      "id": "near_p20",
+      "sha256": "8b87d1d9b6c61054a49d3ad94c8ae3de8a53bb48a4212651ddd44409965a8e7d",
+      "bus_mv": 11949,
+      "frames": 7106,
+      "peak_cycles": 2618,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 9828,
+      "command_ma": 20,
+      "last_10ms_mean_iq_ma": 23.5,
+      "frames_ms": 20,
+      "peak_travel_counts": 23,
+      "peak_speed_cps": 1992,
+      "peak_tracking_error_ma": 22,
+      "mean_iq_ma": 18.1
+    }
+  ],
+  "velocity": [
+    {
+      "id": "vel_n",
+      "sha256": "4cccb8e8030e65a65c2a09f7da209c22bdfa05343859211c3089d74062b380a5",
+      "bus_mv": 12021,
+      "frames": 286446,
+      "peak_cycles": 2752,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 7848,
+      "target_cps": -1500,
+      "command_ms": 14000,
+      "slots": [
+        2618,
+        2558,
+        2752,
+        2558,
+        2382,
+        2558,
+        2530,
+        2562,
+        2616,
+        2558,
+        2446,
+        2558,
+        2446,
+        2534,
+        2446,
+        2558,
+        2690,
+        2558,
+        2516,
+        2558
+      ],
+      "target_rpm": -5.4932,
+      "measured_rpm": -5.3851,
+      "error_pct": 1.97,
+      "max_error_pct": 5.0,
+      "interval_std_rpm": 1.183,
+      "min_rpm": -8.835,
+      "max_rpm": -2.869,
+      "steady_samples": 199,
+      "stationary_ms": 0,
+      "mean_iq_error_ma": 3.93,
+      "travel_counts": -20360,
+      "turns": -1.24268,
+      "sample_count": 205,
+      "minimum_directed_step": 47,
+      "max_gap_ms": 88,
+      "failures": []
+    },
+    {
+      "id": "vel_p",
+      "sha256": "373c0f2dc54575d1806742860393c6add7baba947f6a9cb95dbad470ae151000",
+      "bus_mv": 11939,
+      "frames": 286076,
+      "peak_cycles": 2808,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 3832,
+      "target_cps": 1500,
+      "command_ms": 14000,
+      "slots": [
+        2618,
+        2558,
+        2808,
+        2608,
+        2446,
+        2558,
+        2468,
+        2564,
+        2616,
+        2558,
+        2446,
+        2558,
+        2446,
+        2558,
+        2446,
+        2558,
+        2660,
+        2558,
+        2516,
+        2558
+      ],
+      "target_rpm": 5.4932,
+      "measured_rpm": 5.3267,
+      "error_pct": 3.03,
+      "max_error_pct": 5.0,
+      "interval_std_rpm": 1.16,
+      "min_rpm": 2.321,
+      "max_rpm": 8.808,
+      "steady_samples": 188,
+      "stationary_ms": 0,
+      "mean_iq_error_ma": 4.02,
+      "travel_counts": 20248,
+      "turns": 1.23584,
+      "sample_count": 194,
+      "minimum_directed_step": 45,
+      "max_gap_ms": 86,
+      "failures": []
+    },
+    {
+      "id": "vel_stop",
+      "sha256": "531182dc959d143d585dd498325a125a55e666b5e81c42238a8efe7f6b5a3a2b",
+      "bus_mv": 11973,
+      "frames": 32076,
+      "peak_cycles": 2750,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 7670,
+      "target_cps": -1500,
+      "command_ms": 14000,
+      "slots": [
+        2606,
+        2534,
+        2750,
+        2534,
+        2382,
+        2558,
+        2468,
+        2558,
+        2574,
+        2558,
+        2384,
+        2558,
+        2416,
+        2534,
+        2398,
+        2558,
+        2682,
+        2558,
+        2454,
+        2558
+      ],
+      "stop_after_ms": 1300,
+      "moving_snapshots": 18,
+      "final_iq": 0,
+      "last_sample_ms_from_origin": 1330
+    },
+    {
+      "id": "position38",
+      "sha256": "247939ae7d2c61820590af58177f06333acb27c5e55cf8605fa03e3cb8dd0c04",
+      "bus_mv": 11993,
+      "frames": 92142,
+      "peak_cycles": 2750,
+      "stack_free_bytes": 396,
+      "highz": true,
+      "board_fault": 0,
+      "origin": 16052,
+      "target_cps": -1500,
+      "command_ms": 4300,
+      "slots": [
+        2618,
+        2558,
+        2750,
+        2558,
+        2382,
+        2558,
+        2468,
+        2562,
+        2598,
+        2558,
+        2382,
+        2558,
+        2446,
+        2534,
+        2382,
+        2558,
+        2682,
+        2558,
+        2454,
+        2558
+      ],
+      "final_position": 9828
+    }
+  ],
+  "electrical": [
+    {
+      "id": "field125",
+      "sha256": "8b4dc2285c3d26c70b6819f67f08f4ad7ffdbb587dc69bc06432f53f10ed34ff",
+      "bus_mv": 11931,
+      "frames": 205146,
+      "peak_cycles": 2844,
+      "stack_free_bytes": 560,
+      "highz": true,
+      "board_fault": 0,
+      "ma": 125,
+      "duration_ms": 3000,
+      "slots": [
+        2778,
+        2838,
+        2820,
+        2838,
+        2728,
+        2824,
+        2728,
+        2844,
+        2696,
+        2838,
+        2710,
+        2838,
+        2664,
+        2838,
+        2646,
+        2824,
+        2672,
+        2838,
+        2646,
+        2838
+      ],
+      "segments": [
+        {
+          "ehz": 2.0,
+          "anchor": 7674,
+          "snapshots": 47,
+          "sampled_ms": 2928,
+          "peak_at_count": 15182,
+          "expected_turns": 0.65,
+          "field_turns": 4.54999,
+          "rotor_turns": 0.66083,
+          "error_pct": 1.66579,
+          "peak_error_deg": 84.39697
+        },
+        {
+          "ehz": -2.0,
+          "anchor": 2102,
+          "snapshots": 47,
+          "sampled_ms": 2966,
+          "peak_at_count": 8978,
+          "expected_turns": -0.65,
+          "field_turns": -4.55,
+          "rotor_turns": -0.64954,
+          "error_pct": 0.07136,
+          "peak_error_deg": 76.44836
+        }
+      ],
+      "status": "completed"
+    },
+    {
+      "id": "field120",
+      "sha256": "a4e30502b8d39b44aaad03b79bfc09c3a6757938d1df1008d6c637cb99d7deaa",
+      "bus_mv": 12043,
+      "frames": 65904,
+      "peak_cycles": 2832,
+      "stack_free_bytes": 560,
+      "highz": true,
+      "board_fault": 0,
+      "ma": 120,
+      "duration_ms": 3000,
+      "slots": [
+        2778,
+        2832,
+        2820,
+        2818,
+        2728,
+        2832,
+        2728,
+        2818,
+        2696,
+        2824,
+        2646,
+        2818,
+        2664,
+        2818,
+        2646,
+        2818,
+        2672,
+        2818,
+        2646,
+        2818
+      ],
+      "segments": [
+        {
+          "ehz": 2.0,
+          "anchor": 5572,
+          "snapshots": 29,
+          "sampled_ms": 1818,
+          "peak_at_count": 10451,
+          "peak_error_deg": 116.373,
+          "travel_at_stop_request_counts": 4879
+        }
+      ],
+      "status": "tracking_stop"
+    },
+    {
+      "id": "field125_rev",
+      "sha256": "6f194b7a718af754ac243fddf30f8c9981c3784aceec97ed66c513e8a0dab67b",
+      "bus_mv": 12032,
+      "frames": 86431,
+      "peak_cycles": 2846,
+      "stack_free_bytes": 560,
+      "highz": true,
+      "board_fault": 0,
+      "ma": 125,
+      "duration_ms": 3000,
+      "slots": [
+        2778,
+        2832,
+        2820,
+        2840,
+        2730,
+        2830,
+        2728,
+        2846,
+        2696,
+        2840,
+        2646,
+        2844,
+        2664,
+        2844,
+        2646,
+        2828,
+        2672,
+        2838,
+        2646,
+        2830
+      ],
+      "segments": [
+        {
+          "ehz": -2.0,
+          "anchor": 10383,
+          "snapshots": 46,
+          "sampled_ms": 2789,
+          "peak_at_count": 812,
+          "peak_error_deg": 93.9,
+          "travel_at_stop_request_counts": -9571
+        }
+      ],
+      "status": "tracking_stop"
+    },
+    {
+      "id": "field1",
+      "sha256": "515ec87bcac7b0bb2a7460c7fb378ac41ee3659cf5960d43cf9714ba70d76995",
+      "bus_mv": 12021,
+      "frames": 206729,
+      "peak_cycles": 2844,
+      "stack_free_bytes": 560,
+      "highz": true,
+      "board_fault": 0,
+      "ma": 125,
+      "duration_ms": 3000,
+      "slots": [
+        2792,
+        2828,
+        2820,
+        2828,
+        2728,
+        2828,
+        2728,
+        2834,
+        2696,
+        2844,
+        2646,
+        2828,
+        2664,
+        2828,
+        2646,
+        2828,
+        2672,
+        2828,
+        2646,
+        2828
+      ],
+      "segments": [
+        {
+          "ehz": 1.0,
+          "anchor": 9829,
+          "snapshots": 45,
+          "sampled_ms": 2930,
+          "peak_at_count": 10453,
+          "expected_turns": 0.325,
+          "field_turns": 2.27499,
+          "rotor_turns": 0.3172,
+          "error_pct": 2.40009,
+          "peak_error_deg": 86.35803
+        },
+        {
+          "ehz": -1.0,
+          "anchor": 15018,
+          "snapshots": 47,
+          "sampled_ms": 2963,
+          "peak_at_count": 13444,
+          "expected_turns": -0.325,
+          "field_turns": -2.27501,
+          "rotor_turns": -0.32916,
+          "error_pct": 1.2808,
+          "peak_error_deg": 71.43311
+        }
+      ],
+      "status": "completed"
+    },
+    {
+      "id": "field2_compare",
+      "sha256": "777b838c69aeb1c7bd547cbc42b2c623c6cd150bcb8f9d6bc98380f0cf0e9de3",
+      "bus_mv": 12004,
+      "frames": 68804,
+      "peak_cycles": 2844,
+      "stack_free_bytes": 560,
+      "highz": true,
+      "board_fault": 0,
+      "ma": 125,
+      "duration_ms": 3000,
+      "slots": [
+        2778,
+        2840,
+        2820,
+        2840,
+        2728,
+        2840,
+        2728,
+        2844,
+        2696,
+        2840,
+        2646,
+        2840,
+        2664,
+        2840,
+        2646,
+        2840,
+        2672,
+        2840,
+        2686,
+        2840
+      ],
+      "segments": [
+        {
+          "ehz": 2.0,
+          "anchor": 9603,
+          "snapshots": 31,
+          "sampled_ms": 1925,
+          "peak_at_count": 15143,
+          "peak_error_deg": 92.032,
+          "travel_at_stop_request_counts": 5540
+        }
+      ],
+      "status": "tracking_stop"
+    }
+  ],
+  "notes": [
+    "Three software tracking stops occurred on the first direction. An aborted segment is excluded from completion and timing acceptance even when the observed peak was below 2880 cycles.",
+    "Each motion preflight saw 128 clean frames, no weak batches, span 0. All exported motion samples reported valid CRC and Mg 0.",
+    "Current limit checks use 1 kHz history. Early STOP was measured during velocity control, not within a 20 ms current pulse. High impedance does not imply immediate mechanical standstill.",
+    "Eleven calibrations after one battery reconnect. No independent cold-cycle repetitions or low-voltage pack tests.",
+    "Peak electrical error refers to sampled SWD telemetry. The last sampled position before STOP is not a measurement of final shaft position."
+  ],
+  "idle_start": {
+    "bus_mv": 11992,
+    "highz": true,
+    "frames": 0,
+    "sha256": "08a5ac3366f3e89e67fd313254249d95152cc99b4ae5d6ce18035f43fb73bf37"
+  },
+  "flash_original": {
+    "bus_mv": 11982,
+    "highz": true,
+    "frames": 0,
+    "sha256": "48714edda4e6b421cb63cf0a5752c22cfdf3cce791e993b038dae3e6f294cad2",
+    "image_sha256": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61"
+  }
+}

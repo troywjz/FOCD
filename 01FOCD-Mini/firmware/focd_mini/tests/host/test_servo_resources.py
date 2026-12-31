@@ -13,6 +13,53 @@ from analyze_velocity import metrics
 
 
 class ResourceTests(unittest.TestCase):
+    def test_idle_encoder(self):
+        from unittest.mock import patch
+        import encoder_idle as idle
+
+        self.assertEqual(idle.decode(6947968), (6785, 2))
+        for bad in (0, 0xFFFFFF, 6947969):
+            with self.assertRaises(ValueError):
+                idle.decode(bad)
+        with (
+            patch.object(idle, "address", return_value=16),
+            patch.object(idle, "idle"),
+            patch.object(idle, "capture", return_value=[6947968] * 16),
+            patch.object(idle, "decode") as decoded,
+        ):
+
+            def verify(stop=False):
+                return idle.qualify(None, None, lambda: stop, sleep=lambda _: None, clock=lambda: 0)
+
+            decoded.side_effect = [(6785, 2)] * 16 + [(16383, 0), (0, 0)] * 64
+            self.assertEqual(verify(), dict(clean_frames=128, weak_batches=1, span_counts=1))
+            decoded.side_effect = None
+            for mg in (1, 2, 3, 8, 10):
+                decoded.return_value = (6785, mg)
+                with self.assertRaises(ValueError):
+                    verify()
+            with self.assertRaises(InterruptedError):
+                verify(True)
+            decoded.side_effect = [(6785, 0), (6812, 0)] * 8
+            with self.assertRaisesRegex(ValueError, "jitter"):
+                verify()
+
+    def test_current_shutdown(self):
+        from servo_trial import check_shutdown
+
+        final = dict(mode=0, motion_fault=0, runtime_fault=0)
+        board = [0] * 16
+        board[2] = 4
+        check_shutdown(final, board, [[0]])
+        for key in final:
+            with self.assertRaises(ValueError):
+                check_shutdown(dict(final, **{key: 1}), board, [[0]])
+        with self.assertRaises(ValueError):
+            check_shutdown(final, board, [[1]])
+        board[3] = 13
+        with self.assertRaises(ValueError):
+            check_shutdown(final, board, [[0]])
+
     def test_electrical_turns_and_slip(self):
         from electrical_travel import FieldTravel
 
@@ -158,6 +205,44 @@ class ResourceTests(unittest.TestCase):
             return "\n".join(k + "=" + json.dumps(v) for k, v in row.items())
 
         self.assertEqual(timing(encode(log), digest)["peak_cycles"], 2880)
+        # A fully timed electrical command can still miss a field revolution.
+        phase = ((16000 - 398) * 28) % 65536
+        electrical = dict(
+            log,
+            START=dict(log["START"], ehz=2, duration_ms=3000),
+            DONE=dict(log["DONE"], trial_ms=3100),
+            ANCHOR=dict(index=0, raw_angle=16000, phase=phase),
+            PREPARED=dict(supply=dict(cells=3)),
+        )
+        del electrical["SAMPLE"]
+
+        def trial(follows):
+            records = [encode(electrical)]
+            for i in range(47):
+                turns = min(i / 10, 4.55)
+                pos = 16000 + (round(turns * 16384 / 7) if follows else 0)
+                records.append(
+                    encode(
+                        dict(
+                            SAMPLE=dict(
+                                index=0,
+                                crc_ok=True,
+                                mg=0,
+                                raw_angle=pos % 16384,
+                                position=pos,
+                                elapsed_ms=i * 50,
+                                phase16=(phase + round(turns * 65536)) % 65536,
+                            )
+                        )
+                    )
+                )
+            return "\n".join(records)
+
+        self.assertEqual(timing(trial(True), digest)["peak_cycles"], 2880)
+        with self.assertRaisesRegex(ValueError, "tracking error"):
+            timing(trial(False), digest)
+        with self.assertRaisesRegex(ValueError, "inconsistent travel"):
+            timing(trial(True) + '\nTRAVEL={"index":0}', digest)
         for key, value in (
             ("HIGHZ", False),
             ("SERVO", dict(log["SERVO"], slot_cycles=[2850] * 20)),

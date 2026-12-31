@@ -1,0 +1,390 @@
+{
+  "date": "2026-12-31",
+  "condition": "3S, stationary unloaded bench, software resets only",
+  "image_sha256": {
+    "d": "e0a3d12cf266cd81796953f54c31a5328465e9c73ff591391d2935fcfa6ec017",
+    "e": "8c58d204afa08a1b705d1c803fc21567d1702a0eebd72824af7fab95c3e328ed"
+  },
+  "ssi": [
+    {
+      "trial": "d_read1",
+      "sha256": "126f314d91c1d2b623e9baf92eb26942abc6d5b2fb92a52685666cd1c2e30c83",
+      "complete": true,
+      "elapsed_s": 6.703,
+      "9_MHz": {
+        "frames": 640,
+        "mg": {
+          "2": 640
+        },
+        "span_counts": 29,
+        "first": [
+          6785
+        ],
+        "last": [
+          6812
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 640,
+        "mg": {
+          "2": 640
+        },
+        "span_counts": 34,
+        "first": [
+          6798
+        ],
+        "last": [
+          6812
+        ]
+      }
+    },
+    {
+      "trial": "d_read2",
+      "sha256": "ab8bcba168bd7e0ec58f58d8cc703d51e9f90fb6e810eeeb92d8d098f2d89c53",
+      "complete": false,
+      "elapsed_s": 1.968,
+      "excluded": "Capture ended early. Cause unresolved. Excluded from frame totals.",
+      "9_MHz": {
+        "frames": 192,
+        "mg": {
+          "2": 192
+        },
+        "span_counts": 22,
+        "first": [
+          6812
+        ],
+        "last": [
+          6818
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 192,
+        "mg": {
+          "2": 192
+        },
+        "span_counts": 17,
+        "first": [
+          6800
+        ],
+        "last": [
+          6805
+        ]
+      }
+    },
+    {
+      "trial": "d_read3",
+      "sha256": "016d18ba1a6569fa408513b04a683884eb8ca26c9b3b9f4763b5f83f45137f6f",
+      "complete": true,
+      "elapsed_s": 14.344,
+      "9_MHz": {
+        "frames": 1360,
+        "mg": {
+          "2": 1360
+        },
+        "span_counts": 47,
+        "first": [
+          6799
+        ],
+        "last": [
+          6812
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 1360,
+        "mg": {
+          "2": 1360
+        },
+        "span_counts": 47,
+        "first": [
+          6804
+        ],
+        "last": [
+          6796
+        ]
+      }
+    }
+  ],
+  "preflight": [
+    {
+      "trial": "e_idle",
+      "weak_batches": 31,
+      "clean_batches": 0,
+      "accepted": false,
+      "highz": true,
+      "sha256": "c1cf0ae6d7846da4680db99639faf37ed16bebf295e4c93c873889c8edcfef9c"
+    },
+    {
+      "trial": "e_current_gate",
+      "weak_batches": 31,
+      "clean_batches": 0,
+      "accepted": false,
+      "highz": true,
+      "sha256": "708427d4efdaec68e89aabc11cf4f25963b350b529b9306beafaf4e975532f97"
+    },
+    {
+      "trial": "e_electric_gate",
+      "weak_batches": 31,
+      "clean_batches": 0,
+      "accepted": false,
+      "highz": true,
+      "sha256": "db12b33add6aff30cbebac76e525ec04ef6c20f41549f91658918cd1de0c4fd8"
+    }
+  ],
+  "neutral": [
+    {
+      "trial": "e_zero1",
+      "sha256": "bf7cc98ac42cc68b42c2caac9c75ad854f4ddacd38ce5fc585a4c0f0c656011f",
+      "bus_mv": 12042,
+      "hiz": [
+        2072,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2073,
+        2065,
+        2060
+      ],
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free": 792,
+      "highz": true
+    },
+    {
+      "trial": "e_zero2",
+      "sha256": "2520c6d99f777db7547d7fdfacfaef3264a5168452fd3bd805bd13d433c4402f",
+      "bus_mv": 12063,
+      "hiz": [
+        2072,
+        2071,
+        2075
+      ],
+      "neutral": [
+        2074,
+        2065,
+        2060
+      ],
+      "frames": 800,
+      "peak_cycles": 2012,
+      "stack_free": 792,
+      "highz": true
+    },
+    {
+      "trial": "e_zero3",
+      "sha256": "81eeaaec866af48923871ffbf9f65d28a17fb3e4503b18abeaf1b9416ee43abb",
+      "bus_mv": 12045,
+      "hiz": [
+        2072,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2074,
+        2064,
+        2060
+      ],
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free": 792,
+      "highz": true
+    },
+    {
+      "trial": "e_zero4",
+      "sha256": "3fc103d9ef844fd430c91b010c745ac6e878f356a6917829bced5802f9e3c434",
+      "bus_mv": 12052,
+      "hiz": [
+        2072,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2074,
+        2065,
+        2060
+      ],
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free": 792,
+      "highz": true
+    },
+    {
+      "trial": "e_zero5",
+      "sha256": "e1b897ba54612dcb3f1015f48eed7f0006febf1dc031bb4c3dc06d7ba637a727",
+      "bus_mv": 12107,
+      "hiz": [
+        2073,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2074,
+        2065,
+        2061
+      ],
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free": 792,
+      "highz": true
+    },
+    {
+      "trial": "e_zero6",
+      "sha256": "80f71d85d389a6ba3cfcc4f7012a583b7433f1058f09950b31f0ef867a05f4fc",
+      "bus_mv": 12014,
+      "hiz": [
+        2072,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2075,
+        2066,
+        2061
+      ],
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free": 792,
+      "highz": true
+    },
+    {
+      "trial": "e_zero7",
+      "sha256": "c0b4477238cc8c8bbe9177e87c1637e04693af41b23673ba9a8f08c730453d50",
+      "bus_mv": 12114,
+      "hiz": [
+        2071,
+        2071,
+        2075
+      ],
+      "neutral": [
+        2074,
+        2064,
+        2060
+      ],
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free": 792,
+      "highz": true
+    },
+    {
+      "trial": "e_zero8",
+      "sha256": "49233ac54155cb4de33298da683894c52a429d2fdc2e0eccacb3948abac02ecf",
+      "bus_mv": 12126,
+      "hiz": [
+        2072,
+        2071,
+        2074
+      ],
+      "neutral": [
+        2074,
+        2064,
+        2061
+      ],
+      "frames": 800,
+      "peak_cycles": 2014,
+      "stack_free": 792,
+      "highz": true
+    }
+  ],
+  "replay": [
+    {
+      "source": "a_current_p",
+      "result": "fault or incomplete board state at shutdown",
+      "peak_cycles": 2664
+    },
+    {
+      "source": "b_n10",
+      "result": "pass",
+      "peak_cycles": 2618
+    },
+    {
+      "source": "b_n20",
+      "result": "pass",
+      "peak_cycles": 2618
+    },
+    {
+      "source": "b_p10",
+      "result": "pass",
+      "peak_cycles": 2618
+    },
+    {
+      "source": "b_p20",
+      "result": "pass",
+      "peak_cycles": 2618
+    },
+    {
+      "source": "c_n20",
+      "result": "pass",
+      "peak_cycles": 2618
+    },
+    {
+      "source": "c_p20",
+      "result": "pass",
+      "peak_cycles": 2618
+    },
+    {
+      "source": "a_elec",
+      "result": "electrical tracking error exceeds 90 degrees",
+      "peak_cycles": 2912
+    },
+    {
+      "source": "b_elec",
+      "result": "electrical tracking error exceeds 90 degrees",
+      "peak_cycles": 2846
+    },
+    {
+      "source": "b_elec125",
+      "result": "pass",
+      "peak_cycles": 2846
+    },
+    {
+      "source": "b_guard",
+      "result": "pass",
+      "peak_cycles": 2864
+    },
+    {
+      "source": "b_rev125",
+      "result": "electrical tracking error exceeds 90 degrees",
+      "peak_cycles": 2848
+    },
+    {
+      "source": "c_120",
+      "result": "aborted motion, use a complete run for timing",
+      "peak_cycles": 2848
+    },
+    {
+      "source": "c_pair",
+      "result": "pass",
+      "peak_cycles": 2846
+    },
+    {
+      "source": "b_full_n",
+      "result": "pass",
+      "peak_cycles": 2812
+    },
+    {
+      "source": "b_full_p",
+      "result": "pass",
+      "peak_cycles": 2750
+    },
+    {
+      "source": "c_full_p",
+      "result": "board fault, inactive scheduler or cadence violation",
+      "peak_cycles": 2750
+    }
+  ],
+  "restored": {
+    "image_sha256": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61",
+    "bus_mv": 12075,
+    "control_frames": 0,
+    "highz": true
+  },
+  "notes": [
+    "Raw frames sampled in 16-frame bursts, 9 MHz stream vs 4.5 MHz polled. CRC verified on the host. MG=2 is a sensor status, not a field-strength measurement.",
+    "MOL2 only. 400 Hi-Z and 400 neutral frames per trial. No phase probe, position feedback, or motion enable. No cold starts.",
+    "Replay references bench_checks_20261231.json. Earlier runs are not measurements of this new firmware under motion.",
+    "The firmware matched clean Git builds. Host-only logging and cancellation handling were refined offline after the bench run."
+  ],
+  "firmware_commits": {
+    "d": "80e455d22fae722e0a96fb48459b0992730ee5e8",
+    "e": "3288ad119d50ddc9522aea7fbd56f029d53ecaf9"
+  }
+}
