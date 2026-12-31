@@ -23,6 +23,7 @@ p.add_argument('--stop-file',type=Path)
 a=p.parse_args()
 if not 100<=a.probe_mv<=200:p.error('--probe-mv must be 100..200')
 servo='servo_slot_peak' in Path('symbols.txt').read_text()
+tracking='servo_field_profile' in Path('symbols.txt').read_text()
 if a.ma is None:a.ma=125 if servo else 150
 if servo and a.ma>125:p.error('servo electrical trial limited to 125 mA')
 if servo and not a.zero_only:
@@ -30,6 +31,8 @@ if servo and not a.zero_only:
 for hz in a.ehz:encode_jog(hz,a.ma,a.duration_ms)
 if not a.zero_only:
     profile=json.loads(Path('sensor_profile.json').read_text(encoding='utf-8'))
+    if tracking and (profile['pole_pairs'],profile['electrical_zero'],profile['encoder_direction'])!=(7,398,1):
+        p.error("field tracking requires the calibrated 7-pair positive encoder at zero 398")
 image,layout=motion_stlink.load_manifest('manifest.json')
 if not a.drive:emit('OFFLINE',{'zero_only':a.zero_only,'ehz':a.ehz,'ma':a.ma,'probe_mv':a.probe_mv,'duration_ms':a.duration_ms});raise SystemExit(0)
 def stop_requested():
@@ -59,6 +62,9 @@ with motor_lab.connect() as probe:
             emit('ENCODER_READY',qualify(t,Path('symbols.txt'),stop_requested))
         prepared=client.prepare_operating(cancelled=stop_requested)
         emit('PREPARED',prepared)
+        if tracking:
+            if prepared['supply']['cells']!=3:raise ValueError("field tracking requires a 3S supply")
+            emit('FIELD_TRACKING',True)
         sensor=SensorCalibrationClient(t,layout,client.motion,encoderless=client,allow_weak=not servo)
         if servo:
             sensor._sensor_sample(client.motion.report())  # before the phase probe
@@ -119,3 +125,8 @@ with motor_lab.connect() as probe:
         if servo:
             from servo_evidence import read_evidence
             emit('SERVO',read_evidence(t))
+            if tracking:
+                symbols={f[3]:int(f[0],16) for f in (line.split() for line in Path('symbols.txt').read_text().splitlines()) if len(f)==4}
+                count=t.word(symbols['servo_history_count'])
+                data=list(struct.iter_unpack('<4h',t._read(symbols['servo_history'],256)))
+                emit('FIELD_HISTORY',[data[i%32] for i in range(max(0,count-32),count)])

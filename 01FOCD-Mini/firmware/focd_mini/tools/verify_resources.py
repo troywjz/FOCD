@@ -215,7 +215,8 @@ def inspect(args):
         blob = binary.read_bytes()
     digest = hashlib.sha256(blob).hexdigest()
     metrics = dict(
-        profile="MotionServoRipple" if "servo_ripple_table" in symbols else "MotionServo",
+        profile=("MotionServoField" if "servo_field_profile" in symbols else
+                 "MotionServoRipple" if "servo_ripple_table" in symbols else "MotionServo"),
         image_sha256=digest,
         flash_bytes=len(blob),
         sram_budget_remaining=POLICY["sram_max_bytes"] - used,

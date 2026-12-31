@@ -96,6 +96,13 @@ typedef struct {
   ServoStall stall;
   uint8_t adc_magnitude[256]; /* exact shared scale for Hi-Z and PWM offsets */
   bool adc_lut_ready;
+#ifdef FOCD_SERVO_FIELD
+  struct {
+    int16_t error, torque, cogging, d, q, vd, vq;
+    uint16_t phase;
+    bool active, anchored;
+  } field;
+#endif
 #endif
 #ifndef FOCD_MOTION_SERVO
   bool music_prepare_in_main;

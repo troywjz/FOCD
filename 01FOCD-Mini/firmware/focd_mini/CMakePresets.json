@@ -79,6 +79,13 @@
             "cacheVariables": { "FOCD_SERVO_RIPPLE_MA": "96" }
         },
         {
+            "name": "MotionServoField",
+            "inherits": "MotionServoRipple",
+            "displayName": "3S synchronized electrical trajectory (bench only)",
+            "binaryDir": "${sourceDir}/build/motion_servo_field",
+            "cacheVariables": { "FOCD_SERVO_FIELD": "ON" }
+        },
+        {
             "name": "MotionRecital",
             "inherits": "MotionAdaptive",
             "displayName": "Buffered stator music",
@@ -89,6 +96,7 @@
     "buildPresets": [
         { "name": "MotionServo", "configurePreset": "MotionServo" },
         { "name": "MotionServoRipple", "configurePreset": "MotionServoRipple" },
+        { "name": "MotionServoField", "configurePreset": "MotionServoField" },
         { "name": "MotionRecital", "configurePreset": "MotionRecital" },
         {
             "name": "Debug",
