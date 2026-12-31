@@ -68,6 +68,9 @@ static ServoZero servo_zero;
 /* Max body cycles per 50 us slot, sampled after the deadline check. */
 MOTION_SWDEXPORT volatile uint32_t servo_slot_peak[20];
 MOTION_SWDEXPORT volatile uint32_t servo_zero_trip[4];
+/* Fault 17 detail, published only after physical shutdown. Bit mask:
+ * conversion, U, V, W, residual, converted bus, published bus. */
+MOTION_SWDEXPORT volatile int32_t servo_neutral_detail[9];
 #define ZERO_ANALYZE(out) ServoZero_Finish(&servo_zero,(out))
 #else
 static SyncSamples zero_samples;
@@ -588,6 +591,38 @@ static MOTION_OUTLINE bool validate_operating_calibration(uint16_t candidate_zer
   }
   return true;
 }
+#ifdef FOCD_MOTION_SERVO
+static MOTION_OUTLINE void diagnose_neutral_trip(const uint16_t raw[3])
+{
+  const uint16_t counts[4]={raw[0],raw[1],raw[2],(uint16_t)motion_board_report.vbat_raw};
+  const MiniFocConfig *limit=&runtime_config.foc;
+  MiniAdcSample sample;
+  MiniAdcResult status=MiniAdc_ConvertPrepared(&neutral_adc,counts,&sample);
+  int32_t reason=0, residual=0;
+  if(status!=MINI_ADC_OK)reason=1;
+  else {
+    for(unsigned i=0;i<3U;i++){
+      residual+=sample.ma[i];
+      if(sample.ma[i]>limit->max_current_ma || sample.ma[i]< -(int32_t)limit->max_current_ma)
+        reason|=2<<i;
+    }
+    if(residual>limit->max_residual_ma || residual< -(int32_t)limit->max_residual_ma)reason|=16;
+    if(sample.bus_mv<limit->min_bus_mv || sample.bus_mv>limit->max_bus_mv)reason|=32;
+  }
+  if(motion_board_report.vbat_mv<limit->min_bus_mv || motion_board_report.vbat_mv>limit->max_bus_mv)reason|=64;
+  servo_neutral_detail[1]=status;
+  for(unsigned i=0;i<3U;i++){
+    servo_zero_trip[i]=raw[i];
+    servo_neutral_detail[2+i]=sample.ma[i];
+  }
+  servo_neutral_detail[5]=residual;
+  servo_neutral_detail[6]=counts[3];
+  servo_neutral_detail[7]=sample.bus_mv;
+  servo_neutral_detail[8]=motion_board_report.vbat_mv;
+  servo_zero_trip[3]=zero_count+1U;
+  servo_neutral_detail[0]=reason;
+}
+#endif
 static MOTION_OUTLINE bool neutral_sample_safe(const uint16_t raw[3])
 {
   uint16_t counts[4]={raw[0],raw[1],raw[2],(uint16_t)motion_board_report.vbat_raw};
@@ -697,6 +732,11 @@ void MotionBoard_Init(void)
   motion_board_first_fault=(MotionBoardFirstFault){0};
   motion_driver_setup=(MotionDriverSetup){0};
   motion_zero_report=(MotionZeroReport){0};
+#ifdef FOCD_MOTION_SERVO
+  for(unsigned i=0;i<4;i++)servo_zero_trip[i]=0;
+  for(unsigned i=0;i<9;i++)servo_neutral_detail[i]=0;
+  for(unsigned i=0;i<20;i++)servo_slot_peak[i]=0;
+#endif
   motion_adc_trace=(MotionAdcTrace){.magic=0x31525441U}; /* ATR1 */
   adc_trace_armed=false;
   neutral_phase=neutral_armed=neutral_capture_requested=operating_prepare=false;neutral_actuator=NULL;
@@ -1036,8 +1076,7 @@ static MOTION_OUTLINE void capture_zero_frame(const uint16_t raw[3],uint16_t ent
       if(!neutral_sample_safe(raw)){
         motion_zero_report.result=17U;set_fault(17U);
 #ifdef FOCD_MOTION_SERVO
-        for(unsigned k=0;k<3;k++)servo_zero_trip[k]=raw[k];
-        servo_zero_trip[3]=zero_count+1U;
+        diagnose_neutral_trip(raw);
 #endif
         return;
       }
