@@ -48,15 +48,26 @@ class ResourceTests(unittest.TestCase):
         sensor = [0x31534E45, 1, 12, 0, 2, 12, 0, 0]
         transport = MagicMock()
         transport.layout = {"board_report": 1, "sensor_report": 2, "upload": 3}
+        listing = MagicMock()
+        listing.read_text.return_value = "20002ee4 00000003 b cached_ssi"
+        transport._read.return_value = (6947968).to_bytes(3, "big") + b"\xff"  # archived Mg=2
         regs = {0x4001080C: 32}
         transport.word.side_effect = lambda a: regs.get(a, 0)
         transport.read.side_effect = lambda a, n: (
             struct.pack("<16I", *board) if a == 1 else struct.pack("<8I", *sensor)
         )
         with patch("builtins.print"):
-            self.assertTrue(idle.weak_reset_required(transport, report))
+            self.assertTrue(idle.weak_reset_required(transport, report, listing))
+            transport._read.assert_called_once_with(0x20002EE4, 4)
+            transport._read.return_value = (6947969).to_bytes(3, "big") + b"\xff"
+            with self.assertRaisesRegex(ValueError, "CRC"):
+                idle.weak_reset_required(transport, report, listing)
+            transport._read.return_value = (4914221).to_bytes(3, "big") + b"\xff"  # healthy
+            with self.assertRaisesRegex(RuntimeError, "disagrees"):
+                idle.weak_reset_required(transport, report, listing)
+            transport._read.return_value = (6947968).to_bytes(3, "big") + b"\xff"
             regs[3] = 0x504F5453
-            self.assertTrue(idle.weak_reset_required(transport, report))
+            self.assertTrue(idle.weak_reset_required(transport, report, listing))
             regs[3] = 0
         for index, value in ((4, 10), (4, 1), (4, 0), (5, 11), (2, 10)):
             old = sensor[index]
@@ -81,6 +92,7 @@ class ResourceTests(unittest.TestCase):
         self.assertFalse(idle.weak_reset_required(transport, dict(report, runtime_fault=0)))
         with (
             patch.object(idle.motor_lab, "connect"),
+            patch.object(idle, "latched_word", return_value=6947968),
             patch.object(idle.motor_lab, "cube") as cube,
             patch.object(idle.motion_stlink, "StlinkMotionTransport", return_value=transport),
             patch.object(idle.time, "sleep"),
@@ -96,6 +108,21 @@ class ResourceTests(unittest.TestCase):
             cube.assert_not_called()
             idle.reset_weak_latch(None, None, lambda: False)
             cube.assert_called_once_with("reset", Path.cwd())
+
+    def test_cached_ssi_uses_aligned_swd(self):
+        from unittest.mock import MagicMock
+        import encoder_idle as idle
+        from motion_stlink import StlinkMotionTransport
+
+        for offset in range(4):
+            probe, listing = MagicMock(), MagicMock()
+            listing.read_text.return_value = f"2000000{offset} 00000003 b cached_ssi"
+            buf = bytearray([255] * 8)
+            buf[offset:offset+3] = (6947968).to_bytes(3, "big")
+            probe.read_mem32.side_effect = lambda a, n, *_: buf[:n]
+            t = StlinkMotionTransport(probe, b"", dict(upload=0, report=0))
+            self.assertEqual(idle.latched_word(t, listing), 6947968)
+            probe.read_mem32.assert_called_once_with(0x20000000, 4 if offset < 2 else 8, 0, 0)
 
     def test_inhibited_watch_and_recovery(self):
         import encoder_idle as idle
@@ -130,7 +157,14 @@ class ResourceTests(unittest.TestCase):
             ):
                 return idle.watch(None, None, 2, lambda: stop, clock=lambda: now[0], sleep=wait)
 
-        self.assertEqual(attempt([weak, weak, ok, ok] + [ok] * 8)["clean_frames"], 128)
+        observed = attempt([weak, weak, ok, ok] + [ok] * 8)
+        self.assertEqual(observed["clean_frames"], 128)
+        self.assertTrue(observed["watch"]["weak_seen"])
+        self.assertEqual(observed["watch"]["batches_by_mhz"][9]["weak"], 1)
+        with self.assertRaisesRegex(ValueError, "persistent weak"):
+            attempt([ok, ok, weak, ok] + [ok] * 8)
+        with self.assertRaisesRegex(ValueError, "recurred"):
+            attempt([ok] * 4 + [weak] + [ok] * 8)
         with self.assertRaisesRegex(ValueError, "persistent weak"):
             attempt([weak] * 4)
         with self.assertRaisesRegex(ValueError, "lost"):

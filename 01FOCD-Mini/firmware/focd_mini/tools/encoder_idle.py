@@ -49,7 +49,21 @@ def idle(t):
     inhibited(t)
 
 
-def weak_reset_required(t, report):
+def latched_word(t, listing):
+    """Read the stopped SPI cache, not the previous good angle in the snapshot."""
+    for row in listing.read_text(encoding="utf8").splitlines():
+        f = row.split()
+        if len(f) == 4 and f[-1] == "cached_ssi":
+            addr = int(f[0], 16)
+            if int(f[1], 16) == 3 and 0x20000000 <= addr <= 0x20005000 - 3:
+                # SWD transport is word-aligned. Keep only the three SSI bytes.
+                offset = addr % 4
+                block = t._read(addr - offset, 4 if offset <= 1 else 8)
+                return int.from_bytes(block[offset:offset + 3], "big")
+    raise ValueError("missing stopped SSI frame")
+
+
+def weak_reset_required(t, report, listing=Path("symbols.txt")):
     """Reject unrelated faults. Never clear a fault as a side effect of a motion command."""
     inhibited(t)
     board = struct.unpack("<16I", t.read(t.layout["board_report"], 64))
@@ -74,7 +88,12 @@ def weak_reset_required(t, report):
     sensor = struct.unpack("<8I", t.read(t.layout["sensor_report"], 32))
     if sensor[:3] != (0x31534E45, 1, report["snapshot_seq"]) or sensor[5] != 12 or sensor[4] not in (2, 6):
         raise RuntimeError("not an isolated weak-field latch")
-    print("WEAK_LATCH=" + json.dumps(dict(board=board, motion=report, sensor=sensor,commit=commit)), flush=True)
+    raw = latched_word(t, listing)
+    print("WEAK_LATCH=" + json.dumps(dict(board=board, motion=report, sensor=sensor, commit=commit,
+                                          raw_ssi=raw)), flush=True)
+    if decode(raw)[1] != sensor[4]:
+        raise RuntimeError("SSI field disagrees with the fault snapshot")
+    inhibited(t)
     return True
 
 
@@ -91,6 +110,7 @@ def reset_weak_latch(image, layout, cancelled):
         motor_lab.cube("reset", Path.cwd())
         time.sleep(1.2)
     print("MCU_RESET=" + json.dumps(reset), flush=True)
+    return reset
 
 
 def address(listing):
@@ -200,6 +220,9 @@ def watch(t, listing, seconds, cancelled, *, clock=time.monotonic, sleep=time.sl
     start = clock()
     previous = None
     states = Counter()
+    by_clock = {9: Counter(), 4.5: Counter()}
+    last_time = {}
+    max_gap = 0
     first = None
     low = high = 0
     weak_seen = False
@@ -225,16 +248,22 @@ def watch(t, listing, seconds, cancelled, *, clock=time.monotonic, sleep=time.sl
                     first_ts = supply["mcu_ts_mv"]
                 supply["mcu_delta_c"] = round((first_ts - supply["mcu_ts_mv"]) / 4.3, 2)
             print("POWER=" + json.dumps(dict(age_s=round(clock() - start, 3), **supply)), flush=True)
+        clean_pair = True
         for slow in (False, True):
             if cancelled():
                 raise InterruptedError("STOP during idle watch")
             raw = capture(t, addr, slow)
             age = round(clock() - start, 3)
-            print("BURST=" + json.dumps([age, 4.5 if slow else 9, raw]), flush=True)
+            hz = 4.5 if slow else 9
+            print("BURST=" + json.dumps([age, hz, raw]), flush=True)
+            max_gap = max(max_gap, age - last_time.get(hz, 0))
+            last_time[hz] = age
             state = field_state(raw)
             states[state] += 1
+            by_clock[hz][state] += 1
+            clean_pair &= state == "normal"
             if state != previous:
-                print("FIELD_STATE=" + json.dumps(dict(age_s=age, state=state)), flush=True)
+                print("FIELD_STATE=" + json.dumps(dict(age_s=age, mhz=hz, state=state)), flush=True)
                 previous = state
             if state in ("strong_or_invalid", "lost"):
                 raise ValueError("unsafe field status: " + state)
@@ -250,16 +279,21 @@ def watch(t, listing, seconds, cancelled, *, clock=time.monotonic, sleep=time.sl
     result = dict(
         samples=2 * seconds * 16,
         states=dict(states),
+        batches_by_mhz=by_clock,
+        max_gap_s=round(max_gap, 3),
         span_counts=high - low,
         elapsed_s=round(clock() - start, 3),
         weak_seen=weak_seen,
     )
     print("WATCH=" + json.dumps(result), flush=True)
-    if previous != "normal":
+    if not clean_pair:
         raise ValueError("persistent weak field at end of watch")
     if high - low > MAX_SPAN_COUNTS:
         raise ValueError("stationary drift outside preflight limit")
-    return qualify(t, listing, cancelled, clock=clock, sleep=sleep)
+    check = qualify(t, listing, cancelled, clock=clock, sleep=sleep)
+    if check["weak_batches"]:
+        raise ValueError("weak field recurred in final qualification")
+    return dict(check, watch=result)
 
 
 def qualify(t, listing, cancelled, *, sleep=time.sleep, clock=time.monotonic):
@@ -332,8 +366,9 @@ def main():
     if not a.connect:
         return
     cancelled = Path("stop.request").exists
+    reset = False
     if a.recover_weak:
-        reset_weak_latch(image, layout, cancelled)
+        reset = reset_weak_latch(image, layout, cancelled)
         a.watch_seconds = 30
     with motor_lab.connect() as probe:
         t = motion_stlink.StlinkMotionTransport(probe, image, layout)
@@ -348,6 +383,8 @@ def main():
                     if a.watch_seconds
                     else qualify(t, listing, cancelled)
                 )
+                if a.recover_weak:
+                    result["mcu_reset"] = reset
                 print("QUALIFIED=" + json.dumps(result))
             except (ValueError, RuntimeError, InterruptedError) as error:
                 print("REJECTED=" + json.dumps(str(error)))
