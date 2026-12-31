@@ -242,6 +242,24 @@ static MOTION_OUTLINE void capture_adc_trip(const RuntimeInput *in,const MiniAdc
   __asm volatile("" ::: "memory");
   motion_adc_trip.magic=MOTION_ADC_TRIP_MAGIC;
 }
+#ifdef FOCD_MOTION_SERVO
+/* For gain 1200, each magnitude up to 255 codes rounds to <= 187 mA.
+ * A valid zero is 1024..3072. Any near-zero sample is therefore off
+ * both rails. Reuse the full converter for every other input or scale. */
+static inline MiniAdcResult servo_convert(const MotionRuntime *r,const MiniAdcPrepared *p,
+                                         const uint16_t raw[4],MiniAdcSample *out)
+{
+  int32_t u=(int32_t)raw[0]-p->zero[0],v=(int32_t)raw[1]-p->zero[1],w=(int32_t)raw[2]-p->zero[2];
+  uint32_t a=u<0?-u:u,b=v<0?-v:v,c=w<0?-w:w;
+  if(!r->adc_lut_ready || p->valid!=1U || (a|b|c)>255U || (uint32_t)(raw[3]-1)>4093U)
+    return MiniAdc_ConvertPrepared(p,raw,out);
+  out->ma[0]=u<0?-r->adc_magnitude[a]:r->adc_magnitude[a];
+  out->ma[1]=v<0?-r->adc_magnitude[b]:r->adc_magnitude[b];
+  out->ma[2]=w<0?-r->adc_magnitude[c]:r->adc_magnitude[c];
+  out->bus_mv=((uint32_t)raw[3]*p->bus_mult+2047U)/4095U;
+  return MINI_ADC_OK;
+}
+#endif
 RuntimeFault MotionRuntime_Init(MotionRuntime *r,const RuntimeConfig *cfg)
 {
   if(!r)return RUN_CONFIG;
@@ -289,6 +307,14 @@ RuntimeFault MotionRuntime_Init(MotionRuntime *r,const RuntimeConfig *cfg)
   /* The low-inertia bench motor needs Ki below the profile's minimum Q12
    * step. Refine its gain without changing the installation wire ABI. */
   r->motor.speed_integral_shift=c.allow_weak_magnet?MOTION_WEAK_SPEED_INTEGRAL_SHIFT:0U;
+#ifdef FOCD_MOTION_SERVO
+  if(c.adc.gain_mv_per_a==1200U && c.adc.polarity==1){
+    const MiniAdcPrepared *p=&r->adc_prepared;
+    for(uint32_t i=0;i<256U;i++)
+      r->adc_magnitude[i]=(uint8_t)((i*p->current_mult+p->current_den/2U)/p->current_den);
+    r->adc_lut_ready=true;
+  }
+#endif
   return RUN_OK;
 }
 static int delta(uint16_t a,uint16_t b)
@@ -424,7 +450,11 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   MiniAdcSample adc;
   const MiniAdcPrepared *selected_adc=(r->cfg.operating_zero_valid&&in->pwm_active)?
     &r->operating_adc_prepared:&r->adc_prepared;
+#ifdef FOCD_MOTION_SERVO
+  r->adc_fault=servo_convert(r,selected_adc,in->adc,&adc);
+#else
   r->adc_fault=MiniAdc_ConvertPrepared(selected_adc,in->adc,&adc);
+#endif
   if(r->adc_fault!=MINI_ADC_OK)
   {
     capture_adc_trip(in,&adc,MOTION_ADC_TRIP_CONVERT,r);

@@ -64,6 +64,7 @@ typedef struct {
 #ifdef FOCD_MOTION_SERVO
   /* |I| <= 8000*4096, slew remainders below 1000. */
   int32_t integral_q12, speed_fraction, current_fraction;
+  uint16_t accel_step, current_step; /* nonzero only for whole units per ms */
 #if FOCD_SERVO_RIPPLE_MA
   int8_t ripple_ma;
   bool ripple_ready;

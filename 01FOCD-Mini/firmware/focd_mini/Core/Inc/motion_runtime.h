@@ -94,6 +94,8 @@ typedef struct {
   bool held_valid;
 #ifdef FOCD_MOTION_SERVO
   ServoStall stall;
+  uint8_t adc_magnitude[256]; /* exact shared scale for Hi-Z and PWM offsets */
+  bool adc_lut_ready;
 #endif
 #ifndef FOCD_MOTION_SERVO
   bool music_prepare_in_main;

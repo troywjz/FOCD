@@ -50,6 +50,10 @@ MotionFault MotorMotion_Init(MotorMotion *m, const MotionConfig *cfg)
       !c.max_error || !c.position_kp_q12 || c.position_kp_q12>32768 ||
       !c.speed_kp_q12 || c.speed_kp_q12>32768 || !c.speed_ki_q12 || c.speed_ki_q12>4096)
     return trip(m,MOT_CONFIG);
+#ifdef FOCD_MOTION_SERVO
+  if(c.accel%1000U==0U)m->accel_step=(uint16_t)(c.accel/1000U);
+  if(c.current_slew%1000U==0U)m->current_step=(uint16_t)(c.current_slew/1000U);
+#endif
   return MOT_OK;
 }
 MotionFault MotorMotion_Command(MotorMotion *m,uint32_t now,const MotionCommand *c,const MotionFeedback *f)
@@ -122,6 +126,11 @@ MotionFault MotorMotion_Heartbeat(MotorMotion *m,uint32_t now,uint32_t seq)
   m->lease_at=now; return MOT_OK;
 }
 #ifdef FOCD_MOTION_SERVO
+static inline int32_t slew_whole(int32_t old,int32_t desired,int32_t step)
+{
+  int32_t d=desired-old;
+  return old+(d>step?step:d< -step?-step:d);
+}
 static int32_t slew(int32_t old,int32_t desired,uint32_t rate,int32_t *fraction)
 #else
 static int32_t slew(int32_t old,int32_t desired,uint32_t rate,int64_t *fraction)
@@ -132,8 +141,7 @@ static int32_t slew(int32_t old,int32_t desired,uint32_t rate,int64_t *fraction)
   int32_t step=(int32_t)(total/1000U);*fraction=total%1000U;
 #ifdef FOCD_MOTION_SERVO
   /* Both setpoints and the slewed state are bounded by max_speed or max_current. */
-  int32_t d=desired-old;
-  return old+(d>step?step:d< -step?-step:d);
+  return slew_whole(old,desired,step);
 #else
   return old+clip((int64_t)desired-old,-step,step);
 #endif
@@ -203,6 +211,11 @@ MotionFault step_core(MotorMotion *m,uint32_t now,const MotionFeedback *f,Motion
   int32_t current=requested;
   if (m->mode!=MOT_CURRENT)
   {
+#ifdef FOCD_MOTION_SERVO
+    /* An exact rate leaves the saved fractional remainder unchanged. */
+    if(m->accel_step)m->velocity=slew_whole(m->velocity,requested,m->accel_step);
+    else
+#endif
     m->velocity=slew(m->velocity,requested,m->cfg.accel,&m->speed_fraction);
 #ifdef FOCD_MOTION_SERVO
     /* tick_guards bounds both speeds by 163840 counts/s. */
@@ -267,6 +280,10 @@ MotionFault step_core(MotorMotion *m,uint32_t now,const MotionFeedback *f,Motion
     current=clip(demand/4096,-m->cfg.max_current,m->cfg.max_current);
 #endif
   }
+#ifdef FOCD_MOTION_SERVO
+  if(m->current_step)m->iq=slew_whole(m->iq,current,m->current_step);
+  else
+#endif
   m->iq=slew(m->iq,current,m->cfg.current_slew,&m->current_fraction);
   if ((f->position==m->cfg.max_position && m->iq>0) ||
       (f->position==m->cfg.min_position && m->iq<0)) return trip(m,MOT_RANGE);

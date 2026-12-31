@@ -183,6 +183,23 @@ static void run_full_turns(int direction,int encoder_direction)
 
 int main(void)
 {
+#ifdef FOCD_MOTION_SERVO
+  /* Both offset sets share the same gain and VDDA. Check every LUT entry
+   * against the original converter, including exact half-code rounding. */
+  for(unsigned mv=2400;mv<=3600;mv++){
+    RuntimeConfig c=fixture();MotionRuntime r;
+    c.adc.gain_mv_per_a=1200;c.adc.vdda_mv=(uint16_t)mv;
+    c.operating_zero_valid=true;
+    for(unsigned i=0;i<3;i++)c.operating_zero[i]=c.adc.zero[i]+7;
+    assert(MotionRuntime_Init(&r,&c)==RUN_OK && r.adc_lut_ready);
+    for(unsigned n=0;n<256;n++){
+      uint16_t counts[4]={c.adc.zero[0]+n,c.adc.zero[1]-n,c.adc.zero[2],1120};
+      MiniAdcSample a;
+      assert(MiniAdc_ConvertPrepared(&r.adc_prepared,counts,&a)==MINI_ADC_OK);
+      assert(a.ma[0]==r.adc_magnitude[n] && a.ma[1]==-r.adc_magnitude[n]);
+    }
+  }
+#endif
 #if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
   /* Full-turn calibration is direction-specific. Opposite halves have
    * independently identified peaks, with different preview magnitudes. */
