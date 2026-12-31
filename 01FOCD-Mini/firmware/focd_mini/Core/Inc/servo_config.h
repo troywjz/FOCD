@@ -23,7 +23,9 @@
 #define FIELD_ADVANCE_MAX 4096 /* limit lead to 22.5 electrical degrees */
 /* Direction-specific encoder counts. Use both sides of the 6.5k detent. */
 #define FIELD_PEAKS_POS { [6]=6720,[10]=10461,[14]=15143 }
-#define FIELD_PEAKS_NEG { [0]=824,[1]=1034,[6]=6466,[7]=7625,[15]=15827 }
+/* Reverse travel near zero: avoid the second push that ended abruptly at
+ * the 1024-count boundary. Hold through the observed 802-count load. */
+#define FIELD_PEAKS_NEG { [0]=788,[6]=6466,[7]=7625,[15]=15827 }
 #define FIELD_OPPOSING_MA 24 /* cap only the map, never the PD brake */
 #define FIELD_PREVIEW 128 /* counts before peak */
 #define FIELD_CREST_LEAD 64 /* mA before the envelope and slew clamps */
