@@ -14,17 +14,21 @@
 
 | 项目 | 同配置参考 | MotionServo | 构建限制 |
 |---|---:|---:|---:|
-| SRAM 含堆栈预留 | 19,328 B | 15,240 B | ≤16,384 B |
+| SRAM 含堆栈预留 | 19,328 B | 15,856 B | ≤16,384 B |
 | 校零工作区 | 4,000 B | 496 B | ≤512 B |
 | 栈预留 | 1,024 B | 1,536 B | ≥1,536 B |
-| Flash | 49,912 B | 44,240 B | ≤65,536 B |
+| Flash | 49,912 B | 44,192 B | ≤65,536 B |
 
-校零保留 16 帧丢弃、256 帧拟合与 128 帧独立复核，采集时累积统计量。伺服版移除演奏队列，复用演奏版的 SPI 流水读取和定时器进位错峰。剩余 5,240 B 中，首阶段保留 4,096 B 余量，新模块在当前上限内可增加 1,144 B。每次接入模块后复核静态用量、运行栈峰值和实板时序。
+校零保留 16 帧丢弃、256 帧拟合与 128 帧独立复核，采集时累积统计量。伺服版移除演奏队列，复用演奏版的 SPI 流水读取和定时器进位错峰。剩余 4,624 B 中，首阶段保留 4,096 B 余量，新模块在当前上限内可增加 528 B。每次接入模块后复核静态用量、运行栈峰值和实板时序。
 
 [预算配置](../firmware/focd_mini/config/servo_resources.json)由每次 MotionServo 构建自动检查。GCC 文件给出单函数栈帧。[3S 空载记录](evidence/servo_3s_20261230.json)中，所选完整机械闭环测试的栈水位最高 1,132 B，最少余 404 B。水位从 main 开始统计，未覆盖所有负载。在 `firmware/focd_mini` 可追加两类检查。
 
-- 安装 Unicorn 2.1.4 与 pyelftools 后执行 `python -B tools/verify_offline.py --host-gcc gcc --servo-instructions`。模拟寄存器下，584 帧 PWM、使能和端点状态逐帧一致。运行中断峰值由 1,357 降至 1,302 条 Thumb 指令，启动高阻校零由 468 增至 515 条。两段分别限制为 1,330 和 550 条。模拟不计实际 SPI 等待。
+- 安装 Unicorn 2.1.4 与 pyelftools 后执行 `python -B tools/verify_offline.py --host-gcc gcc --servo-instructions`。模拟寄存器下，584 帧 PWM、使能和端点状态逐帧一致。运行中断峰值由 1,357 降至 1,303 条 Thumb 指令，启动高阻校零由 468 增至 515 条。两段分别限制为 1,330 和 550 条。模拟不计实际 SPI 等待。
 - 实板回归使用同一 BIN 的新版 `servo_trial.py` 或 `continuous_trial.py` 完整日志。离线执行 `python -B tools/verify_resources.py --require-timing --timing-log trial.log`，核对镜像、完整指令段、故障、节拍、20 个时隙、栈余量和最终高阻。帧主体目标 ≤2,880 周期，超标或缺失证据时失败。默认报告中的 `unmeasured` 表示未实测。时序通过后仍需检查实际速度与位移。提前 STOP 单列，不计作完整指令。
+
+### 低速伺服进展
+
+[12 月 31 日 3S 试验](evidence/velocity_3s_20261231.json)新增独立的 MotionServoRipple 预设，Flash 44,792 B，SRAM 15,856 B。正反跨零时最高 2,810 周期，栈余量 404 B。停滞保护在实板触发并确认高阻。继续跟踪 [#35](https://github.com/troywjz/FOCD/issues/35)、[#36](https://github.com/troywjz/FOCD/issues/36)、[#37](https://github.com/troywjz/FOCD/issues/37)，优先复核不同角度的转矩余量，保留现有限流及演示固件。
 
 ## 本轮范围与约束
 

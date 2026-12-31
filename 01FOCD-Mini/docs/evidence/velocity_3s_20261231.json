@@ -1,0 +1,368 @@
+{
+  "date": "2026-12-31",
+  "supply_idle_mv_before": 12313,
+  "supply_idle_mv_after_restore": 12250,
+  "fixture": "3S unloaded, 7 pole pairs, 16384 counts/rev",
+  "limits": {
+    "phase_ma": 150,
+    "q_command_ma": 125,
+    "vector_mv": 400,
+    "max_speed_cps": 8000,
+    "max_error_cps": 6000,
+    "lease_ms": 100
+  },
+  "metric": "OLS of unwrapped position after first 400 ms of samples. Interval standard deviation uses sparse host snapshots, not instantaneous velocity. 5% is a working threshold. End position includes coast after stopping.",
+  "gains_q12": {
+    "current_kp": 6000,
+    "current_ki_before_divider": 1400,
+    "speed_ki": 4
+  },
+  "groups": [
+    {
+      "build": "previous",
+      "sha256": "2b5854464e3675393e6b7e4ab427b51d4d571d6b5914040a4361aeeb8b190a54",
+      "speed_kp_q12": 54,
+      "feedforward_limit_ma": 0,
+      "runs": [
+        {
+          "id": "base_pos",
+          "target_cps": 1500,
+          "duration_ms": 3000,
+          "start": 9426,
+          "end": 12918,
+          "peak_cycles": 2880,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": 4.5982,
+          "error_pct": 16.29,
+          "interval_std_rpm": 1.667,
+          "stationary_ms": 0,
+          "failures": [
+            "speed error"
+          ]
+        },
+        {
+          "id": "base_neg",
+          "target_cps": -1500,
+          "duration_ms": 3000,
+          "start": 12918,
+          "end": 9429,
+          "peak_cycles": 2882,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": -4.4988,
+          "error_pct": 18.1,
+          "interval_std_rpm": 2.142,
+          "stationary_ms": 0,
+          "failures": [
+            "speed error"
+          ]
+        }
+      ]
+    },
+    {
+      "build": "table before stall guard",
+      "sha256": "14bba2f647a043853e411fb3a9ba14e76661b4713a1db5c70a9b19de07c79d89",
+      "speed_kp_q12": 40,
+      "feedforward_limit_ma": 36,
+      "runs": [
+        {
+          "id": "f_pos",
+          "target_cps": 1500,
+          "duration_ms": 1500,
+          "start": 2860,
+          "end": 4810,
+          "peak_cycles": 2806,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": 5.388,
+          "error_pct": 1.91,
+          "interval_std_rpm": 1.076,
+          "stationary_ms": 0,
+          "failures": []
+        },
+        {
+          "id": "f_neg",
+          "target_cps": -1500,
+          "duration_ms": 1500,
+          "start": 4605,
+          "end": 2859,
+          "peak_cycles": 2812,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": -4.9476,
+          "error_pct": 9.93,
+          "interval_std_rpm": 1.702,
+          "stationary_ms": 0,
+          "failures": [
+            "speed error"
+          ]
+        },
+        {
+          "id": "f_pos2",
+          "target_cps": 1500,
+          "duration_ms": 3000,
+          "start": 4809,
+          "end": 8626,
+          "peak_cycles": 2806,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": 4.8363,
+          "error_pct": 11.96,
+          "interval_std_rpm": 1.471,
+          "stationary_ms": 0,
+          "failures": [
+            "speed error"
+          ]
+        },
+        {
+          "id": "f_neg2",
+          "target_cps": -1500,
+          "duration_ms": 3000,
+          "start": 8666,
+          "end": 4843,
+          "peak_cycles": 2810,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": -5.0084,
+          "error_pct": 8.82,
+          "interval_std_rpm": 1.547,
+          "stationary_ms": 0,
+          "failures": [
+            "speed error"
+          ]
+        },
+        {
+          "id": "f_pos3",
+          "target_cps": 1500,
+          "duration_ms": 3000,
+          "start": 8627,
+          "end": 12688,
+          "peak_cycles": 2856,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": 5.3139,
+          "error_pct": 3.26,
+          "interval_std_rpm": 1.049,
+          "stationary_ms": 0,
+          "failures": []
+        },
+        {
+          "id": "f_neg3",
+          "target_cps": -1500,
+          "duration_ms": 3000,
+          "start": 12687,
+          "end": 8666,
+          "peak_cycles": 2868,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": -5.3088,
+          "error_pct": 3.36,
+          "interval_std_rpm": 1.142,
+          "stationary_ms": 0,
+          "failures": []
+        },
+        {
+          "id": "f_neg4",
+          "target_cps": -1500,
+          "duration_ms": 3000,
+          "start": 4843,
+          "end": 905,
+          "peak_cycles": 2862,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": -5.175,
+          "error_pct": 5.79,
+          "interval_std_rpm": 1.248,
+          "stationary_ms": 0,
+          "failures": [
+            "speed error"
+          ]
+        },
+        {
+          "id": "f_negzero",
+          "target_cps": -1500,
+          "duration_ms": 2000,
+          "start": 905,
+          "end": -492,
+          "peak_cycles": 2858,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": -3.1753,
+          "error_pct": 42.19,
+          "interval_std_rpm": 2.626,
+          "stationary_ms": 621,
+          "failures": [
+            "stationary window",
+            "speed error"
+          ]
+        }
+      ]
+    },
+    {
+      "build": "MotionServoRipple",
+      "sha256": "14378e506de93d3ea4d06e20daf61196521dbd88389c4dbdcf3b417dee0c5a55",
+      "speed_kp_q12": 40,
+      "feedforward_limit_ma": 36,
+      "runs": [
+        {
+          "id": "g_pos",
+          "target_cps": 1500,
+          "duration_ms": 2000,
+          "start": 15892,
+          "end": 18492,
+          "peak_cycles": 2804,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": 5.2856,
+          "error_pct": 3.78,
+          "interval_std_rpm": 1.007,
+          "stationary_ms": 0,
+          "failures": []
+        },
+        {
+          "id": "g_neg",
+          "target_cps": -1500,
+          "duration_ms": 2000,
+          "start": 2108,
+          "end": -483,
+          "peak_cycles": 2810,
+          "stack_free": 404,
+          "motion_fault": 0,
+          "highz": true,
+          "rpm": -5.1942,
+          "error_pct": 5.44,
+          "interval_std_rpm": 1.223,
+          "stationary_ms": 0,
+          "failures": [
+            "speed error"
+          ]
+        },
+        {
+          "id": "g_stall",
+          "target_cps": -1500,
+          "duration_ms": 1500,
+          "start": 15899,
+          "end": 15827,
+          "peak_cycles": 2810,
+          "stack_free": 404,
+          "motion_fault": 8,
+          "highz": true,
+          "runtime_fault": 5,
+          "speed_at_fault": 0,
+          "board_fault": 13,
+          "last_q_command_ma": -125
+        }
+      ]
+    }
+  ],
+  "development_trips": [
+    {
+      "id": "b_neg2",
+      "target_cps": -1500,
+      "duration_ms": 3000,
+      "start": 9043,
+      "end": 5825,
+      "peak_cycles": 2816,
+      "stack_free": 404,
+      "motion_fault": 6,
+      "highz": true,
+      "runtime_fault": 5,
+      "speed_at_fault": -8061,
+      "board_fault": 13,
+      "last_q_command_ma": 52
+    },
+    {
+      "id": "c_neg2",
+      "target_cps": -1500,
+      "duration_ms": 3000,
+      "start": 5582,
+      "end": 3932,
+      "peak_cycles": 2868,
+      "stack_free": 404,
+      "motion_fault": 7,
+      "highz": true,
+      "runtime_fault": 5,
+      "speed_at_fault": -7738,
+      "board_fault": 13,
+      "last_q_command_ma": -10
+    },
+    {
+      "id": "d_neg",
+      "target_cps": -1500,
+      "duration_ms": 1500,
+      "start": 5556,
+      "end": 4824,
+      "peak_cycles": 2816,
+      "stack_free": 404,
+      "motion_fault": 7,
+      "highz": true,
+      "runtime_fault": 5,
+      "speed_at_fault": 4672,
+      "board_fault": 13,
+      "last_q_command_ma": -86
+    },
+    {
+      "id": "d_gain40",
+      "target_cps": -1500,
+      "duration_ms": 1500,
+      "start": 4833,
+      "end": 4266,
+      "peak_cycles": 2864,
+      "stack_free": 404,
+      "motion_fault": 7,
+      "highz": true,
+      "runtime_fault": 5,
+      "speed_at_fault": 5094,
+      "board_fault": 13,
+      "last_q_command_ma": -65
+    },
+    {
+      "id": "e_b",
+      "target_cps": -1500,
+      "duration_ms": 3000,
+      "start": 6471,
+      "end": 4261,
+      "peak_cycles": 2868,
+      "stack_free": 404,
+      "motion_fault": 7,
+      "highz": true,
+      "runtime_fault": 5,
+      "speed_at_fault": 4710,
+      "board_fault": 13,
+      "last_q_command_ma": -63
+    },
+    {
+      "id": "e_inner_neg",
+      "target_cps": -1500,
+      "duration_ms": 3000,
+      "start": 6816,
+      "end": 4674,
+      "peak_cycles": 2818,
+      "stack_free": 404,
+      "motion_fault": 7,
+      "highz": true,
+      "runtime_fault": 5,
+      "speed_at_fault": -7693,
+      "board_fault": 13,
+      "last_q_command_ma": 73
+    }
+  ],
+  "notes": [
+    "Development trips occurred before final map selection, with varying gains. No release promotion.",
+    "The 621 ms stationary window ended near count -558 (15826 modulo one turn). The guard later latched at 15827 in a separate start.",
+    "Normal trials and the protective trip are assessed separately. Full-turn tracking, other loads and 2S are not accepted."
+  ],
+  "restored_sha256": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61"
+}

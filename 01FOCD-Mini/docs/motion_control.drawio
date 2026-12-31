@@ -93,7 +93,7 @@
         <mxCell id="p" parent="1" value="位置 P · 1 kHz&#10;绝对或相对位置 → 目标速度" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
           <mxGeometry as="geometry" x="45" y="115" width="240" height="80" />
         </mxCell>
-        <mxCell id="v" parent="1" value="速度 PI · 1 kHz&#10;斜坡、限速和积分回退" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
+        <mxCell id="v" parent="1" value="速度 PI · 1 kHz&#10;斜坡、限速和积分回退&#10;3S 速度模式可选位置前馈" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
           <mxGeometry as="geometry" x="360" y="115" width="215" height="80" />
         </mxCell>
         <mxCell id="q" parent="1" value="电流模式&#10;直接指定 q 轴电流" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
@@ -114,7 +114,7 @@
         <mxCell id="fb" parent="1" value="角度展开、测速&#10;速度在外环前 200 µs 更新" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
           <mxGeometry as="geometry" x="45" y="391" width="220" height="100" />
         </mxCell>
-        <mxCell id="guard" parent="1" value="保护 · 20 kHz&#10;STOP、电流、母线、心跳&#10;异常立即关断或锁错" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#ffe6cf;strokeColor=#6085a5;">
+        <mxCell id="guard" parent="1" value="20 kHz · STOP、电流、母线&#10;1 kHz · 心跳与速度停滞&#10;停滞 250 ms 锁错关断" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#ffe6cf;strokeColor=#6085a5;">
           <mxGeometry as="geometry" x="875" y="105" width="255" height="100" />
         </mxCell>
         <mxCell id="end" parent="1" value="空载已测电流、正反转、定位和原位保持。速度跟踪仍有偏差，外力回中与加载待验收。&#10;日常演示继续使用原正反转与录像版固件。" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#fff2cc;strokeColor=#6085a5;">

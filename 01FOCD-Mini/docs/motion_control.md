@@ -75,6 +75,28 @@ MOL3先完成高阻和中性PWM两轮采集，各有独立检查，再发布工�
 
 力反馈参数在 [servo_config.h](../firmware/focd_mini/Core/Inc/servo_config.h) 中。死区 8 计数，弹簧每 32 计数产生 1 mA，阻尼每 128 计数/秒产生 1 mA 反向电流。指令上限 50 mA，变化率上限 5,000 mA/s，超出中心 ±90° 锁错，安装限制更低时取更低值。此模式未测量外部力或标定实际转矩。
 
+### 3S 速度补偿与停滞保护
+
+通用 `MotionServo` 关闭补偿。实验预设 `MotionServoRipple` 只对本台架已标定的 3S 速度指令生效。控制器检查方向、极对数、电角零点和弱磁选项。更换电机或磁铁后应关闭补偿并重新标定。位置、电流、力反馈及演示固件不使用该表。
+
+参考 [ODrive 位置前馈](https://docs.odriverobotics.com/v/latest/guides/anticogging.html)，按编码器角度补偿重复的转矩扰动。台架数据中，正反向电流均有随位置重复的分量。用 682 个快照拟合 12、14、24、36、84 阶正余弦项，同时拟合并去掉直流和方向项。对照时按方向及角度区间留出样本。拟合对象是实测 q 轴电流，包含机械与控制误差，缺少独立测力标定。
+
+查表前仅对索引插值修正。256 字节半圈表存放在 Flash，预计算在时隙 16。补偿随起步渐入，超速时削减助推分量。速度 PI 和补偿共用限流、积分抗饱和与斜率限制。参数见 [servo_config.h](../firmware/focd_mini/Core/Inc/servo_config.h)，构建选项 `FOCD_SERVO_RIPPLE_MA` 的范围是 0～40 mA，实测预设为 36 mA。
+
+两种伺服预设都在时隙 8 每毫秒检查停滞。当目标和斜坡后速度均达到 1,000 计数/秒，且同向 q 轴指令达到安装上限的 90%，持续 250 ms 的位置极差仍 ≤8 计数时，锁存 `MOT_STALLED`（8）并关断。丢失条件、方向变化或位置越界会重新计时。故障后先检查负载和传感器，复位前禁止重启。
+
+在固件目录运行以下离线检查。日志需与指定固件匹配。工具从第一条运动样本起略过 400 ms，用展开角度对板端时间拟合转速。±5% 为本轮工作目标，区间波动按相邻主机快照计算。资源和速度检查分别返回结果。
+
+```powershell
+cmake --preset MotionServoRipple
+cmake --build --preset MotionServoRipple
+$image = 'build/motion_servo_ripple/focd_mini_motion'
+python -B tools/analyze_velocity.py --image "$image.bin" trial.log
+python -B tools/verify_resources.py --elf "$image.elf" --require-timing --timing-log trial.log
+```
+
+[3S 实板记录](evidence/velocity_3s_20261231.json)区分原版、查表版和加入停滞保护后的版本。最后一版在跨零区间达到 +5.29 / −5.19 rpm，反向偏差 5.44%。另一次在 15,827 计数处停滞，保护已触发。全圈跟踪仍待解决。
+
 ### 台架复核
 
 在匹配固件的测试包目录放置 BIN、`manifest.json`、`symbols.txt` 和已核实的本机安装记录。安装记录需有传感器方向、电角零点、相序、极性、增益、工作零点、采样窗口和关断依据。原演示的 `sensor_profile.json` 缺少这些字段。使用仓库 tools 目录中的脚本和依赖，以下示例默认离线。
