@@ -13,6 +13,53 @@ from analyze_velocity import metrics
 
 
 class ResourceTests(unittest.TestCase):
+    def test_electrical_turns_and_slip(self):
+        from electrical_travel import FieldTravel
+
+        profile = dict(pole_pairs=7, encoder_direction=1, electrical_zero=398)
+        anchor = dict(raw_angle=16200, phase=((16200 - 398) * 28) % 65536)
+        for sign in (-1, 1):
+            tracker = FieldTravel(profile, anchor, 2 * sign, 3000, 3)
+            for i in range(47):
+                turns = sign * min(i / 10, 4.55)
+                pos = 16200 + round(turns * 16384 / 7)
+                tracker.update(
+                    dict(
+                        elapsed_ms=50 * i,
+                        position=pos,
+                        raw_angle=pos % 16384,
+                        crc_ok=True,
+                        mg=0,
+                        phase16=(anchor["phase"] + round(turns * 65536)) % 65536,
+                    )
+                )
+            self.assertAlmostEqual(tracker.finish()["rotor_turns"], sign * 0.65, places=4)
+            held = FieldTravel(profile, anchor, 2 * sign, 3000, 3)
+            with self.assertRaisesRegex(ValueError, "tracking error"):
+                for i in range(11):
+                    held.update(
+                        dict(
+                            elapsed_ms=50 * i,
+                            position=16200,
+                            raw_angle=16200,
+                            crc_ok=True,
+                            mg=0,
+                            phase16=(anchor["phase"] + round(sign * i * 65536 / 10)) % 65536,
+                        )
+                    )
+            partial = FieldTravel(profile, anchor, 2 * sign, 3000, 3)
+            with self.assertRaisesRegex(ValueError, "travel"):
+                partial.finish()
+            sample = dict(
+                elapsed_ms=1, position=16200, raw_angle=16200, crc_ok=True, mg=0, phase16=anchor["phase"]
+            )
+            for changes in (dict(mg=2), dict(crc_ok=False), dict(raw_angle=0)):
+                with self.assertRaisesRegex(ValueError, "encoder"):
+                    partial.update(dict(sample, **changes))
+            partial.update(sample)
+            with self.assertRaisesRegex(ValueError, "interval"):
+                partial.update(dict(sample, elapsed_ms=202))
+
     def test_unloaded_current_limits(self):
         from test_motion_profile import good_profile
         from servo_trial import check_command

@@ -13,18 +13,25 @@ from sensored_calibration import SensorCalibrationClient
 def emit(k,v):print(k+'='+json.dumps(v),flush=True)
 p=argparse.ArgumentParser()
 p.add_argument('--drive',action='store_true')
+p.add_argument('--zero-only',action='store_true',help='MOL3 neutral PWM check only, no probe or rotation')
 p.add_argument('--ehz',type=float,nargs='+',default=[2,-2])
-p.add_argument('--ma',type=int,default=150)
+p.add_argument('--ma',type=int)
 p.add_argument('--probe-mv',type=int,default=150,help='bounded phase qualification voltage, 100..200 mV')
 p.add_argument('--duration-ms',type=int,default=10000)
 p.add_argument('--stop-after-ms',type=int,default=0)
 p.add_argument('--stop-file',type=Path)
 a=p.parse_args()
 if not 100<=a.probe_mv<=200:p.error('--probe-mv must be 100..200')
+servo='servo_slot_peak' in Path('symbols.txt').read_text()
+if a.ma is None:a.ma=125 if servo else 150
+if servo and a.ma>125:p.error('servo electrical trial limited to 125 mA')
+if servo and not a.zero_only:
+    from electrical_travel import FieldTravel
 for hz in a.ehz:encode_jog(hz,a.ma,a.duration_ms)
-profile=json.loads(Path('sensor_profile.json').read_text(encoding='utf-8'))
+if not a.zero_only:
+    profile=json.loads(Path('sensor_profile.json').read_text(encoding='utf-8'))
 image,layout=motion_stlink.load_manifest('manifest.json')
-if not a.drive:emit('OFFLINE',{'ehz':a.ehz,'ma':a.ma,'probe_mv':a.probe_mv,'duration_ms':a.duration_ms});raise SystemExit(0)
+if not a.drive:emit('OFFLINE',{'zero_only':a.zero_only,'ehz':a.ehz,'ma':a.ma,'probe_mv':a.probe_mv,'duration_ms':a.duration_ms});raise SystemExit(0)
 def stop_requested():
     # Latch a file request across probe, alignment and direction changes.
     global stopped
@@ -39,17 +46,26 @@ with motor_lab.connect() as probe:
     try:
         emit('INITIAL',t.verify());client=EncoderlessClient(t,layout)
         emit('IMAGE_SHA256',hashlib.sha256(t.image).hexdigest())
-        emit('PREPARED',client.prepare_operating(cancelled=stop_requested))
-        sensor=SensorCalibrationClient(t,layout,client.motion,encoderless=client,allow_weak=True)
+        prepared=client.prepare_operating(cancelled=stop_requested)
+        emit('PREPARED',prepared)
+        if a.zero_only:
+            emit('ZERO_ONLY',True)
+            raise SystemExit(0)  # finally still sends STOP and checks physical shutdown
+        sensor=SensorCalibrationClient(t,layout,client.motion,encoderless=client,allow_weak=not servo)
+        if servo:
+            sensor._sensor_sample(client.motion.report())  # before the phase probe
         session=0x434f4e31;seq=1
-        emit('PROBE',client.probe(session=session,seq=seq,voltage_mv=a.probe_mv,cancelled=stop_requested))
+        probe_result=client.probe(session=session,seq=seq,voltage_mv=a.probe_mv,cancelled=stop_requested)
+        emit('PROBE',probe_result)
         for index,hz in enumerate(a.ehz):
             if stop_requested():break
             sample=sensor._sensor_sample(client.motion.report())
             sign=1 if profile['encoder_direction']==1 else -1
             phase=((sample['raw_angle']-profile['electrical_zero'])*sign*profile['pole_pairs']*4)&65535
             seq+=1
-            emit('ANCHOR',{'index':index,'raw_angle':sample['raw_angle'],'phase':phase})
+            anchor={'index':index,'raw_angle':sample['raw_angle'],'phase':phase}
+            emit('ANCHOR',anchor)
+            guard=FieldTravel(profile,anchor,hz,a.duration_ms,prepared['supply']['cells']) if servo else None
             sensor.align(session=session,seq=seq,ma=a.ma,phase16=phase,duration_ms=500,cancelled=stop_requested)
             if stop_requested():break
             seq+=1;started=time.monotonic()
@@ -58,14 +74,23 @@ with motor_lab.connect() as probe:
                         stop_requested())
             def observe(report):
                 if report['mode']==6:
-                    emit('SAMPLE',dict(sensor._record(report,'sweep'),index=index,
-                        elapsed_ms=report['elapsed_ms'],position=report['position'],speed=report['speed']))
+                    row=dict(sensor._record(report,'sweep'),index=index,
+                        elapsed_ms=report['elapsed_ms'],position=report['position'],speed=report['speed'])
+                    emit('SAMPLE',row)
+                    if guard:guard.update(row)
             emit('START',{'index':index,'ehz':hz,'duration_ms':a.duration_ms,'ma':a.ma,'epoch':time.time()})
             result=client.motion.execute('openloop',encode_jog(hz,a.ma,a.duration_ms),a.duration_ms,
                 session=session,seq=seq,drive=True,on_report=observe,cancelled=cancelled)
+            if cancelled():
+                emit('STOP_REQUESTED', True)
+                break
+            if guard:emit('TRAVEL',dict(guard.finish(),index=index))
             emit('DONE',dict(result,index=index,epoch=time.time(),
                              trial_ms=int((time.monotonic()-started)*1000)));time.sleep(1)
             if cancelled():break
+    except ValueError as error:
+        emit('TRIAL_REJECTED',str(error))
+        raise
     except InterruptedError:
         if not stopped:raise
     finally:
@@ -79,9 +104,10 @@ with motor_lab.connect() as probe:
             if len(f)==4 and f[3] in ('motion_board_first_fault','motion_adc_trip','motion_pwm_callback_fault','cadence','motion_voltage_residual_events'):
                 address,size=int(f[0],16),int(f[1],16)
                 emit(f[3],list(struct.unpack('<'+'I'*(size//4),t._read(address,size))))
-        if t.word(0x40012c20)!=0 or t.word(0x40012c44)&32768:
+        if (t.word(0x40012c20)!=0 or t.word(0x40012c44)&32768 or
+                t.word(0x4001080c)&128 or t.word(0x40010c0c)&3):
             raise RuntimeError("TIM1 output still enabled after STOP")
         emit('HIGHZ',True)
-        if 'servo_slot_peak' in Path('symbols.txt').read_text():
+        if servo:
             from servo_evidence import read_evidence
             emit('SERVO',read_evidence(t))
