@@ -1,0 +1,320 @@
+{
+  "date": "2026-12-31",
+  "preset": "MotionServoRipple",
+  "board": "3S unloaded 2804, 7 pole pairs",
+  "image_sha256": "30af855cf827dde8d4cac35f81a7e85949c47bd7cd771ae595cc1e305f4a92c7",
+  "supply_idle_mv": [
+    12232,
+    12180
+  ],
+  "limits": {
+    "command_ma": 125,
+    "phase_ma": 150,
+    "voltage_mv": 400,
+    "residual_ma": 30,
+    "lease_ms": 100,
+    "speed_cps": 8000,
+    "error_cps": 6000
+  },
+  "gains_q12": {
+    "current_kp": 6000,
+    "current_ki_before_divider": 1400,
+    "velocity_kp": 40,
+    "velocity_ki": 4
+  },
+  "accel_cps2": 120000,
+  "slew_ma_s": 42000,
+  "method": "First-to-last active snapshots, 16384 counts/turn. OLS after 400 ms. Speed spread from adjacent host samples. Sector crossings use unwrapped positions. No visual or load assessment.",
+  "runs": [
+    {
+      "target_rpm": -5.4932,
+      "measured_rpm": -5.3782,
+      "error_pct": 2.09,
+      "max_error_pct": 5.0,
+      "interval_std_rpm": 0.992,
+      "min_rpm": -8.809,
+      "max_rpm": -3.329,
+      "steady_samples": 185,
+      "stationary_ms": 0,
+      "mean_iq_error_ma": 4.05,
+      "travel_counts": -20547,
+      "turns": -1.25409,
+      "sample_count": 191,
+      "minimum_directed_step": 61,
+      "max_gap_ms": 88,
+      "peak_cycles": 2880,
+      "failures": [],
+      "duration_ms": 14000,
+      "start_count": 889,
+      "last_active_count": -19658,
+      "protected_centers": [
+        15827,
+        10461,
+        7625,
+        837
+      ],
+      "crossings": [
+        2,
+        1,
+        1,
+        2
+      ],
+      "max_sampled_vector_mv": 359.8,
+      "saturated_samples": 0,
+      "max_abs_q_request_ma": 125,
+      "stack_free_bytes": 404,
+      "highz": true
+    },
+    {
+      "target_rpm": 5.4932,
+      "measured_rpm": 5.325,
+      "error_pct": 3.06,
+      "max_error_pct": 5.0,
+      "interval_std_rpm": 1.273,
+      "min_rpm": 2.21,
+      "max_rpm": 8.007,
+      "steady_samples": 208,
+      "stationary_ms": 0,
+      "mean_iq_error_ma": 3.75,
+      "travel_counts": 20187,
+      "turns": 1.23212,
+      "sample_count": 215,
+      "minimum_directed_step": 35,
+      "max_gap_ms": 85,
+      "peak_cycles": 2866,
+      "failures": [],
+      "duration_ms": 14000,
+      "start_count": 13010,
+      "last_active_count": 33197,
+      "protected_centers": [
+        15827,
+        10461,
+        7625,
+        837
+      ],
+      "crossings": [
+        2,
+        1,
+        1,
+        1
+      ],
+      "max_sampled_vector_mv": 369.1,
+      "saturated_samples": 0,
+      "max_abs_q_request_ma": 125,
+      "stack_free_bytes": 404,
+      "highz": true
+    },
+    {
+      "target_rpm": 5.4932,
+      "measured_rpm": 5.3173,
+      "error_pct": 3.2,
+      "max_error_pct": 5.0,
+      "interval_std_rpm": 1.161,
+      "min_rpm": 2.423,
+      "max_rpm": 9.972,
+      "steady_samples": 204,
+      "stationary_ms": 0,
+      "mean_iq_error_ma": 4.23,
+      "travel_counts": 20304,
+      "turns": 1.23926,
+      "sample_count": 211,
+      "minimum_directed_step": 43,
+      "max_gap_ms": 81,
+      "peak_cycles": 2868,
+      "failures": [],
+      "duration_ms": 14000,
+      "start_count": 454,
+      "last_active_count": 20758,
+      "protected_centers": [
+        15827,
+        10461,
+        7625,
+        837
+      ],
+      "crossings": [
+        1,
+        1,
+        1,
+        2
+      ],
+      "max_sampled_vector_mv": 371.0,
+      "saturated_samples": 0,
+      "max_abs_q_request_ma": 124,
+      "stack_free_bytes": 404,
+      "highz": true
+    },
+    {
+      "target_rpm": -5.4932,
+      "measured_rpm": -5.3623,
+      "error_pct": 2.38,
+      "max_error_pct": 5.0,
+      "interval_std_rpm": 1.142,
+      "min_rpm": -9.675,
+      "max_rpm": -2.894,
+      "steady_samples": 211,
+      "stationary_ms": 0,
+      "mean_iq_error_ma": 3.78,
+      "travel_counts": -20545,
+      "turns": -1.25397,
+      "sample_count": 218,
+      "minimum_directed_step": 49,
+      "max_gap_ms": 82,
+      "peak_cycles": 2878,
+      "failures": [],
+      "duration_ms": 14000,
+      "start_count": 4406,
+      "last_active_count": -16139,
+      "protected_centers": [
+        15827,
+        10461,
+        7625,
+        837
+      ],
+      "crossings": [
+        1,
+        1,
+        1,
+        2
+      ],
+      "max_sampled_vector_mv": 377.3,
+      "saturated_samples": 0,
+      "max_abs_q_request_ma": 125,
+      "stack_free_bytes": 404,
+      "highz": true
+    }
+  ],
+  "early_stop": {
+    "request_ms": 14000,
+    "stop_after_ms": 1300,
+    "host_trial_ms": 1327,
+    "final_mode": 0,
+    "peak_cycles": 2824,
+    "highz": true
+  },
+  "prior_candidates": [
+    {
+      "image_prefix": "9b40a265a4",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 15829,
+      "highz": true
+    },
+    {
+      "image_prefix": "9b40a265a4",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 15829,
+      "highz": true
+    },
+    {
+      "image_prefix": "9b40a265a4",
+      "target_cps": 1500,
+      "fault": 7,
+      "fault_count": 8021,
+      "highz": true
+    },
+    {
+      "image_prefix": "c3abc0448c",
+      "target_cps": -1500,
+      "fault": 7,
+      "fault_count": 15851,
+      "highz": true
+    },
+    {
+      "image_prefix": "0c8e8845cc",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 15828,
+      "highz": true
+    },
+    {
+      "image_prefix": "0c8e8845cc",
+      "target_cps": -3000,
+      "fault": 8,
+      "fault_count": 15826,
+      "highz": true
+    },
+    {
+      "image_prefix": "a7ec705091",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 15828,
+      "highz": true
+    },
+    {
+      "image_prefix": "1b6d2473b6",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 15827,
+      "highz": true
+    },
+    {
+      "image_prefix": "1b6d2473b6",
+      "target_cps": -3600,
+      "fault": 6,
+      "fault_count": 13401,
+      "highz": true
+    },
+    {
+      "image_prefix": "1b6d2473b6",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 15824,
+      "highz": true
+    },
+    {
+      "image_prefix": "d06b53a9cb",
+      "target_cps": -1500,
+      "fault": 7,
+      "fault_count": 15850,
+      "highz": true
+    },
+    {
+      "image_prefix": "19d2f06e3c",
+      "target_cps": 1500,
+      "fault": 8,
+      "fault_count": 10461,
+      "highz": true
+    },
+    {
+      "image_prefix": "19d2f06e3c",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 837,
+      "highz": true
+    },
+    {
+      "image_prefix": "cfc55737be",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 836,
+      "highz": true
+    },
+    {
+      "image_prefix": "cfc55737be",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 834,
+      "highz": true
+    },
+    {
+      "image_prefix": "ed990bca84",
+      "target_cps": -1500,
+      "fault": 8,
+      "fault_count": 7625,
+      "highz": true
+    },
+    {
+      "image_prefix": "90ece08c45",
+      "target_cps": -1500,
+      "fault": 7,
+      "fault_count": 858,
+      "highz": true
+    }
+  ],
+  "restored_image_sha256": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61",
+  "limits_of_evidence": [
+    "Angle-dependent speed variation remains. Strict forward progress at host snapshots cannot exclude shorter oscillations.",
+    "Installation-specific map and gains. 2S, changed geometry, loads, other speeds and arbitrary starting angles require separate validation."
+  ]
+}

@@ -93,7 +93,7 @@
         <mxCell id="p" parent="1" value="位置 P · 1 kHz&#10;绝对或相对位置 → 目标速度" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
           <mxGeometry as="geometry" x="45" y="115" width="240" height="80" />
         </mxCell>
-        <mxCell id="v" parent="1" value="速度 PI · 1 kHz&#10;斜坡、限速和积分回退&#10;3S 速度模式可选位置前馈" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
+        <mxCell id="v" parent="1" value="速度 PI · 1 kHz&#10;斜坡、限速和积分回退&#10;3S 速度模式可选全圈前馈" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
           <mxGeometry as="geometry" x="360" y="115" width="215" height="80" />
         </mxCell>
         <mxCell id="q" parent="1" value="电流模式&#10;直接指定 q 轴电流" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
@@ -105,7 +105,7 @@
         <mxCell id="selector" parent="1" value="互斥模式&#10;q 轴限幅和变化率限制" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e4f3e6;strokeColor=#6085a5;">
           <mxGeometry as="geometry" x="660" y="250" width="187" height="90" />
         </mxCell>
-        <mxCell id="pi" parent="1" value="d/q 电流 PI · 10 kHz&#10;电压矢量限幅、SVPWM" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e4f3e6;strokeColor=#6085a5;">
+        <mxCell id="pi" parent="1" value="d/q 电流 PI · 10 kHz&#10;可选 q 轴电压前馈&#10;电压矢量限幅、SVPWM" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e4f3e6;strokeColor=#6085a5;">
           <mxGeometry as="geometry" x="910" y="250" width="220" height="90" />
         </mxCell>
         <mxCell id="motor" parent="1" value="电机与反馈&#10;MT6701 · 10 kHz&#10;三相采样 · 20 kHz" vertex="1" style="rounded=1;whiteSpace=wrap;html=0;fontSize=15;fillColor=#e1edfa;strokeColor=#6085a5;">
