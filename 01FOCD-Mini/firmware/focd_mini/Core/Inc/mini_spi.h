@@ -51,7 +51,7 @@ MiniSpiResult MiniSpi_ReadDriver(Drv8316Status *out);
 MiniSpiResult MiniSpi_ReadEncoder(Mt6701Sample *out);
 #ifdef FOCD_MOTION_SERVO
 /* Inhibited bench diagnostic. Report raw words, never control feedback. */
-MiniSpiResult MiniSpi_InhibitedSlow(volatile uint32_t frames[16]);
+MiniSpiResult MiniSpi_InhibitedRead(volatile uint32_t frames[16],bool slow);
 #endif
 
 #if defined(FOCD_MUSIC_CHECK) || defined(FOCD_MOTION)

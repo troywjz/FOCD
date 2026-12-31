@@ -323,12 +323,14 @@ MiniSpiResult MiniSpi_ReadDriver(Drv8316Status *out)
 }
 
 #ifdef FOCD_MOTION_SERVO
-MiniSpiResult MiniSpi_InhibitedSlow(volatile uint32_t frames[16])
+/* Foreground can be preempted between bytes. Do not pipeline the next
+ * byte ahead of RXNE as in the high-priority ADC handler. */
+MiniSpiResult MiniSpi_InhibitedRead(volatile uint32_t frames[16],bool slow)
 {
   MiniSpiResult rc=acquire();
   if(rc!=MINI_SPI_OK)return rc;
   rc=configure(ENC_CS_Pin);
-  if(rc==MINI_SPI_OK){
+  if(rc==MINI_SPI_OK && slow){
     hspi1.Init.BaudRatePrescaler=SPI_BAUDRATEPRESCALER_16;
     if(HAL_SPI_Init(&hspi1)!=HAL_OK)rc=MINI_SPI_CONFIG;
     else {
@@ -340,6 +342,7 @@ MiniSpiResult MiniSpi_InhibitedSlow(volatile uint32_t frames[16])
   const uint8_t tx[3]={255,255,255};
   for(unsigned i=0;i<16 && rc==MINI_SPI_OK;i++){
     uint8_t rx[3];
+    if(!(GPIOB->IDR&GPIO_PIN_4)){rc=MINI_SPI_IO;break;}
     rc=transfer(ENC_CS_Pin,tx,rx,3);
     if(rc==MINI_SPI_OK)frames[i]=((uint32_t)rx[0]<<16)|((uint32_t)rx[1]<<8)|rx[2];
   }

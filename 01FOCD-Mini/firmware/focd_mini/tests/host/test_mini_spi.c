@@ -75,6 +75,7 @@ HAL_StatusTypeDef HAL_SPI_Init(SPI_HandleTypeDef *h)
   spi.CR1 = h->Init.Mode | h->Init.NSS | h->Init.DataSize | h->Init.CLKPhase |
             h->Init.CLKPolarity | h->Init.BaudRatePrescaler | h->Init.FirstBit;
   b.IDR = (h->Init.CLKPolarity == SPI_POLARITY_HIGH) ^ sim.bad_clock ? GPIO_PIN_3 : 0U;
+  b.IDR |= GPIO_PIN_4;
   return HAL_OK;
 }
 
@@ -327,10 +328,14 @@ int main(void)
 {
   volatile uint32_t raw[16]={0};
   fixture();sim.slow=true;
-  assert(MiniSpi_InhibitedSlow(raw)==MINI_SPI_OK && bus==IDLE && sim.calls==16);
+  assert(MiniSpi_InhibitedRead(raw,true)==MINI_SPI_OK && bus==IDLE && sim.calls==16);
   assert(raw[0]==0x48D012U && raw[15]==raw[0] && a.ODR==CS_BOTH);
   fixture();sim.slow=true;sim.lost_guard=1;
-  assert(MiniSpi_InhibitedSlow(raw)==MINI_SPI_UNSAFE && bus==LOCKED && sim.calls==1);
+  assert(MiniSpi_InhibitedRead(raw,true)==MINI_SPI_UNSAFE && bus==LOCKED && sim.calls==1);
+  fixture();
+  assert(MiniSpi_InhibitedRead(raw,false)==MINI_SPI_OK && bus==IDLE && sim.calls==16);
+  fixture();sim.timeout=3;
+  assert(MiniSpi_InhibitedRead(raw,false)==MINI_SPI_TIMEOUT && bus==LOCKED && sim.calls==3);
   fixture();
   assert(MiniSpi_StreamBegin()==MINI_SPI_OK);
   assert((SPI1->CR1&SPI_CR1_BR)==SPI_BAUDRATEPRESCALER_8);
