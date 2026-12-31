@@ -89,7 +89,7 @@ python -B tools/verify_motion_baseline.py --build
 python -B tools/verify_offline.py --host-gcc gcc
 ```
 
-前两条核对并重建 2S 冻结基线。第三条执行主机回归与 30 项 ARM 构建，覆盖符号、SRAM、五份已验收 BIN 的哈希和录像版逐字节重建。全程离线。使用 `python -B tools/verify_servo_baseline.py --build` 从固定提交重建 3S 机械速度基线，追加 `--field` 则重建 K 版。
+前两条核对并重建 2S 冻结基线。第三条执行主机回归与 31 项 ARM 构建，覆盖符号、SRAM、五份已验收 BIN 的哈希和录像版逐字节重建。全程离线。使用 `python -B tools/verify_servo_baseline.py --build` 从固定提交重建 3S 机械速度基线，追加 `--field` 则重建 K 版。
 
 后续伺服和力反馈开发使用独立的 [MotionServo 资源候选](docs/software-plan.md#motionservo-资源预算)。日常正反转和演奏继续用上面的验收包。在 `firmware/focd_mini` 执行以下命令即可单独检查候选固件。
 
