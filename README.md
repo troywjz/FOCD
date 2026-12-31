@@ -61,7 +61,7 @@ Hardware source files are published as editable project files where possible, to
 
 ## Mini verified baseline / Mini实测基线
 
-[固定版本与原始数值](01FOCD-Mini/release/continuous_rotation_20261228/README.md)：150 mA参考、±2电Hz，连续两组正反转各10秒通过；清理和重建须保持相同BIN。
+[K 版 3S 同步正反转](01FOCD-Mini/release/servo_field_3s_20261231/README.md)在固定空载台架完成 ±2 电 Hz、五组多起点双向测试和独立 STOP。使用方法见 [Mini 快速开始](01FOCD-Mini/README.md)。[实板证据索引](01FOCD-Mini/docs/logic_power_progress.md)保留 2S、原 3S、机械速度与演奏的独立版本。
 
 ## Getting started / 快速开始
 

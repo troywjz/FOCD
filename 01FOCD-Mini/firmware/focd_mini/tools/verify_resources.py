@@ -23,6 +23,7 @@ def check(condition, detail):
 def check_releases():
     from verify_servo_baseline import verify_package
     verify_package()
+    verify_package(field=True)
     for directory, expected in POLICY["accepted_bins"].items():
         root = ROOT.parents[1] / directory
         image = root / "focd_mini_motion.bin"

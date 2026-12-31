@@ -1,0 +1,52 @@
+{
+  "tag": "mini_servo_field_k_20261231",
+  "source": "0c18c4f66e20314429381f9951f1f417d4552b85",
+  "preset": "MotionServoField",
+  "toolchain": "GNU Tools for STM32 14.3.1+st.2",
+  "sha256": "ac9a98f5bae9039654951b57177f517d56e3bdfd22f712667fac43c523f8ddb2",
+  "scope": "FOCD-Mini 2804, 7 pole pairs, 3S, fixed unloaded bench, ±2 electrical Hz. No load or 2S acceptance.",
+  "resources": {
+    "flash_bytes": 48344,
+    "sram_bytes": 16208,
+    "sram_free_bytes": 4272,
+    "stack_free_min_bytes": 560
+  },
+  "observations": {
+    "operator": "现场确认旋转非常平顺。",
+    "source": "Operator feedback after the bench series, separate from SWD telemetry."
+  },
+  "protection": {
+    "peak_cycles": 2880,
+    "lag_deg": 90,
+    "travel_pct": 5,
+    "max_command_ma": 125,
+    "phase_ma": 150,
+    "residual_ma": 30,
+    "voltage_mv": 400
+  },
+  "complete_pairs": [
+    "k_long",
+    "k_long_p2",
+    "k_89",
+    "k_120",
+    "k_120p"
+  ],
+  "early_stop": [
+    "k_stop_n",
+    "k_stop_p"
+  ],
+  "single_direction": [
+    "k_neg"
+  ],
+  "neutral_only": [
+    "k_zero"
+  ],
+  "excluded": {
+    "k_long_p": "ADC residual +32 mA on the reverse leg, shutdown confirmed. Cause unresolved."
+  },
+  "evidence_sha256": {
+    "field_cold_20261231.csv": "de0edb14139b11cc5b4b1cbe0e3b75ca1c06ae4751a9cc58805eda30225326cd",
+    "field_cold_20261231.json": "592ed99c1265b2713e7a093489cd90514812bc58ebfd388fdf5c367b15a35acf",
+    "field_cold_20261231.svg": "e0b0edd67c7f541f0f68cedfa3aba05a3137be085b4ca6fbb37a60a8e11760ee"
+  }
+}

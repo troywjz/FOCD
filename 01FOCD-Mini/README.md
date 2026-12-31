@@ -16,41 +16,47 @@ Set-Location .\01FOCD-Mini\firmware\motor_recital
 
 ## 正转、反转与停止
 
-**3S实板演示已通过。** 150 mA、±2电Hz，稳态约17 rpm。正转10秒，停顿后反转10秒，自动停止。可随时写入STOP。两组实测均完成，现场确认与2S相当、连续平顺。
+**[K 版 3S 同步电角基线](release/servo_field_3s_20261231/README.md)** 使用 125 mA、±2 电 Hz，机械巡航约 ±17.14 rpm。下面的命令正转 10 秒，停顿后反转 10 秒，最后自动停止。现场确认旋转非常平顺。[五组双向验收和异常记录](docs/motion_control.md#40-断电重接后对照与多起点验证)保留了首次长测的一次电流残差保护关断。
 
-在连接ST-LINK的Windows电脑上操作。沿用台架电机、编码器与3S电池，断开ST-LINK的3.3 V供电线，保留SWD与共地。关闭其他占用ST-LINK的程序。使用[3S旋转验收BIN](release/rotation_3s_20261229/focd_mini_motion.bin)，用STM32CubeProgrammer下载到`0x08000000`并校验复位。
+仅在匹配标定的 2804、7 极对、3S 固定空载台架上操作。断开 ST-LINK 的 3.3 V 供电线，保留 SWD 与共地，关闭其他占用 ST-LINK 的程序。用 STM32CubeProgrammer 将 [K 版 BIN](release/servo_field_3s_20261231/focd_mini_motion.bin) 写入 `0x08000000`，校验并复位。更换电机或磁铁装配后需重新标定。
 
 在仓库根目录打开PowerShell，执行下列命令。`$py`和`$cli`采用台架已配置的pyOCD Python环境、STM32CubeProgrammer路径；安装位置不同则修改这两项。
 
 ```powershell
-Set-Location .\01FOCD-Mini\release\rotation_3s_20261229
+Set-Location .\01FOCD-Mini\release\servo_field_3s_20261231
 $py = "$env:APPDATA\uv\tools\pyocd\Scripts\python.exe"
 $cli = "$env:LOCALAPPDATA\stm32cube\bundles\programmer\2.23.0\bin\STM32_Programmer_CLI.exe"
 $run = "../../firmware/focd_mini/tools/continuous_trial.py"
 
-# 每次开始前复位；上一轮脚本退出后，再清除旧停止请求。
-& $cli -c port=SWD mode=NORMAL reset=SWrst freq=100 -rst
+# 仅检查本地文件
+& $py -B "../../firmware/focd_mini/tools/verify_servo_baseline.py" --field
+if ($LASTEXITCODE -ne 0) { throw "K baseline mismatch" }
+
+# 确认上一轮已经退出并高阻关断后，复位并清除旧停止请求
+& $cli -c port=SWD mode=NORMAL reset=SWrst freq=1000 -rst
+if ($LASTEXITCODE -ne 0) { throw "Reset failed" }
 Remove-Item -LiteralPath stop.request -ErrorAction SilentlyContinue
 
-# 完整演示：正转10秒、停顿、反转10秒、停止。
-& $py -B $run --drive --ma 150 --probe-mv 200 --ehz 2 -2 --duration-ms 10000 --stop-file stop.request
+# 正转 10 秒，停顿后反转 10 秒，自动停止
+& $py -B $run --drive --ma 125 --probe-mv 200 --ehz 2 -2 --duration-ms 10000 --stop-file stop.request
 ```
 
-按需要替换最后一条命令中的方向参数；**每轮运行前都先复位**：
+按下表替换最后一条命令中的方向参数。**每轮运行前都先复位**。
 
 | 展示方式 | 方向参数 |
 |---|---|
 | 正转后反转 | `--ehz 2 -2` |
+| 反转后正转 | `--ehz -2 2` |
 | 单独正转10秒 | `--ehz 2` |
 | 单独反转10秒 | `--ehz -2` |
 
-**中途停止：** 在另一个PowerShell窗口进入同一个`release/rotation_3s_20261229`目录，执行：
+**中途停止**　在另一个 PowerShell 窗口进入同一个 `release/servo_field_3s_20261231` 目录，执行以下命令。
 
 ```powershell
 Set-Content -LiteralPath stop.request -Value STOP
 ```
 
-启动后脚本会先校零、探测相序和设置起始相位，再开始转动；看到`START`后观察电机。每段结束输出`DONE`，最终`HIGHZ=true`表示输出已关断。脚本输出`OFFLINE`时为离线检查；加上`--drive`才会实际驱动。
+脚本先做高阻编码器预检，再校零、探相和对齐。看到 `START` 后观察电机。完整段输出 `DONE`，提前停止另记，最终 `HIGHZ=true` 表示输出已关断。去掉 `--drive` 可离线检查参数。故障后排查原因，保持关断。
 
 ### 切换电池或用途
 
@@ -58,10 +64,11 @@ Set-Content -LiteralPath stop.request -Value STOP
 |---|---|---|
 | 3S 演奏 | [MotionRecital](firmware/motor_recital/) | 使用本页开头的播放命令 |
 | 3S 机械速度闭环 | [全圈平顺基线](release/servo_3s_20261231/README.md) | ±5.49 rpm，14 秒，使用匹配的安装标定和速度指令 |
-| 3S 正反转 | [3S 验收包](release/rotation_3s_20261229/) | 上述命令使用 200 mV 相序探测 |
-| 2S 正反转 | [2S 冻结基线](release/continuous_rotation_20261228/README.md) | 启动与 STOP 窗口都进入 `release/continuous_rotation_20261228`，改用 `--probe-mv 150` |
+| 3S 同步正反转 K | [K 版验收包](release/servo_field_3s_20261231/) | 上述命令，125 mA、200 mV 探相 |
+| 3S 原演示 | [原 3S 验收包](release/rotation_3s_20261229/) | 两个窗口均使用此包目录和对应 BIN，运行参数改用 `--ma 150 --probe-mv 200` |
+| 2S 正反转 | [2S 冻结基线](release/continuous_rotation_20261228/README.md) | 两个窗口均使用此包目录和对应 BIN，运行参数改用 `--ma 150 --probe-mv 150` |
 
-切换时先停止并确认关断，再烧录对应 BIN。每套固件使用随附清单和符号表。[运动控制说明](docs/motion_control.md)记录供电锁存、保护门限及验收范围。
+切换时先停止并确认关断，再烧录对应 BIN。每套固件使用随附清单和符号表。旧演示沿用各自的校验流程，`--field` 只检查 K 版。[运动控制说明](docs/motion_control.md)记录供电锁存、保护门限及验收范围。
 
 ## 入口
 
@@ -82,7 +89,7 @@ python -B tools/verify_motion_baseline.py --build
 python -B tools/verify_offline.py --host-gcc gcc
 ```
 
-前两条核对并重建 2S 冻结基线。第三条执行主机回归与 29 项 ARM 构建，覆盖符号、SRAM、四份已验收 BIN 的哈希和录像版逐字节重建。全程离线。使用 `python -B tools/verify_servo_baseline.py --build` 从固定提交重建 3S 全圈基线。
+前两条核对并重建 2S 冻结基线。第三条执行主机回归与 30 项 ARM 构建，覆盖符号、SRAM、五份已验收 BIN 的哈希和录像版逐字节重建。全程离线。使用 `python -B tools/verify_servo_baseline.py --build` 从固定提交重建 3S 机械速度基线，追加 `--field` 则重建 K 版。
 
 后续伺服和力反馈开发使用独立的 [MotionServo 资源候选](docs/software-plan.md#motionservo-资源预算)。日常正反转和演奏继续用上面的验收包。在 `firmware/focd_mini` 执行以下命令即可单独检查候选固件。
 

@@ -1,4 +1,4 @@
-"""Offline verification of the operator-accepted 3S velocity image and evidence."""
+"""Offline verification of the separate 3S velocity and synchronized field baselines."""
 
 import argparse
 import hashlib
@@ -22,16 +22,42 @@ LOCK = {
 }
 
 
-def verify_package():
-    for name, expected in LOCK.items():
-        data = (PACKAGE / name).read_bytes()
+FIELD_PACKAGE = ROOT.parents[1] / "release/servo_field_3s_20261231"
+FIELD_SOURCE = "0c18c4f66e20314429381f9951f1f417d4552b85"
+FIELD_LOCK = {
+    "focd_mini_motion.bin": "ac9a98f5bae9039654951b57177f517d56e3bdfd22f712667fac43c523f8ddb2",
+    "manifest.json": "cbd6bf8f683a04535b5c5114872992e7ae5b9d3bd0dcf852f455df68e28f5268",
+    "symbols.txt": "c54eaa155ac484b6e0ce3e9357bbad70939f15e6c89758402dbee5ca3ab6aed0",
+    "sensor_profile.json": "4e68137f81a078773b84e7927aaf0924d814e167da6b30b76f181762718b5b73",
+    "acceptance.json": "5bf3b7694db3e629d193a6f96631858750dad4cd045f0209f55ef5e6a1578fc7",
+}
+
+
+def check_files(directory, hashes):
+    for name, expected in hashes.items():
+        data = (directory / name).read_bytes()
         if not name.endswith(".bin"):
             data = data.replace(b"\r\n", b"\n")
         if hashlib.sha256(data).hexdigest() != expected:
-            raise ValueError(f"frozen servo file changed: {name}")
+            raise ValueError(f"frozen servo file changed: {directory.name}/{name}")
 
 
-def rebuild():
+def verify_package(field=False):
+    if not field:
+        check_files(PACKAGE, LOCK)
+        return
+    check_files(FIELD_PACKAGE, FIELD_LOCK)
+    record = json.loads((FIELD_PACKAGE / "acceptance.json").read_text(encoding="utf-8"))
+    if record["source"] != FIELD_SOURCE or record["sha256"] != FIELD_LOCK["focd_mini_motion.bin"]:
+        raise ValueError("K acceptance identity mismatch")
+    check_files(ROOT.parents[1] / "docs/evidence", record["evidence_sha256"])
+
+
+def rebuild(field=False):
+    source, package, preset, folder = (
+        (FIELD_SOURCE, FIELD_PACKAGE, "MotionServoField", "motion_servo_field")
+        if field else (SOURCE, PACKAGE, "MotionServoRipple", "motion_servo_ripple")
+    )
     # Build an isolated Git export. Neither the active tree nor its CMake cache is used.
     (ROOT / "build").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as directory:
@@ -43,7 +69,7 @@ def rebuild():
                 "--format=zip",
                 "-o",
                 str(zip_path),
-                SOURCE,
+                source,
                 "01FOCD-Mini/firmware/focd_mini",
                 "01FOCD-Mini/firmware/motor_recital",
                 "01FOCD-Mini/release",
@@ -55,25 +81,28 @@ def rebuild():
             archive.extractall(directory)
         fw = Path(directory) / ROOT.relative_to(REPO)
         subprocess.run(
-            ["cmake", "--preset", "MotionServoRipple", f"-DPython3_EXECUTABLE={sys.executable}"],
+            ["cmake", "--preset", preset, f"-DPython3_EXECUTABLE={sys.executable}"],
             cwd=fw,
             check=True,
         )
-        subprocess.run(["cmake", "--build", "--preset", "MotionServoRipple"], cwd=fw, check=True)
-        if (fw / "build/motion_servo_ripple/focd_mini_motion.bin").read_bytes() != (
-            PACKAGE / "focd_mini_motion.bin"
+        subprocess.run(["cmake", "--build", "--preset", preset], cwd=fw, check=True)
+        if (fw / "build" / folder / "focd_mini_motion.bin").read_bytes() != (
+            package / "focd_mini_motion.bin"
         ).read_bytes():
             raise ValueError("rebuilt servo image differs from baseline")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--field", action="store_true", help="verify the 3S K field baseline")
     parser.add_argument("--build", action="store_true")
     parser.add_argument(
         "--profile", type=Path, help="check a local installation record without loading a probe"
     )
     args = parser.parse_args()
-    verify_package()
+    if args.field and args.profile:
+        parser.error("--profile is for the mechanical velocity baseline only")
+    verify_package(args.field)
     if args.profile:
         from motion_profile import pack_profile
 
@@ -82,8 +111,9 @@ def main():
         if hashlib.sha256(payload).hexdigest() != record["profile_payload_sha256"]:
             raise ValueError("installation does not match accepted setup")
     if args.build:
-        rebuild()
-    print("PASS 3S servo baseline", SOURCE, "rebuilt" if args.build else "package checked")
+        rebuild(args.field)
+    print("PASS 3S servo baseline", FIELD_SOURCE if args.field else SOURCE,
+          "rebuilt" if args.build else "package checked")
 
 
 if __name__ == "__main__":
