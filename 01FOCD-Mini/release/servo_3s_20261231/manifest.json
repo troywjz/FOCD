@@ -1,0 +1,27 @@
+{
+  "target": "STM32F103TBU6",
+  "abi": 1,
+  "image": "focd_mini_motion.bin",
+  "sha256": {
+    "focd_mini_motion.bin": "30af855cf827dde8d4cac35f81a7e85949c47bd7cd771ae595cc1e305f4a92c7"
+  },
+  "motion": {
+    "abi": 1,
+    "upload": 536883868,
+    "report": 536870924,
+    "commissioned": false,
+    "supply_report": 536871800,
+    "supply_abi": 1,
+    "installation": 536884428,
+    "installation_size": 120,
+    "board_report": 536871736,
+    "board_abi": 1,
+    "snapshot": 536883028,
+    "snapshot_size": 8,
+    "encoderless_report": 536882892,
+    "encoderless_matrix": 536882820,
+    "encoderless_abi": 1,
+    "sensor_report": 536882984,
+    "sensor_abi": 1
+  }
+}
