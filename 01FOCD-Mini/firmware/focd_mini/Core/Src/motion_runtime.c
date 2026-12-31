@@ -16,6 +16,16 @@ MOTION_SWDEXPORT volatile uint32_t servo_history_count;
 /* Store the diagnostic snapshot on slot 8 without occupying fast SRAM. */
 static MOTION_OUTLINE bool sample_servo_state(MotionRuntime *r)
 {
+#ifdef FOCD_SERVO_FIELD
+  if(r->field.active && r->motor.running && r->held_valid){
+    int32_t q=r->field.torque;
+    int32_t measured=q?(r->held_output.id_ma*r->field.d+r->held_output.iq_ma*r->field.q)/q:0;
+    servo_history[servo_history_count&31U]=(ServoTrace){(int16_t)r->feedback.position,
+      r->field.error,(int16_t)q,(int16_t)measured};
+    ++servo_history_count;
+    return false;
+  }
+#endif
   if(r->cfg.encoderless || !r->motor.running || !r->held_valid){
     r->stall.direction=0;
     return false;
@@ -30,6 +40,15 @@ static MOTION_OUTLINE bool sample_servo_state(MotionRuntime *r)
   return ServoStall_Check(&r->stall,&r->motor,r->feedback.position,r->elapsed_ms);
 }
 #if FOCD_SERVO_RIPPLE_MA
+static inline int32_t ripple_map(uint32_t angle)
+{
+  unsigned bin=angle>>4;
+  int32_t left=servo_ripple_table[bin],right=servo_ripple_table[(bin+1U)&1023U];
+  int32_t ma=left+(((right-left)*(int32_t)(angle&15U)+8)>>4);
+  if(ma>FOCD_SERVO_RIPPLE_MA)ma=FOCD_SERVO_RIPPLE_MA;
+  if(ma< -FOCD_SERVO_RIPPLE_MA)ma= -FOCD_SERVO_RIPPLE_MA;
+  return ma;
+}
 /* The commissioning-specific lookup belongs on the quiet SSI slot. */
 static MOTION_OUTLINE void prepare_ripple(MotionRuntime *r)
 {
@@ -38,11 +57,7 @@ static MOTION_OUTLINE void prepare_ripple(MotionRuntime *r)
      r->cfg.foc.zero_count!=SERVO_RIPPLE_ZERO_COUNT ||
      r->cfg.foc.min_bus_mv<MOTION_SUPPLY_3S_MIN_MV)return;
   uint32_t angle=(uint32_t)r->feedback.position&16383U;
-  unsigned bin=angle>>4;
-  int32_t left=servo_ripple_table[bin],right=servo_ripple_table[(bin+1U)&1023U];
-  int32_t ma=left+(((right-left)*(int32_t)(angle&15U)+8)>>4);
-  if(ma>FOCD_SERVO_RIPPLE_MA)ma=FOCD_SERVO_RIPPLE_MA;
-  if(ma< -FOCD_SERVO_RIPPLE_MA)ma= -FOCD_SERVO_RIPPLE_MA;
+  int32_t ma=ripple_map(angle);
 
   /* Raw angle is used for preview only. The measured feedback, travel
    * and protection limits remain independent of the local correction.
@@ -77,6 +92,112 @@ static MOTION_OUTLINE void prepare_ripple(MotionRuntime *r)
   r->motor.ripple_ma=(int8_t)(ma*scale/1024);
   r->motor.ripple_ready=true;
 }
+#ifdef FOCD_SERVO_FIELD
+MOTION_SWDEXPORT const uint32_t servo_field_profile=0x31444c46U;
+static inline int32_t field_error(const MotionRuntime *r,uint16_t phase)
+{
+  uint32_t rotor=((uint32_t)r->feedback.position-SERVO_RIPPLE_ZERO_COUNT)*FIELD_PHASE_PER_COUNT;
+  return (int16_t)(phase-rotor);
+}
+
+/* The probe and anchor must agree with the measured installation. A new
+ * alignment is required for each leg. The DDS remains the observed reference. */
+static MOTION_OUTLINE bool start_field(MotionRuntime *r)
+{
+  Encoderless *e=&r->electrical;
+  bool anchored=r->field.anchored;
+  r->field.active=false;r->field.anchored=false;
+  r->foc.cfg.kp_q12=r->cfg.foc.kp_q12;
+  r->foc.cfg.ki_step_q12=r->cfg.foc.ki_step_q12;
+  if(!e->soft_start || (r->motor.mode!=MOT_ALIGN && r->motor.mode!=MOT_OPENLOOP))return true;
+  if(!e->qualified || !e->identity_map || !r->cfg.sensor_tracking || r->cfg.allow_weak_magnet ||
+     !r->cfg.operating_zero_valid || e->target_ma>FIELD_MAX_MA || r->cfg.adc.gain_mv_per_a!=1200U)
+    return false;
+  int32_t err=field_error(r,(uint16_t)(e->phase_accum>>16));
+  if(r->motor.mode==MOT_ALIGN){
+    if(err>1024 || err< -1024)return false;
+    r->field.anchored=true;
+    return true;
+  }
+  if(!anchored || err>FIELD_ERROR_LIMIT || err< -FIELD_ERROR_LIMIT)return false;
+  r->field.error=(int16_t)err;
+  r->field.phase=(uint16_t)(e->phase_accum>>16);
+  r->field.torque=r->field.cogging=r->field.d=r->field.q=r->field.vd=r->field.vq=0;
+  r->field.active=true;
+  r->foc.cfg.kp_q12=FIELD_KP_Q12;
+  r->foc.cfg.ki_step_q12=FIELD_KI_STEP_Q12;
+  return true;
+}
+
+/* Split the 1 kHz work over quiet SSI slots. The lag derivative measures
+ * reference speed minus rotor speed including the original slew profile. */
+static MOTION_OUTLINE bool plan_field(MotionRuntime *r)
+{
+  Encoderless *e=&r->electrical;
+  if(r->frames==10U){
+    static const int16_t positive[16]=FIELD_PEAKS_POS,negative[16]=FIELD_PEAKS_NEG;
+    unsigned angle=(uint32_t)r->feedback.position&16383U;
+    int32_t ma=ripple_map(angle);
+    int32_t sign=e->electrical_mhz<0?-1:1;
+    int32_t crest=(sign>0?positive:negative)[angle>>10];
+    int32_t ahead=sign*(crest-(int32_t)angle);
+    bool ramp=e->counter<e->align_ticks+e->ramp_ticks;
+    if(ramp)ahead+=FIELD_RAMP_SHIFT;
+    /* A fitted map can brake too early as an adjacent pole enters a well.
+     * Only clip the opposing feedforward when the rotor is behind. */
+    if(sign*r->field.error>0 && sign*ma< -FIELD_OPPOSING_MA)ma= -sign*FIELD_OPPOSING_MA;
+    if(e->counter>e->align_ticks && e->counter<e->duration_ticks-e->stop_ticks &&
+       crest && ahead>=-48 && ahead<FIELD_PREVIEW){
+      /* Fade the spatial assist when already ahead. Leave the base map
+       * and damping intact, and never offset the measured tracking error. */
+      int32_t weight=ahead>64?FIELD_PREVIEW-ahead:ahead<16?48+ahead:64;
+      int32_t lead= -sign*r->field.error;
+      /* During the ramp retain the original run-up through a detent.
+       * Only fade below that bound once the DDS is at cruise speed. */
+      if(lead>=8192)weight=0;
+      else if(lead>0 && !ramp)
+        weight=lead>=FIELD_TAPER_PHASE?0:weight*(FIELD_TAPER_PHASE-lead)/FIELD_TAPER_PHASE;
+      /* The initial speed ramp can lag a rotor leaving its detent.
+       * Offset premature braking locally, before the same current/slew clamps. */
+      int32_t assist=FIELD_MAX_MA+FIELD_CREST_LEAD+(ramp?FIELD_RAMP_BIAS:0);
+      ma+=(sign*assist-ma)*weight/64;
+    }
+    r->field.cogging=(int16_t)ma;
+  }else if(r->frames==12U){
+    uint16_t phase=(uint16_t)(e->phase_accum>>16);
+    int32_t err=field_error(r,phase);
+    if(err>FIELD_ERROR_LIMIT || err< -FIELD_ERROR_LIMIT)return false;
+    int32_t q=r->field.cogging+err/FIELD_P_DIV+(err-r->field.error)/FIELD_D_DIV+
+      (int16_t)(phase-r->field.phase)/FIELD_SPEED_DIV;
+    r->field.phase=phase;
+    r->field.error=(int16_t)err;
+    int32_t old=r->field.torque;
+    if(q>old+FIELD_SLEW_MA_MS)q=old+FIELD_SLEW_MA_MS;
+    if(q<old-FIELD_SLEW_MA_MS)q=old-FIELD_SLEW_MA_MS;
+    /* Bound the coming millisecond by the minimum of its ramp endpoints. */
+    uint32_t t=e->counter,remain=e->duration_ticks-t;
+    int32_t cap=(int32_t)e->target_ma;
+    if(t<e->align_ticks)cap=(int32_t)(e->target_ma*t/e->align_ticks);
+    if(remain<e->stop_ticks+24U)cap=remain<=24U?0:(int32_t)(e->target_ma*(remain-24U)/e->stop_ticks);
+    r->field.torque=(int16_t)(q>cap?cap:q< -cap?-cap:q);
+  }else if(r->frames==14U){
+    /* Advance the commanded current toward the trajectory by at most
+     * half the measured lag. Never move the DDS or the tracking guard.
+     * 只移动电流矢量，保留独立的磁场轨迹和原始编码器行程。 */
+    int32_t q=r->field.torque;
+    int32_t lead=r->field.error/2;
+    if(lead>FIELD_ADVANCE_MAX)lead=FIELD_ADVANCE_MAX;
+    if(lead< -FIELD_ADVANCE_MAX)lead= -FIELD_ADVANCE_MAX;
+    uint16_t theta=(uint16_t)(r->field.error-lead);
+    int32_t d=q*MiniFoc_SinQ15(theta)/32768;
+    q=q*MiniFoc_SinQ15((uint16_t)(theta+16384U))/32768;
+    r->field.d=(int16_t)d;r->field.q=(int16_t)q;
+    r->field.vd=(int16_t)Servo_QFeedforward(d);
+    r->field.vq=(int16_t)Servo_QFeedforward(q);
+  }
+  return true;
+}
+#endif
 #endif
 #endif
 #ifdef FOCD_MOTION_RECITAL
@@ -351,6 +472,9 @@ static bool begin_electrical(MotionRuntime *r)
   }
 #endif
   if(!ready)return false;
+#ifdef FOCD_SERVO_FIELD
+  if(!start_field(r))return false;
+#endif
   r->electrical_started=true;r->foc_active=false;
   return true;
 }
@@ -808,6 +932,12 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
    * SSI frames hold the last admitted vector; controller/arm use even frames. */
   if(split && in->ssi_updated && !residual_neutral)
   {
+#ifdef FOCD_SERVO_FIELD
+    if(r->field.active && r->frames>=10U && r->frames<=14U && !plan_field(r)){
+      r->motor.fault=MOT_TRACKING;
+      return stop(r,RUN_MOTION);
+    }
+#endif
     if(!r->foc_active)return RUN_OK;
     if(!r->held_valid)return stop(r,RUN_CONFIG);
     out->foc=r->held_output;out->valid=true;return RUN_OK;
@@ -847,6 +977,12 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   /* Iq after the slew and current clamps. The voltage circle and both
    * PI anti-windup checks see this contribution before PWM admission. */
   if(r->motor.ripple_ready)current.vq_ff_mv=(int16_t)Servo_QFeedforward(r->motor.iq);
+#ifdef FOCD_SERVO_FIELD
+  if(r->field.active && electrical_mode){
+    current.id_ref_ma=r->field.d;current.iq_ref_ma=r->field.q;
+    current.vd_ff_mv=r->field.vd;current.vq_ff_mv=r->field.vq;
+  }
+#endif
 #endif
 #ifdef FOCD_MOTION_RECITAL
   /* Small alternating references cross zero before the PI can overcome

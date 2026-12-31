@@ -182,8 +182,8 @@ static void run_full_turns(int direction,int encoder_direction)
 }
 
 #ifdef FOCD_MOTION_SERVO
-/* The field is commanded, not measured. A static synthetic SSI input lets us
- * check phase timing and fault handling independently of mechanical travel. */
+/* A synthetic SSI input checks phase timing and fault handling independently
+ * of mechanical travel. The field build also runs a blocked-rotor case. */
 static void electrical_3s(int sign,int ma)
 {
   Sim s={0};
@@ -193,10 +193,16 @@ static void electrical_3s(int sign,int ma)
   c.foc.min_bus_mv=10350;c.foc.max_bus_mv=12800;
   c.foc.max_voltage_mv=400;c.foc.max_current_ma=150;
   c.motion.max_current=125;
+#ifdef FOCD_SERVO_FIELD
+  c.motion.max_speed=40000; /* same as 3S MOL3, 2 eHz requires 4681 counts/s */
+#endif
   for(unsigned i=0;i<3;i++)c.operating_zero[i]=c.adc.zero[i];
   assert(MotionRuntime_Init(&s.r,&c)==RUN_OK && s.r.electrical.soft_start);
   s.r.electrical.qualified=s.r.electrical.identity_map=true;
   s.r.electrical.state=ENCODERLESS_QUALIFIED;
+#ifdef FOCD_SERVO_FIELD
+  s.r.field.anchored=true;
+#endif
   s.in=(RuntimeInput){.fresh=true,.driver_ok=true,.calibration_valid=true,.ssi_idle_high=true,
                         .adc={2072,2071,2074,1165}};
   encoder_frame(6785,s.in.ssi);
@@ -205,6 +211,10 @@ static void electrical_3s(int sign,int ma)
   uint16_t previous=0;
   unsigned stages=0;
   for(uint32_t n=1;n<=60001;n++){
+#ifdef FOCD_SERVO_FIELD
+    /* Synthetic follower crosses electrical and mechanical wrap in both directions. */
+    encoder_frame((uint16_t)(SERVO_RIPPLE_ZERO_COUNT+travel/28),s.in.ssi);
+#endif
     s.in.seq=n;s.in.time_us=n*50U;s.in.ssi_updated=(n&1U)!=0;s.in.pwm_active=s.out.valid;
     if(n%400U==0U)++s.upload.heartbeat;
     if(n==101 || n==6801 || n==30001 || n==59001){
@@ -228,6 +238,10 @@ static void electrical_3s(int sign,int ma)
     }
     assert(MotionRuntime_Step(&s.r,&s.in,&s.upload,&s.out)==RUN_OK);
     if(s.out.valid){
+#ifdef FOCD_SERVO_FIELD
+      assert(s.r.field.active);
+      assert(s.r.field.d*s.r.field.d+s.r.field.q*s.r.field.q<=ma*ma);
+#endif
       int16_t delta=(int16_t)(s.out.foc.phase-previous);
       assert(sign*delta>=0 && sign*delta<=14);
       travel+=delta;
@@ -238,6 +252,45 @@ static void electrical_3s(int sign,int ma)
   assert(stages==4 && !s.out.valid && !s.r.motor.running);
   assert(sign*travel>=298188 && sign*travel<=298189);
 }
+#ifdef FOCD_SERVO_FIELD
+static void blocked_field(int sign,unsigned angle,unsigned invalid)
+{
+  Sim s={0};RuntimeConfig c=fixture();
+  c.encoderless=c.sensor_tracking=c.operating_zero_valid=true;
+  c.adc=(MiniAdcConfig){3256,1200,{2072,2071,2074},1};
+  c.foc.min_bus_mv=10350;c.foc.max_bus_mv=12800;
+  c.foc.max_voltage_mv=400;c.foc.max_current_ma=150;
+  c.motion.max_speed=40000;c.motion.max_current=125;
+  for(unsigned i=0;i<3;i++)c.operating_zero[i]=c.adc.zero[i];
+  assert(MotionRuntime_Init(&s.r,&c)==RUN_OK);
+  s.r.electrical.qualified=true;s.r.electrical.identity_map=invalid!=1;
+  s.r.electrical.state=ENCODERLESS_QUALIFIED;
+  s.in=(RuntimeInput){.fresh=true,.driver_ok=true,.calibration_valid=true,.ssi_idle_high=true,
+                        .adc={2072,2071,2074,1165}};
+  encoder_frame((uint16_t)angle,s.in.ssi);
+  uint16_t phase=(uint16_t)((angle-SERVO_RIPPLE_ZERO_COUNT)*FIELD_PHASE_PER_COUNT);
+  if(invalid==2)phase+=2048U;
+  if(invalid==3)command(&s,1,MOT_OPENLOOP,sign*((125<<16)|2000),3000);
+  else command(&s,1,MOT_ALIGN,(125<<16)|phase,500);
+  for(uint32_t n=1;n<=32000;n++){
+    if(n==10101){
+      assert(!s.r.motor.running && !s.out.valid && s.r.field.anchored);
+      command(&s,2,MOT_OPENLOOP,sign*((125<<16)|2000),3000);
+    }
+    s.in.seq=n;s.in.time_us=n*50U;s.in.ssi_updated=(n&1U)!=0;s.in.pwm_active=s.out.valid;
+    if(n%400U==0U)++s.upload.heartbeat;
+    RuntimeFault f=MotionRuntime_Step(&s.r,&s.in,&s.upload,&s.out);
+    if(f){
+      assert(!s.out.valid && !s.r.held_valid && !s.r.motor.running);
+      if(invalid)assert(f==RUN_ENCODERLESS && n<=4U);
+      else assert(f==RUN_MOTION && s.r.motor.fault==MOT_TRACKING && n>23000 && n<25000);
+      return;
+    }
+    assert(!invalid || !s.out.valid);
+  }
+  assert(0 && "blocked field not stopped");
+}
+#endif
 #endif
 
 int main(void)
@@ -246,6 +299,11 @@ int main(void)
   for(int sign=-1;sign<=1;sign+=2){
     electrical_3s(sign,120);
     electrical_3s(sign,125);
+#ifdef FOCD_SERVO_FIELD
+    for(unsigned bad=0;bad<=3;bad++)blocked_field(sign,16382,bad);
+    blocked_field(sign,1090,0);
+    blocked_field(sign,6523,0);
+#endif
   }
   /* Both offset sets share the same gain and VDDA. Check every LUT entry
    * against the original converter, including exact half-code rounding. */

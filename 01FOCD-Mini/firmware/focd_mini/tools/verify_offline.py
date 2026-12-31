@@ -285,6 +285,7 @@ def main():
             digest[elf.relative_to(ROOT).as_posix()] = hashlib.sha256(elf.read_bytes()).hexdigest()
             print(run("arm-none-eabi-size", elf).strip().splitlines()[-1], flush=True)
     for preset, folder in (("MotionServo", "motion_servo"), ("MotionServoRipple", "motion_servo_ripple"),
+                           ("MotionServoField", "motion_servo_field"),
                            ("MotionRecital", "motion_recital")):
         build = BUILD / folder
         run("cmake", "--preset", preset, "-B", build, f"-DPython3_EXECUTABLE={sys.executable}")
@@ -304,7 +305,8 @@ def main():
             stats = json.loads(report)
             if stats["profile"] != preset or hashlib.sha256((build/"focd_mini_motion.bin").read_bytes()).hexdigest() != stats["image_sha256"]:
                 raise ValueError(f"{preset} BIN or compensation flag differs from the inspected ELF")
-            name = "resource_report.json" if preset == "MotionServo" else "ripple_resources.json"
+            name = {"MotionServo": "resource_report.json", "MotionServoRipple": "ripple_resources.json",
+                    "MotionServoField": "field_resources.json"}[preset]
             (out/name).write_text(report, encoding="utf-8")
             print(preset, stats["sram_bytes"], "bytes SRAM, offline checks only")
     if args.servo_instructions:

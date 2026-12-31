@@ -146,7 +146,7 @@ def complete_trial(log, digest):
     return rows
 
 
-def timing(log, digest):
+def timing(log, digest, *, require_field=False):
     """Verify timing and electrical travel. Mechanical speed has a separate acceptance test."""
     rows = complete_trial(log, digest)
     board = rows["BOARD"][0]
@@ -171,7 +171,7 @@ def timing(log, digest):
         and evidence["untouched"] >= POLICY["min_untouched_stack_bytes"],
         "stack watermark is missing or too close to the limit",
     )
-    return {
+    result = {
         "status": "measured",
         "peak_cycles": peak,
         "frames": board[4],
@@ -179,6 +179,10 @@ def timing(log, digest):
         "observed_stack_bytes": evidence["observed_used"],
         "stack_free_bytes": evidence["untouched"],
     }
+    if require_field:
+        from electrical_travel import require_continuous_field
+        result["cruise"] = require_continuous_field(rows)
+    return result
 
 
 def inspect(args):
@@ -215,7 +219,8 @@ def inspect(args):
         blob = binary.read_bytes()
     digest = hashlib.sha256(blob).hexdigest()
     metrics = dict(
-        profile="MotionServoRipple" if "servo_ripple_table" in symbols else "MotionServo",
+        profile=("MotionServoField" if "servo_field_profile" in symbols else
+                 "MotionServoRipple" if "servo_ripple_table" in symbols else "MotionServo"),
         image_sha256=digest,
         flash_bytes=len(blob),
         sram_budget_remaining=POLICY["sram_max_bytes"] - used,
@@ -232,8 +237,9 @@ def inspect(args):
     enforce(metrics)
     check_releases()
     if args.timing_log:
-        metrics["timing"] = timing(args.timing_log.read_text(encoding="utf-8-sig"), digest)
-    elif args.require_timing:
+        metrics["timing"] = timing(args.timing_log.read_text(encoding="utf-8-sig"), digest,
+                                   require_field=args.require_continuous_field)
+    elif args.require_timing or args.require_continuous_field:
         raise ValueError("hardware log required, no measured cycle result")
     return metrics
 
@@ -245,6 +251,8 @@ def main():
         p.add_argument("--" + tool, default="arm-none-eabi-" + tool)
     p.add_argument("--timing-log", type=Path)
     p.add_argument("--require-timing", action="store_true")
+    p.add_argument("--require-continuous-field", action="store_true",
+                   help="also require continuous 3S ±2 eHz travel in both directions")
     args = p.parse_args()
     data = inspect(args)
     report = args.elf.parent / ("measured_resources.json" if args.timing_log else "resource_report.json")

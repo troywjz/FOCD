@@ -10,6 +10,31 @@
 /* Bench fit in the commissioned mechanical encoder coordinate. Keep
  * disabled for other installations unless the map is re-identified. */
 #define SERVO_RIPPLE_ZERO_COUNT 398U /* commissioned installation identity, counts */
+#ifdef FOCD_SERVO_FIELD
+/* One count = 28 electrical phase units on this 7-pair, positive encoder.
+ * Keep the 20 kHz DDS independent of the controlled current vector. */
+#define FIELD_PHASE_PER_COUNT 28U
+#define FIELD_ERROR_LIMIT 16384 /* 90 electrical degrees */
+#define FIELD_MAX_MA 125
+#define FIELD_SLEW_MA_MS 42
+#define FIELD_P_DIV 40   /* electrical phase units per mA */
+#define FIELD_D_DIV 2    /* phase units/ms per mA */
+#define FIELD_SPEED_DIV 4 /* phase units/ms per mA of drag feedforward */
+#define FIELD_ADVANCE_MAX 4096 /* limit lead to 22.5 electrical degrees */
+/* Direction-specific encoder counts. Use both sides of the 6.5k detent. */
+#define FIELD_PEAKS_POS { [6]=6720,[10]=10461,[14]=15143 }
+/* Reverse travel near zero: avoid the second push that ended abruptly at
+ * the 1024-count boundary. Hold through the observed 802-count load. */
+#define FIELD_PEAKS_NEG { [0]=788,[6]=6466,[7]=7625,[15]=15827 }
+#define FIELD_OPPOSING_MA 24 /* cap only the map, never the PD brake */
+#define FIELD_PREVIEW 128 /* counts before peak */
+#define FIELD_CREST_LEAD 64 /* mA before the envelope and slew clamps */
+#define FIELD_TAPER_PHASE 2048 /* zero extra assist at 11.25 electrical degrees ahead */
+#define FIELD_RAMP_SHIFT 28 /* counts farther along the path during acceleration */
+#define FIELD_RAMP_BIAS 72 /* mA before PD and the unchanged physical cap */
+#define FIELD_KP_Q12 6000
+#define FIELD_KI_STEP_Q12 2800
+#endif
 /* Speed-mode feedforward, bench only. The map is in raw encoder counts,
  * including the measured once-per-turn phase variation. */
 #define SERVO_RIPPLE_TAPER_CPS 1000
