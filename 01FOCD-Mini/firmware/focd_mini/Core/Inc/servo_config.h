@@ -30,6 +30,8 @@
 #define FIELD_PREVIEW 128 /* counts before peak */
 #define FIELD_CREST_LEAD 64 /* mA before the envelope and slew clamps */
 #define FIELD_TAPER_PHASE 2048 /* zero extra assist at 11.25 electrical degrees ahead */
+#define FIELD_RAMP_SHIFT 28 /* counts farther along the path during acceleration */
+#define FIELD_RAMP_BIAS 72 /* mA before PD and the unchanged physical cap */
 #define FIELD_KP_Q12 6000
 #define FIELD_KI_STEP_Q12 2800
 #endif

@@ -141,6 +141,8 @@ static MOTION_OUTLINE bool plan_field(MotionRuntime *r)
     int32_t sign=e->electrical_mhz<0?-1:1;
     int32_t crest=(sign>0?positive:negative)[angle>>10];
     int32_t ahead=sign*(crest-(int32_t)angle);
+    bool ramp=e->counter<e->align_ticks+e->ramp_ticks;
+    if(ramp)ahead+=FIELD_RAMP_SHIFT;
     /* A fitted map can brake too early as an adjacent pole enters a well.
      * Only clip the opposing feedforward when the rotor is behind. */
     if(sign*r->field.error>0 && sign*ma< -FIELD_OPPOSING_MA)ma= -sign*FIELD_OPPOSING_MA;
@@ -150,8 +152,15 @@ static MOTION_OUTLINE bool plan_field(MotionRuntime *r)
        * and damping intact, and never offset the measured tracking error. */
       int32_t weight=ahead>64?FIELD_PREVIEW-ahead:ahead<16?48+ahead:64;
       int32_t lead= -sign*r->field.error;
-      if(lead>0)weight=lead>=FIELD_TAPER_PHASE?0:weight*(FIELD_TAPER_PHASE-lead)/FIELD_TAPER_PHASE;
-      ma+=(sign*(FIELD_MAX_MA+FIELD_CREST_LEAD)-ma)*weight/64;
+      /* During the ramp retain the original run-up through a detent.
+       * Only fade below that bound once the DDS is at cruise speed. */
+      if(lead>=8192)weight=0;
+      else if(lead>0 && !ramp)
+        weight=lead>=FIELD_TAPER_PHASE?0:weight*(FIELD_TAPER_PHASE-lead)/FIELD_TAPER_PHASE;
+      /* The initial speed ramp can lag a rotor leaving its detent.
+       * Offset premature braking locally, before the same current/slew clamps. */
+      int32_t assist=FIELD_MAX_MA+FIELD_CREST_LEAD+(ramp?FIELD_RAMP_BIAS:0);
+      ma+=(sign*assist-ma)*weight/64;
     }
     r->field.cogging=(int16_t)ma;
   }else if(r->frames==12U){
