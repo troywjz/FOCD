@@ -1,0 +1,729 @@
+{
+  "date": "2026-12-31",
+  "session": "15:50-16:05 CST",
+  "setup": "3S, unloaded, no deliberate power cycle in this series",
+  "images": {
+    "a": "3a66fb79e91e26e3452e5744f665f2ca1aa3374e20035640c1054874f71eeada",
+    "b": "4df4089806e616c2e3471c7fb4d0798951bfce2f2182ca64daed856f87e8f340",
+    "c": "e3f7d2c2d09cca754d510280be045da42fb89578e80bbd187ba86bf160711870",
+    "d": "606ec5086526939c05868f5c0a92d7c1fa9b5af7e5e667a159558ff9e34976f4",
+    "e": "d141ac0232cf2d7f55c868e00d5366c6ddbdeb019210ad775714e6746654ae75",
+    "f": "514f5005889902c623b46b31513759502000e6c26a2f2c25aca52dd1b38f6b83"
+  },
+  "final_source": "5cacd78",
+  "limits": {
+    "command_max_ma": 125,
+    "phase_ma": 150,
+    "residual_ma": 30,
+    "voltage_mv": 400,
+    "lag_deg": 90,
+    "body_cycles": 2880
+  },
+  "status": "unaccepted",
+  "idle": [
+    {
+      "id": "a_idle",
+      "log_sha256": "54a5ae88025a5c297024dfa46c2b3165416bb10ef2c4e7b7409ed5487dd65bd7",
+      "highz": true,
+      "9_MHz": {
+        "frames": 192,
+        "mg": {
+          "0": 192
+        },
+        "span_counts": 0,
+        "first": [
+          8
+        ],
+        "last": [
+          8
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 192,
+        "mg": {
+          "0": 192
+        },
+        "span_counts": 0,
+        "first": [
+          8
+        ],
+        "last": [
+          8
+        ]
+      }
+    },
+    {
+      "id": "c_idle",
+      "log_sha256": "26d32b22cbc9c0c9f9e25474b132e9f347cc7a3ff69f2bdcc7ab3d6df2b46a90",
+      "highz": true,
+      "9_MHz": {
+        "frames": 576,
+        "mg": {
+          "0": 576
+        },
+        "span_counts": 4,
+        "first": [
+          6523
+        ],
+        "last": [
+          6522
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 576,
+        "mg": {
+          "0": 576
+        },
+        "span_counts": 3,
+        "first": [
+          6521
+        ],
+        "last": [
+          6521
+        ]
+      }
+    },
+    {
+      "id": "c_idle2",
+      "log_sha256": "2f007ca7327ae5a15640dc4311c183011a0094f5d266b5d57fb953820580a105",
+      "highz": true,
+      "9_MHz": {
+        "frames": 896,
+        "mg": {
+          "0": 896
+        },
+        "span_counts": 3,
+        "first": [
+          6530
+        ],
+        "last": [
+          6531
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 896,
+        "mg": {
+          "0": 896
+        },
+        "span_counts": 5,
+        "first": [
+          6530
+        ],
+        "last": [
+          6531
+        ]
+      }
+    },
+    {
+      "id": "f_idle",
+      "log_sha256": "73648a616bd637d8bf2d1452d78b90e7f1377b6b6c1e7534c0df9564d0a3177a",
+      "highz": true,
+      "9_MHz": {
+        "frames": 768,
+        "mg": {
+          "0": 768
+        },
+        "span_counts": 5,
+        "first": [
+          1784
+        ],
+        "last": [
+          1784
+        ]
+      },
+      "4.5_MHz": {
+        "frames": 768,
+        "mg": {
+          "0": 768
+        },
+        "span_counts": 6,
+        "first": [
+          1784
+        ],
+        "last": [
+          1784
+        ]
+      }
+    }
+  ],
+  "trials": [
+    {
+      "id": "b_pos",
+      "log_sha256": "2248bb90ac2cdd70273e683b98dbae38266d7e303a47e51889ae249dd4a159cd",
+      "highz": true,
+      "board_fault": 13,
+      "runtime_fault": 3,
+      "motion_fault": 0,
+      "peak_cycles": 2840,
+      "frames": 70012,
+      "slots": [
+        2772,
+        2802,
+        2840,
+        2802,
+        2722,
+        2802,
+        2724,
+        2802,
+        2692,
+        2794,
+        2708,
+        2802,
+        2798,
+        2802,
+        2798,
+        2832,
+        2666,
+        2832,
+        2640,
+        2794
+      ],
+      "stack_free": 568,
+      "bus_mv": 11718,
+      "spi": 0,
+      "start_span": 0,
+      "ehz": 2.0,
+      "ma": 120,
+      "requested_ms": 3000,
+      "trajectory_ms": 2184.45,
+      "origin": 8,
+      "trip_count": 6720,
+      "travel_counts": 6712,
+      "trip_deg": 90.439,
+      "snapshots": 34,
+      "completed": false
+    },
+    {
+      "id": "c_pos",
+      "log_sha256": "41c439f0ccb1597d59a67745e408e6f6b9a22aea7a97c4e6d21e3c4a2d6df117",
+      "highz": true,
+      "board_fault": 13,
+      "runtime_fault": 5,
+      "motion_fault": 7,
+      "peak_cycles": 2816,
+      "frames": 40532,
+      "slots": [
+        2772,
+        2756,
+        2816,
+        2756,
+        2722,
+        2756,
+        2724,
+        2762,
+        2770,
+        2756,
+        2782,
+        2756,
+        2812,
+        2732,
+        2796,
+        2756,
+        2666,
+        2756,
+        2640,
+        2756
+      ],
+      "stack_free": 560,
+      "bus_mv": 11753,
+      "spi": 0,
+      "start_span": 2,
+      "ehz": 2.0,
+      "ma": 125,
+      "requested_ms": 3000,
+      "trajectory_ms": 751.45,
+      "origin": 6522,
+      "trip_count": 6720,
+      "travel_counts": 198,
+      "trip_deg": 90.242,
+      "snapshots": 13,
+      "completed": false,
+      "last_32_ms": {
+        "request_mean_ma": 125,
+        "projected_mean_ma": 122.53,
+        "position_span": 1
+      }
+    },
+    {
+      "id": "c_rev",
+      "log_sha256": "4c0547c4aaead973641a74bb87371b44f95dbb7494c3c08daa8bb5afadce762c",
+      "highz": true,
+      "board_fault": 13,
+      "runtime_fault": 5,
+      "motion_fault": 7,
+      "peak_cycles": 2816,
+      "frames": 41132,
+      "slots": [
+        2786,
+        2756,
+        2816,
+        2756,
+        2744,
+        2756,
+        2748,
+        2762,
+        2770,
+        2756,
+        2756,
+        2756,
+        2812,
+        2734,
+        2796,
+        2752,
+        2666,
+        2756,
+        2640,
+        2756
+      ],
+      "stack_free": 560,
+      "bus_mv": 11807,
+      "spi": 0,
+      "start_span": 3,
+      "ehz": -2.0,
+      "ma": 120,
+      "requested_ms": 3000,
+      "trajectory_ms": 705.45,
+      "origin": 6527,
+      "trip_count": 6466,
+      "travel_counts": -61,
+      "trip_deg": -90.187,
+      "snapshots": 11,
+      "completed": false,
+      "last_32_ms": {
+        "request_mean_ma": -120,
+        "projected_mean_ma": -117.31,
+        "position_span": 1
+      }
+    },
+    {
+      "id": "d_rev",
+      "log_sha256": "b239f69898e0c0f2ec98c81b3dbc9df2b0ef0de17ead452c9184b55bcfeca1a9",
+      "highz": true,
+      "board_fault": 13,
+      "runtime_fault": 5,
+      "motion_fault": 7,
+      "peak_cycles": 2840,
+      "frames": 65192,
+      "slots": [
+        2772,
+        2756,
+        2840,
+        2756,
+        2722,
+        2756,
+        2752,
+        2762,
+        2770,
+        2756,
+        2788,
+        2756,
+        2814,
+        2756,
+        2820,
+        2830,
+        2666,
+        2756,
+        2640,
+        2756
+      ],
+      "stack_free": 560,
+      "bus_mv": 11698,
+      "spi": 0,
+      "start_span": 4,
+      "ehz": -2.0,
+      "ma": 125,
+      "requested_ms": 3000,
+      "trajectory_ms": 1924.45,
+      "origin": 6531,
+      "trip_count": 1034,
+      "travel_counts": -5497,
+      "trip_deg": -90.121,
+      "snapshots": 31,
+      "completed": false,
+      "last_32_ms": {
+        "request_mean_ma": -125,
+        "projected_mean_ma": -122.94,
+        "position_span": 1
+      }
+    },
+    {
+      "id": "e_rev",
+      "log_sha256": "03544b6dc578c7aa78775482e0c2aa73c00e8630d11412057581202ddb66ad57",
+      "highz": true,
+      "board_fault": 13,
+      "runtime_fault": 5,
+      "motion_fault": 7,
+      "peak_cycles": 2816,
+      "frames": 40452,
+      "slots": [
+        2772,
+        2756,
+        2816,
+        2756,
+        2726,
+        2756,
+        2724,
+        2762,
+        2770,
+        2756,
+        2792,
+        2756,
+        2806,
+        2732,
+        2796,
+        2756,
+        2666,
+        2756,
+        2640,
+        2756
+      ],
+      "stack_free": 560,
+      "bus_mv": 11773,
+      "spi": 0,
+      "start_span": 3,
+      "ehz": -2.0,
+      "ma": 125,
+      "requested_ms": 3000,
+      "trajectory_ms": 701.45,
+      "origin": 1091,
+      "trip_count": 1042,
+      "travel_counts": -49,
+      "trip_deg": -90.291,
+      "snapshots": 11,
+      "completed": false,
+      "last_32_ms": {
+        "request_mean_ma": -125,
+        "projected_mean_ma": -124.19,
+        "position_span": 2
+      }
+    },
+    {
+      "id": "f_neg",
+      "log_sha256": "dad151e94172bce6d7f719410599fc0da982ebfca00cd9be74db846e47e29975",
+      "highz": true,
+      "board_fault": 13,
+      "runtime_fault": 5,
+      "motion_fault": 7,
+      "peak_cycles": 2822,
+      "frames": 41412,
+      "slots": [
+        2772,
+        2756,
+        2816,
+        2756,
+        2722,
+        2756,
+        2724,
+        2762,
+        2770,
+        2756,
+        2794,
+        2756,
+        2806,
+        2732,
+        2822,
+        2792,
+        2666,
+        2776,
+        2640,
+        2756
+      ],
+      "stack_free": 560,
+      "bus_mv": 11704,
+      "spi": 0,
+      "start_span": 2,
+      "ehz": -2.0,
+      "ma": 125,
+      "requested_ms": 3000,
+      "trajectory_ms": 708.45,
+      "origin": 1090,
+      "trip_count": 1020,
+      "travel_counts": -70,
+      "trip_deg": -90.121,
+      "snapshots": 11,
+      "completed": false,
+      "last_32_ms": {
+        "request_mean_ma": -125,
+        "projected_mean_ma": -122.28,
+        "position_span": 0
+      }
+    },
+    {
+      "id": "f_pos",
+      "log_sha256": "457a88caa52c0e5751940bd83019c14065d1784f56e598bc425d35f8846322fc",
+      "highz": true,
+      "board_fault": 13,
+      "runtime_fault": 5,
+      "motion_fault": 7,
+      "peak_cycles": 2822,
+      "frames": 41252,
+      "slots": [
+        2786,
+        2756,
+        2816,
+        2756,
+        2722,
+        2756,
+        2724,
+        2762,
+        2770,
+        2756,
+        2768,
+        2756,
+        2812,
+        2734,
+        2822,
+        2756,
+        2666,
+        2756,
+        2640,
+        2756
+      ],
+      "stack_free": 560,
+      "bus_mv": 11763,
+      "spi": 0,
+      "start_span": 2,
+      "ehz": 2.0,
+      "ma": 125,
+      "requested_ms": 3000,
+      "trajectory_ms": 752.45,
+      "origin": 1088,
+      "trip_count": 1290,
+      "travel_counts": 202,
+      "trip_deg": 90.104,
+      "snapshots": 12,
+      "completed": false,
+      "last_32_ms": {
+        "request_mean_ma": 125,
+        "projected_mean_ma": 123,
+        "position_span": 2
+      }
+    }
+  ],
+  "auxiliary": [
+    {
+      "id": "a_pos",
+      "log_sha256": "4da8568e281f610225cf73bfff64cc88853bcf2261d8c253c75cb50bf1986178",
+      "highz": true,
+      "board_fault": 5,
+      "runtime_fault": 0,
+      "motion_fault": 0,
+      "peak_cycles": 0,
+      "frames": 0,
+      "slots": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "stack_free": 988,
+      "bus_mv": 0,
+      "spi": 6,
+      "result": "SSI preflight timeout, no output"
+    },
+    {
+      "id": "c_n10",
+      "log_sha256": "f1c75e9f2718ee1623ba349b38ca081ca60dcffb9ec19081c57c34874d5ffbb5",
+      "highz": true,
+      "board_fault": 0,
+      "runtime_fault": 0,
+      "motion_fault": 0,
+      "peak_cycles": 2620,
+      "frames": 6404,
+      "slots": [
+        2620,
+        2470,
+        2588,
+        2492,
+        2364,
+        2524,
+        2448,
+        2476,
+        2504,
+        2470,
+        2364,
+        2524,
+        2364,
+        2524,
+        2364,
+        2524,
+        2396,
+        2470,
+        2444,
+        2524
+      ],
+      "stack_free": 396,
+      "bus_mv": 11880,
+      "spi": 0,
+      "start_span": 2,
+      "command_ma": -10,
+      "frames_ms": 20,
+      "peak_travel_counts": 5,
+      "peak_speed_cps": 1374,
+      "peak_tracking_error_ma": 9,
+      "mean_iq_ma": -9.35
+    },
+    {
+      "id": "c_p10",
+      "log_sha256": "b620781322f19d5b0e5ecd5d884062b4e415a321e14c1f8a521528c35433541c",
+      "highz": true,
+      "board_fault": 0,
+      "runtime_fault": 0,
+      "motion_fault": 0,
+      "peak_cycles": 2620,
+      "frames": 7296,
+      "slots": [
+        2620,
+        2468,
+        2588,
+        2522,
+        2364,
+        2468,
+        2448,
+        2522,
+        2504,
+        2468,
+        2364,
+        2468,
+        2364,
+        2522,
+        2364,
+        2522,
+        2396,
+        2468,
+        2444,
+        2522
+      ],
+      "stack_free": 396,
+      "bus_mv": 11931,
+      "spi": 0,
+      "start_span": 2,
+      "command_ma": 10,
+      "frames_ms": 20,
+      "peak_travel_counts": 6,
+      "peak_speed_cps": 1259,
+      "peak_tracking_error_ma": 11,
+      "mean_iq_ma": 8.45
+    },
+    {
+      "id": "e_hold",
+      "log_sha256": "6a3c21552262b29107a574d2457477c972835164c312c406d97d155ec435231f",
+      "highz": true,
+      "board_fault": 0,
+      "runtime_fault": 0,
+      "motion_fault": 0,
+      "peak_cycles": 2816,
+      "frames": 36053,
+      "slots": [
+        2772,
+        2636,
+        2816,
+        2636,
+        2722,
+        2636,
+        2724,
+        2636,
+        2708,
+        2636,
+        2640,
+        2636,
+        2640,
+        2612,
+        2640,
+        2636,
+        2666,
+        2636,
+        2640,
+        2636
+      ],
+      "stack_free": 560,
+      "bus_mv": 11931,
+      "spi": 0,
+      "start_span": 2,
+      "hold_ma": 100,
+      "origin": 1089,
+      "hold_counts": [
+        1104,
+        1104,
+        1104,
+        1105,
+        1104,
+        1105
+      ],
+      "final": 1090
+    },
+    {
+      "id": "f_mech",
+      "log_sha256": "0b8224d59540bbb93f75f1530bb20c958d5e586ca2bc5004c59c629048729722",
+      "highz": true,
+      "board_fault": 13,
+      "runtime_fault": 5,
+      "motion_fault": 7,
+      "peak_cycles": 2756,
+      "frames": 17022,
+      "slots": [
+        2606,
+        2538,
+        2756,
+        2562,
+        2388,
+        2538,
+        2472,
+        2560,
+        2580,
+        2538,
+        2388,
+        2566,
+        2422,
+        2538,
+        2388,
+        2562,
+        2608,
+        2562,
+        2456,
+        2538
+      ],
+      "stack_free": 396,
+      "bus_mv": 11718,
+      "spi": 0,
+      "start_span": 2,
+      "target_cps": 1500,
+      "trip_cps": -5474,
+      "origin": 1088,
+      "final": 1798,
+      "sensor": {
+        "mg": 0,
+        "status": 0,
+        "frame": 16623
+      }
+    }
+  ],
+  "restored": {
+    "image": "c311feb82eae133915bbdb30f9e6b2f79f3146aae916f70cef6e608a2064ae61",
+    "bus_mv": 11912,
+    "highz": true
+  },
+  "notes": [
+    "A was inhibited before PWM. B encoded the field error as RUN_ENCODER. C-F report MOT_TRACKING and RUN_MOTION.",
+    "The terminal angle error uses the DDS accumulator and raw mechanical count. The host samples more slowly than the 1 kHz guard.",
+    "Projected current is measured along the commanded current vector. It does not independently measure mechanical torque.",
+    "Mechanical comparison used the ordinary velocity controller in F, not a reflash of the frozen baseline.",
+    "All field attempts ended early. The recorded peaks do not qualify an uninterrupted leg."
+  ]
+}
