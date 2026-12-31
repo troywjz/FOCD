@@ -10,6 +10,21 @@ int main(void)
   test_operating_zero_is_candidate_only();
   test_operating_zero_publication();
   test_interleaved_bus_delivery();
+  /* A healthy heartbeat cannot keep a motionless high-effort servo alive.
+   * The fixture holds the encoder fixed and presents fresh ADC frames. */
+  for(int sign=-1;sign<=1;sign+=2){
+    fixture();prepare();
+    MotionUpload blocked={MOTION_COMMIT,17,1,MOT_VELOCITY,sign*1500,1000,1,0};
+    blocked.check=MotionMailbox_Check(&blocked);motion_upload=blocked;
+    unsigned i=0;
+    for(;i<10000 && motion_board_report.state==MOTION_BOARD_ACTIVE;i++){
+      if(i && i%400U==0U)++motion_upload.heartbeat;
+      frame(50U);MotionBoard_Poll(&watchdog,ticks);
+    }
+    assert(i>=5000 && i<10000 && isolated());
+    assert(motion_board_report.state==MOTION_BOARD_FAULT);
+    assert(motion_report.motion_fault==MOT_STALLED && motion_report.runtime_fault==RUN_MOTION);
+  }
   fixture();prepare();
   MotionUpload spring={MOTION_COMMIT,17,1,MOT_HAPTIC,0,100,1,0};
   spring.check=MotionMailbox_Check(&spring);motion_upload=spring;

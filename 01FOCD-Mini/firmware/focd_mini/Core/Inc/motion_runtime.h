@@ -1,6 +1,9 @@
 #ifndef MOTION_RUNTIME_H
 #define MOTION_RUNTIME_H
 #include "motion_mailbox.h"
+#ifdef FOCD_MOTION_SERVO
+#include "servo_stall.h"
+#endif
 #include "mini_foc.h"
 #include "mini_spi.h"
 #include "motion_music.h"
@@ -89,6 +92,9 @@ typedef struct {
 #endif
   bool electrical_started, prime_pending, slow_started;
   bool held_valid;
+#ifdef FOCD_MOTION_SERVO
+  ServoStall stall;
+#endif
 #ifndef FOCD_MOTION_SERVO
   bool music_prepare_in_main;
   volatile uint32_t music_prepare_fault;

@@ -183,6 +183,35 @@ static void run_full_turns(int direction,int encoder_direction)
 
 int main(void)
 {
+#if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
+  /* Fixed positions on opposite map lobes, after the phase trim. */
+  for(unsigned j=0;j<8;j++){
+    Sim s;init(&s);
+    s.position=j==1?5808:4162;
+    s.cfg.foc.zero_count=SERVO_RIPPLE_ZERO_COUNT+(j==6);
+    if(j!=2){
+      s.cfg.foc.min_bus_mv=10350;
+      assert(RlPlant_Init(&s.electrical,2.5,280e-6,12300));
+    }
+    if(j==3)s.cfg.foc.direction=-1;
+    s.cfg.motion.max_current=9;
+    s.cfg.motion.current_slew=5000;
+    assert(MotionRuntime_Init(&s.r,&s.cfg)==RUN_OK);
+    command(&s,1,j==4?MOT_HAPTIC:j==5?MOT_POSITION:MOT_VELOCITY,
+            j<4 || j==6?1500:j==5?4162:0,1000);
+    for(unsigned n=0;n<23;n++)assert(tick(&s,n)==RUN_OK);
+    assert(s.r.motor.ripple_ma==0);
+    if(j<4 || j==6){s.r.motor.velocity=1100;s.r.motor.target=1100;}
+    for(unsigned n=23;n<43;n++){
+      assert(tick(&s,n)==RUN_OK);
+      assert(abs(s.r.motor.iq)<=9);
+    }
+    assert(s.r.motor.ripple_ready==(j<2));
+    assert(s.r.motor.ripple_ma==(j==0?-36:j==1?36:0));
+    s.upload.commit=MOTION_STOP;
+    assert(tick(&s,43)==RUN_OK && !s.out.valid && !s.r.motor.ripple_ma);
+  }
+#endif
 #ifdef FOCD_MOTION_SERVO
   for(int sign=-1;sign<=1;sign+=2){
     Sim s;init(&s);

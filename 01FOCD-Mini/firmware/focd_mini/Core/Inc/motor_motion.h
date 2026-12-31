@@ -11,6 +11,7 @@ typedef enum { MOT_DISABLED, MOT_CURRENT, MOT_VELOCITY, MOT_POSITION, MOT_RELATI
                MOT_OPENLOOP, MOT_STATOR_MUSIC, MOT_CURRENT_PROBE, MOT_ALIGN=9,
                MOT_VOLTAGE_OPENLOOP=10, MOT_ROTATING_MUSIC=11, MOT_HAPTIC=12 } MotionMode;
 #ifdef FOCD_MOTION_SERVO
+#include "servo_config.h"
 #define MOT_LAST_MODE MOT_HAPTIC
 #elif defined(FOCD_MOTION_RECITAL)
 #define MOT_LAST_MODE MOT_ROTATING_MUSIC
@@ -33,7 +34,7 @@ static inline bool MotorMotion_IsMusic(MotionMode mode)
 }
 enum { MOTION_MUSIC_MAX_MS=600000U };
 typedef enum { MOT_OK, MOT_CONFIG, MOT_ORDER, MOT_FEEDBACK, MOT_EXPIRED, MOT_TIMING,
-               MOT_RANGE, MOT_TRACKING } MotionFault;
+               MOT_RANGE, MOT_TRACKING, MOT_STALLED } MotionFault;
 typedef struct {
   uint32_t lease_ms, max_duration_ms, max_speed, accel, current_slew;
   int32_t min_position, max_position;
@@ -63,6 +64,10 @@ typedef struct {
 #ifdef FOCD_MOTION_SERVO
   /* |I| <= 8000*4096, slew remainders below 1000. */
   int32_t integral_q12, speed_fraction, current_fraction;
+#if FOCD_SERVO_RIPPLE_MA
+  int8_t ripple_ma;
+  bool ripple_ready;
+#endif
 #else
   int64_t integral_q12, speed_fraction, current_fraction;
 #endif

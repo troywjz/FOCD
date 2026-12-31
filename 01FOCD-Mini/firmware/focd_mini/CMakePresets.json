@@ -65,10 +65,18 @@
             "binaryDir": "${sourceDir}/build/motion_servo",
             "cacheVariables": {
                 "FOCD_MOTION_SERVO": "ON",
+                "FOCD_SERVO_RIPPLE_MA": "0",
                 "FOCD_MOTION_RECITAL": "OFF",
                 "FOCD_MOTION_PHASE_LIMIT_MA": "150",
                 "FOCD_MOTION_ALLOW_WEAK_MAGNET": "OFF"
             }
+        },
+        {
+            "name": "MotionServoRipple",
+            "inherits": "MotionServo",
+            "displayName": "3S bench velocity compensation (experimental)",
+            "binaryDir": "${sourceDir}/build/motion_servo_ripple",
+            "cacheVariables": { "FOCD_SERVO_RIPPLE_MA": "36" }
         },
         {
             "name": "MotionRecital",
@@ -80,6 +88,7 @@
     ],
     "buildPresets": [
         { "name": "MotionServo", "configurePreset": "MotionServo" },
+        { "name": "MotionServoRipple", "configurePreset": "MotionServoRipple" },
         { "name": "MotionRecital", "configurePreset": "MotionRecital" },
         {
             "name": "Debug",
