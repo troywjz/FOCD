@@ -173,6 +173,11 @@ class ResourceTests(unittest.TestCase):
             attempt([[ok[0] ^ 1] * 16])
         with self.assertRaisesRegex(ValueError, "drift"):
             attempt([ok, ok, ok, frame(906, 0)])
+        # Both windows can be individually steady while their centers jump.
+        with self.assertRaisesRegex(ValueError, "drift between"):
+            attempt([ok] * 4 + [frame(906, 0)] * 8)
+        self.assertEqual(attempt([frame(16383, 0)] * 4 + [frame(1, 0)] * 8)["combined_span_counts"], 2)
+        self.assertEqual(attempt([ok] * 4 + [frame(905, 0)] * 8)["combined_span_counts"], 8)
         with self.assertRaises(InterruptedError):
             attempt([], True)
 
