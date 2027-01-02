@@ -28,6 +28,7 @@ static uint32_t mock_primask;
 static volatile uint32_t dma_bus_raw;
 static bool preempt_on_tim2_clock;
 static bool bus_complete_in_ssi;
+static uint8_t mock_field_flags;
 static uint16_t supply_input_raw,dma_input_raw;
 static void frame(uint32_t gap);
 static bool mock_tim2_clock_enabled(void);
@@ -207,7 +208,7 @@ MiniSpiResult MiniSpi_StreamEnd(void){assert(!irq_context);++closes;return MINI_
 MiniSpiResult MiniSpi_StreamRead(uint8_t out[3])
 {
   if(bus_complete_in_ssi)complete_regular();
-  uint32_t payload=(1234U<<4)|4U,rem=payload<<6;
+  uint32_t payload=(1234U<<4)|mock_field_flags,rem=payload<<6;
   for(int bit=23;bit>=6;bit--)if(rem&(1U<<bit))rem^=0x43U<<(bit-6);
   uint32_t raw=(payload<<6)|(rem&63U);
   out[0]=(uint8_t)(raw>>16);out[1]=(uint8_t)(raw>>8);out[2]=(uint8_t)raw;
@@ -233,7 +234,7 @@ static void fixture(void)
                     .CSR=RCC_CSR_LSIRDY};
   iwdg=(IWDG_TypeDef){.PR=4,.RLR=624};
   ticks=total_us=feeds=closes=timer_resets=0;irq_context=release_fault=encoder_fault=bus_stalled=bus_delay=false;mock_primask=0U;preempt_on_tim2_clock=false;
-  bus_complete_in_ssi=false;
+  bus_complete_in_ssi=false;mock_field_flags=4U;
   supply_input_raw=726U;dma_input_raw=700U;
   calibration_raw[0]=calibration_raw[1]=calibration_raw[2]=2048U;
   dma1=(DMA_TypeDef){0};dma1_channel1=(DMA_Channel_TypeDef){0};dma_bus_raw=0;

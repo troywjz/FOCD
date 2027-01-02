@@ -111,7 +111,12 @@ def verify_symbols(text, variant, mode, *, servo=False):
         if servo:
             audio = {"motion_music_upload", "motion_music_report", "MotionMusic_Next"}
             required -= audio
-            required.add("servo_zero")
+            if "servo_idle_env" in names:
+                required |= {"servo_workspace", "servo_zero_peak", "servo_field_profile", "servo_ssi_idle",
+                             "motion_voltage_residual_events", "motion_adc_trip"}
+                forbidden |= names & {"servo_zero"}
+            else:
+                required.add("servo_zero")
             forbidden |= names & (audio | {"zero_samples", "MotionMusic_Render", "MotionMusic_Poll"})
         if forbidden or required - names:
             raise ValueError(f"motion symbol boundary: missing={required-names}, forbidden={forbidden}")
@@ -232,6 +237,7 @@ def main():
     run("cmake", "--build", host)
     tests = run("ctest", "--test-dir", host, "-V", "--no-tests=error", log="host.log")
     if not all(name in tests for name in ("servo_board", "servo_zero", "servo_frames", "servo_math", "servo_resources", "servo_runtime",
+                                          "servo_field", "servo_monitor",
                                           "replay_pipeline", "midi_events", "playback", "shadow",
                                           "current_stats", "live_foc", "recital", "recording", "music_check",
                                           "stator_pulse", "jog_timing", "field_probe", "step_check", "sweep_check",
@@ -285,6 +291,7 @@ def main():
             digest[elf.relative_to(ROOT).as_posix()] = hashlib.sha256(elf.read_bytes()).hexdigest()
             print(run("arm-none-eabi-size", elf).strip().splitlines()[-1], flush=True)
     for preset, folder in (("MotionServo", "motion_servo"), ("MotionServoRipple", "motion_servo_ripple"),
+                           ("MotionServoMonitor", "motion_servo_monitor"),
                            ("MotionServoField", "motion_servo_field"),
                            ("MotionRecital", "motion_recital")):
         build = BUILD / folder
@@ -305,8 +312,19 @@ def main():
             stats = json.loads(report)
             if stats["profile"] != preset or hashlib.sha256((build/"focd_mini_motion.bin").read_bytes()).hexdigest() != stats["image_sha256"]:
                 raise ValueError(f"{preset} BIN or compensation flag differs from the inspected ELF")
+            if preset == "MotionServoMonitor":
+                # Keep the three matching files together, separate from the frozen release.
+                candidate = out / folder
+                candidate.mkdir()
+                image = candidate / "focd_mini_motion.bin"
+                shutil.copyfile(build / image.name, image)
+                listing = candidate / "symbols.txt"
+                listing.write_text(run("arm-none-eabi-nm", "-S", "--defined-only", elf), encoding="utf-8")
+                manifest = candidate / "manifest.json"
+                run(sys.executable, "-B", "tools/motion_manifest.py", image, listing, "--output", manifest)
+                run(sys.executable, "-B", "tools/motion_stlink.py", manifest, "status", "--check-files")
             name = {"MotionServo": "resource_report.json", "MotionServoRipple": "ripple_resources.json",
-                    "MotionServoField": "field_resources.json"}[preset]
+                    "MotionServoField": "field_resources.json", "MotionServoMonitor": "monitor_resources.json"}[preset]
             (out/name).write_text(report, encoding="utf-8")
             print(preset, stats["sram_bytes"], "bytes SRAM, offline checks only")
     if args.servo_instructions:

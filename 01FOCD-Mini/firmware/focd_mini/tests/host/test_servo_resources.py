@@ -13,6 +13,200 @@ from analyze_velocity import metrics
 
 
 class ResourceTests(unittest.TestCase):
+    def test_fresh_idle_temperature_pair(self):
+        from unittest.mock import MagicMock, patch
+        import encoder_idle as idle
+        import struct
+
+        t = MagicMock()
+        t.layout = {"board_report": 32, "supply_report": 48}
+        t.word.return_value = 5
+        board = [1] + [0] * 7 + [1510, 3254, 11757] + [0] * 5
+        supply = [1, 3, 11757, 10350, 12800, 11757, 0, 0]
+        t.read.side_effect = lambda addr, _: (
+            struct.pack("<16I", *board) if addr == 32 else struct.pack("<8I", *supply)
+        )
+        with patch.object(idle, "idle"), patch.object(idle.time, "sleep"):
+            t._read.return_value = struct.pack("<3I", 6, 1719, 1510)
+            self.assertEqual(idle.power_sample(t, 80)["mcu_ts_mv"], 1366.09)
+            t.write.assert_called_once_with(36, b"MVP1")
+            for gen, ts, ref in ((5, 1719, 1510), (6, 4095, 1510), (6, 1719, 1509)):
+                t._read.return_value = struct.pack("<3I", gen, ts, ref)
+                with self.assertRaisesRegex(RuntimeError, "stale"):
+                    idle.power_sample(t, 80)
+            supply[6] = 1
+            with self.assertRaisesRegex(RuntimeError, "supply"):
+                idle.power_sample(t, 80)
+
+    def test_weak_recovery_only_from_inhibited_latch(self):
+        import encoder_idle as idle
+        from unittest.mock import MagicMock, patch
+        import struct
+
+        report = dict(mode=0, capabilities=0, motion_fault=0, runtime_fault=3, snapshot_seq=12)
+        board = [1, 0, 6, 13, 400] + [0] * 11
+        sensor = [0x31534E45, 1, 12, 0, 2, 12, 0, 0]
+        transport = MagicMock()
+        transport.layout = {"board_report": 1, "sensor_report": 2, "upload": 3}
+        listing = MagicMock()
+        listing.read_text.return_value = "20002ee4 00000003 b cached_ssi"
+        transport._read.return_value = (6947968).to_bytes(3, "big") + b"\xff"  # archived Mg=2
+        regs = {0x4001080C: 32}
+        transport.word.side_effect = lambda a: regs.get(a, 0)
+        transport.read.side_effect = lambda a, n: (
+            struct.pack("<16I", *board) if a == 1 else struct.pack("<8I", *sensor)
+        )
+        with patch("builtins.print"):
+            self.assertTrue(idle.weak_reset_required(transport, report, listing))
+            transport._read.assert_called_once_with(0x20002EE4, 4)
+            transport._read.return_value = (6947969).to_bytes(3, "big") + b"\xff"
+            with self.assertRaisesRegex(ValueError, "CRC"):
+                idle.weak_reset_required(transport, report, listing)
+            transport._read.return_value = (4914221).to_bytes(3, "big") + b"\xff"  # healthy
+            with self.assertRaisesRegex(RuntimeError, "disagrees"):
+                idle.weak_reset_required(transport, report, listing)
+            transport._read.return_value = (6947968).to_bytes(3, "big") + b"\xff"
+            regs[3] = 0x504F5453
+            self.assertTrue(idle.weak_reset_required(transport, report, listing))
+            regs[3] = 0
+        for index, value in ((4, 10), (4, 1), (4, 0), (5, 11), (2, 10)):
+            old = sensor[index]
+            sensor[index] = value
+            with self.assertRaises(RuntimeError):
+                idle.weak_reset_required(transport, report)
+            sensor[index] = old
+        for address, value in (
+            (3, 0x314F544D),
+            (0x40012C20, 0x111),
+            (0x40012C44, 32768),
+            (0x40012C34, 900),
+            (0x4001080C, 0),
+        ):
+            regs[address] = value
+            with self.assertRaises(RuntimeError):
+                idle.weak_reset_required(transport, report)
+            regs[address] = 32 if address == 0x4001080C else 0
+        with self.assertRaises(RuntimeError):
+            idle.weak_reset_required(transport, dict(report, runtime_fault=4))
+        board[2:5] = [0, 0, 0]
+        self.assertFalse(idle.weak_reset_required(transport, dict(report, runtime_fault=0)))
+        with (
+            patch.object(idle.motor_lab, "connect"),
+            patch.object(idle, "latched_word", return_value=6947968),
+            patch.object(idle.motor_lab, "cube") as cube,
+            patch.object(idle.motion_stlink, "StlinkMotionTransport", return_value=transport),
+            patch.object(idle.time, "sleep"),
+            patch("builtins.print"),
+        ):
+            transport.verify.return_value = dict(report, runtime_fault=0)
+            idle.reset_weak_latch(None, None, lambda: False)
+            cube.assert_not_called()
+            board[2:5] = [6, 13, 400]
+            transport.verify.return_value = report
+            with self.assertRaises(InterruptedError):
+                idle.reset_weak_latch(None, None, lambda: True)
+            cube.assert_not_called()
+            idle.reset_weak_latch(None, None, lambda: False)
+            cube.assert_called_once_with("reset", Path.cwd())
+
+    def test_cached_ssi_uses_aligned_swd(self):
+        from unittest.mock import MagicMock
+        import encoder_idle as idle
+        from motion_stlink import StlinkMotionTransport
+
+        for offset in range(4):
+            probe, listing = MagicMock(), MagicMock()
+            listing.read_text.return_value = f"2000000{offset} 00000003 b cached_ssi"
+            buf = bytearray([255] * 8)
+            buf[offset:offset+3] = (6947968).to_bytes(3, "big")
+            probe.read_mem32.side_effect = lambda a, n, *_: buf[:n]
+            t = StlinkMotionTransport(probe, b"", dict(upload=0, report=0))
+            self.assertEqual(idle.latched_word(t, listing), 6947968)
+            probe.read_mem32.assert_called_once_with(0x20000000, 4 if offset < 2 else 8, 0, 0)
+
+    def test_inhibited_watch_and_recovery(self):
+        import encoder_idle as idle
+        from unittest.mock import patch
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        def frame(angle, mg):
+            data = (angle << 10) | (mg << 6)
+            rem = data
+            for bit in range(23, 5, -1):
+                if rem & (1 << bit):
+                    rem ^= 0x43 << (bit - 6)
+            return [data | rem] * 16
+
+        now = [0]
+
+        def wait(seconds):
+            now[0] += seconds
+
+        ok = frame(897, 0)
+        weak = frame(897, 2)
+
+        def attempt(batches, stop=False):
+            with (
+                patch.object(idle, "idle"),
+                patch.object(idle, "address", return_value=16),
+                patch.object(idle, "environment_address", return_value=None),
+                patch.object(idle, "power_sample", return_value={"cells": 3}),
+                patch.object(idle, "capture", side_effect=batches),
+                redirect_stdout(StringIO()),
+            ):
+                return idle.watch(None, None, 2, lambda: stop, clock=lambda: now[0], sleep=wait)
+
+        observed = attempt([weak, weak, ok, ok] + [ok] * 8)
+        self.assertEqual(observed["clean_frames"], 128)
+        self.assertTrue(observed["watch"]["weak_seen"])
+        self.assertEqual(observed["watch"]["batches_by_mhz"][9]["weak"], 1)
+        with self.assertRaisesRegex(ValueError, "persistent weak"):
+            attempt([ok, ok, weak, ok] + [ok] * 8)
+        with self.assertRaisesRegex(ValueError, "recurred"):
+            attempt([ok] * 4 + [weak] + [ok] * 8)
+        with self.assertRaisesRegex(ValueError, "persistent weak"):
+            attempt([weak] * 4)
+        with self.assertRaisesRegex(ValueError, "lost"):
+            attempt([frame(897, 10)])
+        with self.assertRaisesRegex(ValueError, "CRC"):
+            attempt([[ok[0] ^ 1] * 16])
+        with self.assertRaisesRegex(ValueError, "drift"):
+            attempt([ok, ok, ok, frame(906, 0)])
+        with self.assertRaises(InterruptedError):
+            attempt([], True)
+
+    def test_residual_decoder(self):
+        from servo_evidence import residual_log
+        import struct
+
+        buf = bytearray(276)
+        zero = (2072, 2072, 2074, 2074, 2064, 2060, 3, 5)
+        trip = (0x4D415452, 3, 382329)
+        self.assertIsNone(residual_log(buf, zero, 3254, 0, trip))
+        struct.pack_into("<I", buf, 0, 0x33434441)
+        struct.pack_into("<I6H", buf, 4, 382328, 2083, 2062, 2101, 1134, 7325, 63193)
+        event = residual_log(buf, zero, 3254, 1, trip)["events"][0]
+        self.assertEqual(event["ma"], [6, -1, 27])
+        self.assertEqual(event["residual_ma"], 32)
+        self.assertTrue(event["consecutive_trip"])
+        self.assertFalse(residual_log(buf, zero, 3254, 1, (0, 0, 0))["events"][0]["consecutive_trip"])
+        with self.assertRaises(ValueError):
+            residual_log(buf, zero, 3254, 2, trip)
+
+    def test_field_calibration_binding(self):
+        from electrical_travel import REMOUNT_SHA256, FieldTravel, field_profile
+
+        old = field_profile(POLICY["accepted_bins"]["release/servo_field_3s_20261231"])
+        new = field_profile(REMOUNT_SHA256)
+        self.assertEqual((old["electrical_zero"], new["electrical_zero"]), (398, 14649))
+        for x in (0, 398, 7004, 16383):
+            phase = ((x - 398) * 28) % 65536
+            anchor = dict(raw_angle=(x - 2133) % 16384, phase=phase)
+            FieldTravel(new, anchor, 2, 3000, 3)
+            with self.assertRaisesRegex(ValueError, "calibration"):
+                FieldTravel(old, anchor, 2, 3000, 3)
+
     def test_field_cruise(self):
         from electrical_travel import require_continuous_field
         samples = [dict(index=i, elapsed_ms=4000*i+t,

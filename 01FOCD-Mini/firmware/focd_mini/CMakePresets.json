@@ -86,6 +86,13 @@
             "cacheVariables": { "FOCD_SERVO_FIELD": "ON" }
         },
         {
+            "name": "MotionServoMonitor",
+            "inherits": "MotionServoField",
+            "displayName": "3S field bench with idle and residual diagnostics",
+            "binaryDir": "${sourceDir}/build/motion_servo_monitor",
+            "cacheVariables": { "FOCD_SERVO_MONITOR": "ON" }
+        },
+        {
             "name": "MotionRecital",
             "inherits": "MotionAdaptive",
             "displayName": "Buffered stator music",
@@ -97,6 +104,7 @@
         { "name": "MotionServo", "configurePreset": "MotionServo" },
         { "name": "MotionServoRipple", "configurePreset": "MotionServoRipple" },
         { "name": "MotionServoField", "configurePreset": "MotionServoField" },
+        { "name": "MotionServoMonitor", "configurePreset": "MotionServoMonitor" },
         { "name": "MotionRecital", "configurePreset": "MotionRecital" },
         {
             "name": "Debug",

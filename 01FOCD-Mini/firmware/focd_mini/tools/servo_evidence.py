@@ -4,6 +4,39 @@ import struct
 from pathlib import Path
 
 
+def residual_log(raw, zero, vdda, count, trip):
+    """Decode only the first and last 16 isolated events, after verified STOP."""
+    if len(raw) != 276:
+        raise ValueError("invalid residual record size")
+    if struct.unpack_from("<I", raw)[0] != 0x33434441:
+        return None  # MOL2 diagnostics never publish operating zeros
+    events = []
+    for i in range(17):
+        seq, u, v, w, bus, angle, phase = struct.unpack_from("<I6H", raw, 4 + 16 * i)
+        if not seq:
+            continue
+        # Triggers are physical PWM-active samples. Match the 1200 mV/A
+        # integer conversion in ADC order, including symmetric rounding.
+        delta = [x - y for x, y in zip((u, v, w), zero[3:6])]
+        ma = [(1 if x >= 0 else -1) * ((abs(x) * vdda * 5 + 12285) // 24570) for x in delta]
+        events.append(
+            dict(
+                seq=seq,
+                relative_us=seq * 50,
+                angle=angle,
+                previous_phase=phase,
+                pwm=True,
+                raw=[u, v, w, bus],
+                ma=ma,
+                residual_ma=sum(ma),
+                consecutive_trip=bool(trip[0] == 0x4D415452 and trip[1] == 3 and trip[2] == seq + 1),
+            )
+        )
+    if len(events) != min(count, 17) or len({e["seq"] for e in events}) != len(events):
+        raise ValueError("incomplete residual log")
+    return dict(total=count, events=sorted(events, key=lambda e: e["seq"]))
+
+
 def read_evidence(transport, listing=Path("symbols.txt")):
     if not transport.verified:
         raise ValueError("unverified image")
@@ -33,6 +66,16 @@ def read_evidence(transport, listing=Path("symbols.txt")):
             converted_mv=values[7],
             reported_mv=values[8],
         )
+    extra = {}
+    if "servo_idle_env" in symbols:
+        extra["zero_peak"] = struct.unpack("<6i", transport._read(symbols["servo_zero_peak"], 24))
+        if zero[6:] == (3, 5):
+            vdda = transport.word(symbols["motion_board_report"] + 36)
+            count = transport.word(symbols["motion_voltage_residual_events"])
+            adc_trip = struct.unpack("<16I", transport._read(symbols["motion_adc_trip"], 64))
+            extra["residual_log"] = residual_log(
+                transport._read(symbols["servo_workspace"], 276), zero, vdda, count, adc_trip
+            )
     # Read only the painted prefix. No stack contents are persisted.
     untouched = 0
     for address in range(base, end, 64):
@@ -47,6 +90,7 @@ def read_evidence(transport, listing=Path("symbols.txt")):
                     reserve=end - base,
                     untouched=untouched,
                     observed_used=end - base - untouched,
+                    **extra,
                 )
             untouched += 4
     raise ValueError("stack watermark missing active stack")

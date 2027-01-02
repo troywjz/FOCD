@@ -9,6 +9,15 @@ COUNTS = 16384
 MAX_LAG = PHASE // 4  # electrical quarter-turn
 MAX_ERROR_PCT = 5
 
+# Only this measured BIN uses the 2027-01-02 ring installation.
+# An anchor in the log must never select its own calibration.
+REMOUNT_SHA256 = "5fb4566c4ac46c490c53437adfbc65712b912a1e69bb4c37138d58cf5fe29349"
+
+
+def field_profile(digest):
+    zero = 14649 if digest == REMOUNT_SHA256 else 398
+    return dict(pole_pairs=7, encoder_direction=1, electrical_zero=zero)
+
 
 def cruise_metrics(samples, hz, duration_ms):
     """Measure steady 3S ±2 eHz travel using unwrapped *mechanical* counts.

@@ -182,7 +182,7 @@ static MOTION_OUTLINE MotionFault haptic_update(MotorMotion *m,const MotionFeedb
   return MOT_OK;
 }
 #endif
-#ifdef FOCD_MOTION_SERVO
+#if defined(FOCD_MOTION_SERVO) && !defined(FOCD_SERVO_MONITOR)
 static inline __attribute__((always_inline))
 #else
 static MOTION_OUTLINE
@@ -318,7 +318,16 @@ MOTION_FASTCODE
 #endif
 MotionFault MotorMotion_Update(MotorMotion *m,uint32_t now,const MotionFeedback *f)
 {
-#ifndef FOCD_MOTION_SERVO
+#ifdef FOCD_SERVO_MONITOR
+  /* Keep the exact electrical guards on the same tick without pushing
+   * the mechanical PI's registers on an already busy SSI slot. */
+  if(m && (m->mode==MOT_OPENLOOP || m->mode==MOT_ALIGN)){
+    MotionFault rc=tick_guards(m,now,f);
+    if(rc || !m->running)return rc;
+    m->velocity=m->iq=0;m->integral_q12=0;
+    return MOT_OK;
+  }
+#elif !defined(FOCD_MOTION_SERVO)
   if(m && m->mode>=MOT_MUSIC) {
     MotionFault rc=tick_guards(m,now,f);
     if(rc || !m->running)return rc;

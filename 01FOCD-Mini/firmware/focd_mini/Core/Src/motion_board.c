@@ -64,7 +64,18 @@ static MotionCadence cadence;
 static MotionGuard guard;
 #ifdef FOCD_MOTION_SERVO
 #include "servo_zero.h"
+#ifdef FOCD_SERVO_MONITOR
+/* The validator owns this memory until both zero checks have passed. */
+_Static_assert(sizeof(ResidualLog)<=sizeof(ServoZero),"no additional trace buffer");
+MOTION_SWDEXPORT union { ServoZero zero; ResidualLog log; } servo_workspace;
+ResidualLog *servo_residual_log;
+#define servo_zero servo_workspace.zero
+/* ADC16 is an MCU temperature proxy, not the magnet or sensor temperature. */
+MOTION_SWDEXPORT volatile uint32_t servo_idle_env[3]; /* generation, TS, VREFINT */
+MOTION_SWDEXPORT volatile int32_t servo_zero_peak[6]; /* residual, index, U,V,W, check peak */
+#else
 static ServoZero servo_zero;
+#endif
 /* Max body cycles per 50 us slot, sampled after the deadline check. */
 MOTION_SWDEXPORT volatile uint32_t servo_slot_peak[20];
 MOTION_SWDEXPORT volatile uint32_t servo_zero_trip[4];
@@ -640,6 +651,14 @@ static MOTION_OUTLINE bool neutral_sample_safe(const uint16_t raw[3])
   MiniAdcSample sample;
   if(MiniAdc_ConvertPrepared(&neutral_adc,counts,&sample)!=MINI_ADC_OK)return false;
   const int32_t residual=sample.ma[0]+sample.ma[1]+sample.ma[2];
+#ifdef FOCD_SERVO_MONITOR
+  int32_t previous=servo_zero_peak[0];
+  if((residual<0?-residual:residual)>(previous<0?-previous:previous)){
+    servo_zero_peak[0]=residual;
+    servo_zero_peak[1]=zero_count+1U;
+    for(unsigned i=0;i<3;i++)servo_zero_peak[2+i]=raw[i];
+  }
+#endif
   for(unsigned i=0;i<3;i++)
   {
     int32_t ma=sample.ma[i];if(ma<0)ma=-ma;
@@ -688,6 +707,10 @@ static MOTION_OUTLINE bool approve_operating_zero(const uint16_t candidate_zero[
     }
     if(residual>runtime_config.foc.max_residual_ma ||
        residual<-(int32_t)runtime_config.foc.max_residual_ma)return false;
+#ifdef FOCD_SERVO_MONITOR
+    if((residual<0?-residual:residual)>servo_zero_peak[5])
+      servo_zero_peak[5]=residual<0?-residual:residual;
+#endif
   }
 #ifdef FOCD_MOTION_SERVO
   if(!operating_prepare)return true; /* MOL2 checks the same limits without publishing. */
@@ -740,6 +763,12 @@ void MotionBoard_Init(void)
   motion_driver_setup=(MotionDriverSetup){0};
   motion_zero_report=(MotionZeroReport){0};
 #ifdef FOCD_MOTION_SERVO
+#ifdef FOCD_SERVO_MONITOR
+  servo_residual_log=NULL;
+  servo_workspace.log.magic=0;
+  for(unsigned i=0;i<3;i++)servo_idle_env[i]=0;
+  for(unsigned i=0;i<6;i++)servo_zero_peak[i]=0;
+#endif
   for(unsigned i=0;i<4;i++)servo_zero_trip[i]=0;
   for(unsigned i=0;i<9;i++)servo_neutral_detail[i]=0;
   for(unsigned i=0;i<20;i++)servo_slot_peak[i]=0;
@@ -798,7 +827,17 @@ static void supervise_board(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
       {set_fault(1U);return;}
       motion_supply_report=(MotionSupplyReport){.abi=1U};
       encoderless_defaults();
-      if(!read_supply())set_fault(4U);
+      if(!read_supply()){set_fault(4U);return;}
+#ifdef FOCD_SERVO_MONITOR
+      /* Inhibited MVP1 only. 239.5 ADC clocks at 12 MHz, TSVREFE already
+       * settled by read_supply(). Do not insert ranks in the PWM sequence. */
+      uint32_t ts;
+      ADC1->SMPR1|=7U<<18;
+      if(!regular_average(16,&ts) || ts==0 || ts>=4095 || !isolated()){set_fault(4U);return;}
+      servo_idle_env[1]=ts;
+      servo_idle_env[2]=motion_board_report.vref_raw;
+      ++servo_idle_env[0];
+#endif
       return;
     }
     if(request!=MOTION_BOARD_REQUEST && request!=MOTION_BOARD_ENCODERLESS_REQUEST &&
@@ -928,6 +967,10 @@ static void supervise_board(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
       const MotionActuator *actuator=MotionPwm_Bind(true);
       if(!MotionEndpoint_Init(&runtime_config,actuator,true)){set_fault(8);return;}
       runtime_ready=true;active_seq=0U;
+#ifdef FOCD_SERVO_MONITOR
+      servo_workspace.log=(ResidualLog){.magic=0x33434441U}; /* ADC3 log format */
+      servo_residual_log=&servo_workspace.log;
+#endif
 #if defined(FOCD_MOTION_ADC_TRACE)
       /* MOL3 has passed both zero rounds and its explicit publication checks.
        * Reuse the calibration buffer only after its final consumer is done. */

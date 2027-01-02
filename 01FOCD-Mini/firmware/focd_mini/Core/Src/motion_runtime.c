@@ -18,6 +18,11 @@ static MOTION_OUTLINE bool sample_servo_state(MotionRuntime *r)
 {
 #ifdef FOCD_SERVO_FIELD
   if(r->field.active && r->motor.running && r->held_valid){
+#ifdef FOCD_SERVO_MONITOR
+    /* The dedicated residual record replaces the invalid current history
+     * point. This branch does not service mechanical stall detection. */
+    if(r->voltage_residual_streak)return false;
+#endif
     int32_t q=r->field.torque;
     int32_t measured=q?(r->held_output.id_ma*r->field.d+r->held_output.iq_ma*r->field.q)/q:0;
     servo_history[servo_history_count&31U]=(ServoTrace){(int16_t)r->feedback.position,
@@ -56,7 +61,7 @@ static MOTION_OUTLINE void prepare_ripple(MotionRuntime *r)
      r->cfg.foc.direction!=1 || r->cfg.foc.pole_pairs!=7 || r->cfg.allow_weak_magnet ||
      r->cfg.foc.zero_count!=SERVO_RIPPLE_ZERO_COUNT ||
      r->cfg.foc.min_bus_mv<MOTION_SUPPLY_3S_MIN_MV)return;
-  uint32_t angle=(uint32_t)r->feedback.position&16383U;
+  uint32_t angle=((uint32_t)r->feedback.position-FOCD_SERVO_RING_SHIFT)&16383U;
   int32_t ma=ripple_map(angle);
 
   /* Raw angle is used for preview only. The measured feedback, travel
@@ -123,6 +128,9 @@ static MOTION_OUTLINE bool start_field(MotionRuntime *r)
   r->field.error=(int16_t)err;
   r->field.phase=(uint16_t)(e->phase_accum>>16);
   r->field.torque=r->field.cogging=r->field.d=r->field.q=r->field.vd=r->field.vq=0;
+#ifdef FOCD_SERVO_REMOUNT
+  r->field.map_ma=0;
+#endif
   r->field.active=true;
   r->foc.cfg.kp_q12=FIELD_KP_Q12;
   r->foc.cfg.ki_step_q12=FIELD_KI_STEP_Q12;
@@ -134,12 +142,33 @@ static MOTION_OUTLINE bool start_field(MotionRuntime *r)
 static MOTION_OUTLINE bool plan_field(MotionRuntime *r)
 {
   Encoderless *e=&r->electrical;
+#ifdef FOCD_SERVO_REMOUNT
+  /* 200 us before the crest preview. Shift only the feedforward lookup.
+   * Use live feedback for tracking and shutdown. */
+  if(r->frames==6U){
+    static const int8_t pos[8]=FIELD_MAP_POS,neg[8]=FIELD_MAP_NEG;
+    uint32_t a=((uint32_t)r->feedback.position-FOCD_SERVO_RING_SHIFT)&16383U;
+    int offset=(e->electrical_mhz<0?neg:pos)[a>>11];
+    r->field.map_ma=(int8_t)ripple_map((a+offset)&16383U);
+    return true;
+  }
+#endif
   if(r->frames==10U){
     static const int16_t positive[16]=FIELD_PEAKS_POS,negative[16]=FIELD_PEAKS_NEG;
-    unsigned angle=(uint32_t)r->feedback.position&16383U;
+    unsigned angle=((uint32_t)r->feedback.position-FOCD_SERVO_RING_SHIFT)&16383U;
+    /* Preserve the measured instruction layout of each image with GCC LTO. */
+#ifdef FOCD_SERVO_REMOUNT
+    int32_t sign=e->electrical_mhz<0?-1:1;
+    int32_t ma=r->field.map_ma;
+#else
     int32_t ma=ripple_map(angle);
     int32_t sign=e->electrical_mhz<0?-1:1;
+#endif
     int32_t crest=(sign>0?positive:negative)[angle>>10];
+#ifdef FIELD_REMOUNT_CREST
+    if(crest==FIELD_POS_SECTOR6 && angle>=FIELD_REMOUNT_CREST-FIELD_PREVIEW)
+      crest=FIELD_REMOUNT_CREST;
+#endif
     int32_t ahead=sign*(crest-(int32_t)angle);
     bool ramp=e->counter<e->align_ticks+e->ramp_ticks;
     if(ramp)ahead+=FIELD_RAMP_SHIFT;
@@ -155,8 +184,14 @@ static MOTION_OUTLINE bool plan_field(MotionRuntime *r)
       /* During the ramp retain the original run-up through a detent.
        * Only fade below that bound once the DDS is at cruise speed. */
       if(lead>=8192)weight=0;
-      else if(lead>0 && !ramp)
+      else if(lead>0 && !ramp){
+#ifdef FOCD_SERVO_REMOUNT
+        /* Keep reverse support through the 15827 and 788 detents. Only
+         * taper the preview, never the measured phase error or PD brake. */
+        if(sign<0)lead/=2;
+#endif
         weight=lead>=FIELD_TAPER_PHASE?0:weight*(FIELD_TAPER_PHASE-lead)/FIELD_TAPER_PHASE;
+      }
       /* The initial speed ramp can lag a rotor leaving its detent.
        * Offset premature braking locally, before the same current/slew clamps. */
       int32_t assist=FIELD_MAX_MA+FIELD_CREST_LEAD+(ramp?FIELD_RAMP_BIAS:0);
@@ -662,6 +697,9 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     {
       r->voltage_residual_streak=1U;residual_neutral=true;
       ++motion_voltage_residual_events;
+#ifdef FOCD_SERVO_MONITOR
+      MotionRuntime_RecordResidual(in,r->previous_raw_angle,r->held_output.phase);
+#endif
     }
     else {capture_adc_trip(in,&adc,MOTION_ADC_TRIP_RESIDUAL,r);return stop(r,RUN_ADC);}
   }
@@ -933,7 +971,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   if(split && in->ssi_updated && !residual_neutral)
   {
 #ifdef FOCD_SERVO_FIELD
-    if(r->field.active && r->frames>=10U && r->frames<=14U && !plan_field(r)){
+    if(r->field.active && r->frames>=FIELD_FIRST_SLOT && r->frames<=14U && !plan_field(r)){
       r->motor.fault=MOT_TRACKING;
       return stop(r,RUN_MOTION);
     }

@@ -99,6 +99,15 @@ foreach(case servo_board servo_frames)
         ../../Core/Src/motion_cadence.c ../../Core/Src/motion_guard.c ${motion_core})
     target_compile_definitions(test_${case} PRIVATE FOCD_MOTION=1 FOCD_MOTION_SERVO=1 FOCD_MOTION_CONTROL_DIVIDER=2)
 endforeach()
+add_executable(test_servo_monitor test_servo_board.c ../../Core/Src/motion_endpoint.c ../../Core/Src/motion_commission.c
+    ../../Core/Src/motion_cadence.c ../../Core/Src/motion_guard.c ${motion_core})
+target_include_directories(test_servo_monitor PRIVATE ../../Core/Inc)
+target_include_directories(test_servo_monitor SYSTEM PRIVATE ../../Drivers/STM32F1xx_HAL_Driver/Inc
+    ../../Drivers/CMSIS/Device/ST/STM32F1xx/Include ../../Drivers/CMSIS/Include)
+target_compile_definitions(test_servo_monitor PRIVATE USE_HAL_DRIVER STM32F103xB FOCD_MOTION=1
+    FOCD_MOTION_SERVO=1 FOCD_MOTION_CONTROL_DIVIDER=2 FOCD_SERVO_RIPPLE_MA=96 FOCD_SERVO_FIELD=1 FOCD_SERVO_MONITOR=1)
+target_compile_features(test_servo_monitor PRIVATE c_std_11)
+add_test(NAME servo_monitor COMMAND test_servo_monitor)
 mini_host_test(recital_sampling ../../Core/Src/motion_endpoint.c ../../Core/Src/motion_commission.c
     ../../Core/Src/motion_cadence.c ../../Core/Src/motion_guard.c ../../Core/Src/current_stats.c ${motion_core})
 target_compile_definitions(test_recital_sampling PRIVATE FOCD_MOTION=1 FOCD_MOTION_CONTROL_DIVIDER=2 FOCD_MOTION_RECITAL=1)

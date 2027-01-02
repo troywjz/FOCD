@@ -58,6 +58,26 @@ extern volatile MotionAdcTrip motion_adc_trip;
 /* Number of isolated residual samples replaced by neutral voltage frames. */
 extern volatile uint32_t motion_voltage_residual_events;
 extern volatile uint32_t motion_weak_magnet_frames;
+#ifdef FOCD_SERVO_MONITOR
+/* Only first-isolated residuals have physical PWM and a valid prior output.
+ * Preserve the first event and a ring of the latest 16, read after STOP. */
+typedef struct {
+  uint32_t seq;
+  uint16_t raw[4],angle,phase;
+} ResidualEvent;
+typedef struct { uint32_t magic; ResidualEvent event[17]; } ResidualLog;
+_Static_assert(sizeof(ResidualEvent)==16 && sizeof(ResidualLog)==276,"residual ABI");
+extern ResidualLog *servo_residual_log;
+static inline void MotionRuntime_RecordResidual(const RuntimeInput *in,uint16_t angle,uint16_t phase)
+{
+  if(!servo_residual_log)return;
+  uint32_t count=motion_voltage_residual_events;
+  unsigned slot=count==1U?0U:1U+((count-2U)&15U);
+  ResidualEvent *v=&servo_residual_log->event[slot];
+  v->seq=in->seq;v->angle=angle;v->phase=phase;
+  __builtin_memcpy(v->raw,in->adc,sizeof v->raw);
+}
+#endif
 typedef struct {
   RuntimeConfig cfg;
   MiniAdcPrepared adc_prepared;
@@ -101,6 +121,9 @@ typedef struct {
     int16_t error, torque, cogging, d, q, vd, vq;
     uint16_t phase;
     bool active, anchored;
+#ifdef FOCD_SERVO_REMOUNT
+    int8_t map_ma;
+#endif
   } field;
 #endif
 #endif

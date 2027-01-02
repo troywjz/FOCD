@@ -5,6 +5,45 @@
 
 int main(void)
 {
+  /* Exercise the real fault snapshot consumed by encoder_idle, including
+   * the next host read after PWM has been revoked. */
+  for(unsigned mg=2;mg<=10;mg+=4){
+    fixture();prepare();
+    MotionUpload cmd={MOTION_COMMIT,17,1,MOT_CURRENT,10,1000,1,0};
+    cmd.check=MotionMailbox_Check(&cmd);motion_upload=cmd;
+    for(unsigned i=0;i<60;i++){frame(50);MotionBoard_Poll(&watchdog,ticks);}
+    assert(motion_endpoint_report.state==ENDPOINT_ACTIVE);
+    mock_field_flags=mg;frame(50);
+    assert(isolated() && motion_board_report.state==MOTION_BOARD_FAULT);
+    assert(motion_board_report.fault==13U && !motion_board_report.spi_result && !motion_board_report.guard_fault);
+    ++motion_snapshot.request;
+    for(unsigned i=0;i<4;i++)MotionBoard_Poll(&watchdog,ticks);
+    assert(motion_snapshot.request==motion_snapshot.ack && isolated());
+    assert(!motion_report.mode && !motion_report.motion_fault && !motion_report.capabilities);
+    assert(motion_report.runtime_fault==RUN_ENCODER && motion_sensor_report.mg==mg);
+    assert(motion_sensor_report.generation==motion_report.generation);
+    if(mg!=10)assert(motion_sensor_report.status==MINI_SPI_MAGNET);
+  }
+#ifdef FOCD_SERVO_MONITOR
+  fixture();
+  motion_board_report.request=MOTION_BOARD_SUPPLY_REQUEST;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(isolated() && !owns_control && servo_idle_env[0]==1 && servo_idle_env[2]==1489U);
+  assert((ADC1->SMPR1&(7U<<18))==(7U<<18));
+  fixture();enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+  for(unsigned i=0;i<SYNC_COUNT;i++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  ResidualLog *log=&servo_workspace.log;
+  assert(runtime_ready && log->magic==0x33434441U && servo_residual_log==log);
+  for(uint32_t n=1;n<=25;n++){
+    RuntimeInput bad={.seq=10U*n,.pwm_active=true,.adc={2083,2062,2101,1134}};
+    motion_voltage_residual_events=n;
+    MotionRuntime_RecordResidual(&bad,1234,951);
+  }
+  assert(log->event[0].seq==10U && log->event[0].raw[2]==2101U);
+  assert(log->event[8].seq==250U && log->event[8].phase==951U && log->event[8].angle==1234U);
+  fixture();assert(!servo_residual_log && !servo_workspace.log.magic && !servo_idle_env[0]);
+#endif
   fixture();
   motion_board_report.request=MOTION_BOARD_SSI_FAST;
   MotionBoard_Poll(&watchdog,ticks);
@@ -58,6 +97,16 @@ int main(void)
   assert(isolated() && motion_board_report.fault==17U && !runtime_ready);
   assert(servo_zero_trip[3]==147U && servo_neutral_detail[0]==16 &&
          servo_neutral_detail[5]==-33);
+#ifdef FOCD_SERVO_MONITOR
+  fixture();enter_neutral();
+  for(unsigned i=0;i<73U;i++)frame(50U);
+  const MiniAdcConfig second={3256,1200,{2074,2073,2075},1};
+  assert(MiniAdc_Prepare(&second,&neutral_adc)==MINI_ADC_OK);
+  calibration_raw[0]=2052;calibration_raw[1]=2060;calibration_raw[2]=2065;
+  frame(50U);
+  assert(isolated() && motion_board_report.fault==17U && !runtime_ready && !servo_residual_log);
+  assert(servo_zero_trip[3]==74U && servo_neutral_detail[0]==16 && servo_zero_peak[0]==-31);
+#endif
   test_supply_latch_and_no_battery();
   test_neutral_calibration_faults();
   test_operating_zero_is_candidate_only();

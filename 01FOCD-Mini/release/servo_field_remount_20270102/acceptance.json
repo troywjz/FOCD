@@ -1,0 +1,10 @@
+{
+  "source": "55041ac137dab0af5e9aa2820a79d77f8ecdc323",
+  "sha256": "5fb4566c4ac46c490c53437adfbc65712b912a1e69bb4c37138d58cf5fe29349",
+  "cmake_preset": "MotionServoField",
+  "FOCD_SERVO_REMOUNT": true,
+  "scope": "3S unloaded, 7 pole pairs, 2027-01-02 remount only, 125 mA, +/-2 eHz",
+  "evidence_sha256": {
+    "field_remount_20270102.json": "e07f070d8084da5bfe0d3b28aef446467f81b3ae46502fe9fd882f4aa0a21dd0"
+  }
+}

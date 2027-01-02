@@ -1,0 +1,345 @@
+{
+  "date": "2027-01-02",
+  "profile": "MotionServoField",
+  "FOCD_SERVO_REMOUNT": true,
+  "bin_sha256": "5fb4566c4ac46c490c53437adfbc65712b912a1e69bb4c37138d58cf5fe29349",
+  "encoder": {
+    "pole_pairs": 7,
+    "encoder_direction": 1,
+    "electrical_zero": 14649
+  },
+  "raw_minus_K": -2133,
+  "phase_error_deg": 31.926,
+  "holds_phase_raw": {
+    "holds": [
+      [
+        5461,
+        7887
+      ],
+      [
+        16384,
+        8243
+      ],
+      [
+        27307,
+        8284
+      ],
+      [
+        38229,
+        9045
+      ],
+      [
+        49152,
+        9252
+      ],
+      [
+        60075,
+        9635
+      ],
+      [
+        5461,
+        10207
+      ],
+      [
+        60075,
+        9643
+      ],
+      [
+        49152,
+        9421
+      ],
+      [
+        38229,
+        9056
+      ],
+      [
+        27307,
+        8463
+      ],
+      [
+        16384,
+        8261
+      ],
+      [
+        5461,
+        7901
+      ]
+    ],
+    "full": [
+      [
+        5461,
+        7904
+      ],
+      [
+        14823,
+        8235
+      ],
+      [
+        24186,
+        8276
+      ],
+      [
+        33548,
+        8836
+      ],
+      [
+        42910,
+        9216
+      ],
+      [
+        52272,
+        9259
+      ],
+      [
+        61635,
+        9647
+      ],
+      [
+        5461,
+        10207
+      ],
+      [
+        14823,
+        10410
+      ],
+      [
+        24186,
+        10618
+      ],
+      [
+        33548,
+        11017
+      ],
+      [
+        42910,
+        11550
+      ],
+      [
+        52272,
+        11592
+      ],
+      [
+        61635,
+        12173
+      ],
+      [
+        5461,
+        12487
+      ],
+      [
+        14823,
+        12778
+      ],
+      [
+        24186,
+        12947
+      ]
+    ]
+  },
+  "runs": [
+    {
+      "log": "rev_d4",
+      "log_sha256": "72eec664e0c26b680042bcfd5ca6e279c5a4888a48b07498ac6730fcf6edd7a3",
+      "startup_mv": 11602,
+      "start_counts": [
+        13781,
+        3118
+      ],
+      "ehz": [
+        -2.0,
+        2.0
+      ],
+      "peak_cycles": 2852,
+      "neutral_events": 21,
+      "highz": true,
+      "duration_ms": [
+        10000,
+        10000
+      ],
+      "cruise": [
+        {
+          "samples": 138,
+          "max_gap_ms": 78,
+          "rpm": -17.1416,
+          "interval_sd_rpm": 1.222,
+          "min_interval_rpm": -20.308,
+          "max_interval_rpm": -14.477,
+          "nonprogress_intervals": 0
+        },
+        {
+          "samples": 140,
+          "max_gap_ms": 74,
+          "rpm": 17.1415,
+          "interval_sd_rpm": 1.133,
+          "min_interval_rpm": 12.345,
+          "max_interval_rpm": 20.457,
+          "nonprogress_intervals": 0
+        }
+      ],
+      "turns": [
+        -2.650146,
+        2.648499
+      ],
+      "error_pct": [
+        0.00553,
+        0.05666
+      ],
+      "max_lag_deg": [
+        16.496,
+        9.882
+      ]
+    },
+    {
+      "log": "stop_pd4",
+      "log_sha256": "e8584bd5381bf1a7227fced73e129fb9d9416fe8fdc5fbfe2325d54f17e2342d",
+      "startup_mv": 11592,
+      "start_counts": [
+        13739
+      ],
+      "ehz": [
+        2.0
+      ],
+      "peak_cycles": 2842,
+      "neutral_events": 2,
+      "highz": true,
+      "stop": "timer",
+      "observed_ms": 1539
+    },
+    {
+      "log": "full_d4",
+      "log_sha256": "dec85966463928a1e30ffb4e0f86cc5b9e93cbc56cde5e81b5b9a72b99542097",
+      "startup_mv": 11602,
+      "start_counts": [
+        1909,
+        12553
+      ],
+      "ehz": [
+        2.0,
+        -2.0
+      ],
+      "peak_cycles": 2874,
+      "neutral_events": 19,
+      "highz": true,
+      "duration_ms": [
+        10000,
+        10000
+      ],
+      "cruise": [
+        {
+          "samples": 138,
+          "max_gap_ms": 77,
+          "rpm": 17.1438,
+          "interval_sd_rpm": 1.218,
+          "min_interval_rpm": 12.817,
+          "max_interval_rpm": 20.702,
+          "nonprogress_intervals": 0
+        },
+        {
+          "samples": 135,
+          "max_gap_ms": 75,
+          "rpm": -17.1413,
+          "interval_sd_rpm": 1.265,
+          "min_interval_rpm": -21.5,
+          "max_interval_rpm": -13.779,
+          "nonprogress_intervals": 0
+        }
+      ],
+      "turns": [
+        2.649963,
+        -2.64856
+      ],
+      "error_pct": [
+        0.00138,
+        0.05436
+      ],
+      "max_lag_deg": [
+        11.118,
+        7.586
+      ]
+    },
+    {
+      "log": "stop_nd4",
+      "log_sha256": "4c6e57e812810835a4e8e3060a765681eafd17e297a579176150a8230ca2409f",
+      "startup_mv": 11599,
+      "start_counts": [
+        1952
+      ],
+      "ehz": [
+        -2.0
+      ],
+      "peak_cycles": 2844,
+      "neutral_events": 6,
+      "highz": true,
+      "stop": "timer",
+      "observed_ms": 2695
+    },
+    {
+      "log": "match_d4",
+      "log_sha256": "11c9cffb3789a0cc39799069499633d9876143aa128b7fcf56b10f043e2658c6",
+      "startup_mv": 11571,
+      "start_counts": [
+        8274,
+        2470
+      ],
+      "ehz": [
+        2.0,
+        -2.0
+      ],
+      "peak_cycles": 2844,
+      "neutral_events": 21,
+      "highz": true,
+      "duration_ms": [
+        10000,
+        10000
+      ],
+      "cruise": [
+        {
+          "samples": 139,
+          "max_gap_ms": 75,
+          "rpm": 17.1422,
+          "interval_sd_rpm": 1.195,
+          "min_interval_rpm": 13.208,
+          "max_interval_rpm": 19.938,
+          "nonprogress_intervals": 0
+        },
+        {
+          "samples": 140,
+          "max_gap_ms": 73,
+          "rpm": -17.1441,
+          "interval_sd_rpm": 1.443,
+          "min_interval_rpm": -21.27,
+          "max_interval_rpm": -12.902,
+          "nonprogress_intervals": 0
+        }
+      ],
+      "turns": [
+        2.649109,
+        -2.649902
+      ],
+      "error_pct": [
+        0.03363,
+        0.00369
+      ],
+      "max_lag_deg": [
+        12.744,
+        12.167
+      ]
+    },
+    {
+      "log": "file_d4",
+      "log_sha256": "52d41695ad75fbe7fe9d0071b3d5ecca7393a8224a65d2698b851c4fd6832394",
+      "startup_mv": 11581,
+      "start_counts": [
+        8264
+      ],
+      "ehz": [
+        -2.0
+      ],
+      "peak_cycles": 2840,
+      "neutral_events": 2,
+      "highz": true,
+      "stop": "file",
+      "observed_ms": 1663
+    }
+  ]
+}
