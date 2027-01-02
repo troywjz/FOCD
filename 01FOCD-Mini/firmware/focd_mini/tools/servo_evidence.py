@@ -57,6 +57,30 @@ def attach_paired_ranks(log, raw):
         e["fused_and_bus"] = e.pop("raw")
 
 
+def paired_trip(raw):
+    """Decode a terminal record. A missing or late conversion has no usable rank set."""
+    if len(raw) != 48:
+        raise ValueError("invalid paired fault record size")
+    magic, stage, index, flags, *words = struct.unpack("<4I16H", raw)
+    if magic != 0x31544650:
+        return None  # Earlier images only retained the running event ring.
+    if stage not in (2, 4) or not index or flags & ~7:
+        raise ValueError("invalid paired fault header")
+    result = dict(stage=stage, index=index, bus_raw=words[14])
+    if flags & 5:
+        return dict(result, status="missing_adc2" if flags & 1 else "late_conversion")
+    ranks = words[:7]
+    result.update(status="captured", adc1=ranks[:4], adc2=ranks[4:])
+    if flags & 2:
+        zeros, limit = words[7:14], words[15]
+        if not 0 < limit < 1024 or any(not 1920 <= x <= 2176 for x in zeros):
+            raise ValueError("invalid paired zero or guard")
+        names = ("adc1_u_early", "adc1_v", "adc1_w", "adc1_u", "adc2_w", "adc2_u", "adc2_v")
+        result.update(zero=zeros, guard_counts=limit,
+                      outside_guard=[name for name, x, z in zip(names, ranks, zeros) if abs(x-z) > limit])
+    return result
+
+
 def read_evidence(transport, listing=Path("symbols.txt")):
     if not transport.verified:
         raise ValueError("unverified image")
@@ -89,6 +113,10 @@ def read_evidence(transport, listing=Path("symbols.txt")):
     extra = {}
     if "servo_idle_env" in symbols:
         extra["zero_peak"] = struct.unpack("<6i", transport._read(symbols["servo_zero_peak"], 24))
+        if "servo_pair" in symbols and transport.word(symbols["motion_board_report"] + 12) in (13, 17):
+            fault = paired_trip(transport._read(symbols["servo_pair"] + 280, 48))
+            if fault is not None:
+                extra["paired_trip"] = fault
         if zero[6:] == (3, 5):
             vdda = transport.word(symbols["motion_board_report"] + 36)
             count = transport.word(symbols["motion_voltage_residual_events"])

@@ -181,6 +181,26 @@ class ResourceTests(unittest.TestCase):
         with self.assertRaises(InterruptedError):
             attempt([], True)
 
+    def test_paired_trip(self):
+        from servo_evidence import paired_trip
+        import struct
+
+        def record(flags, ranks, limit=227):
+            return struct.pack("<4I16H", 0x31544650, 2, 281, flags, *ranks, *([2070]*7), 1116, limit)
+
+        self.assertIsNone(paired_trip(bytes(48)))
+        sample = [2070, 2297, 1843, 2070, 2298, 1842, 2070]
+        fault = paired_trip(record(2, sample))
+        self.assertEqual(fault["outside_guard"], ["adc2_w", "adc2_u"])
+        self.assertEqual(fault["adc1"] + fault["adc2"], sample)
+        for flags, status in ((3, "missing_adc2"), (6, "late_conversion")):
+            fault = paired_trip(record(flags, sample))
+            self.assertEqual(fault["status"], status)
+            self.assertNotIn("adc1", fault)
+            self.assertNotIn("adc2", fault)
+        with self.assertRaisesRegex(ValueError, "guard"):
+            paired_trip(record(2, sample, 0))
+
     def test_paired_residual_wrap(self):
         import struct
         from servo_evidence import attach_paired_ranks
