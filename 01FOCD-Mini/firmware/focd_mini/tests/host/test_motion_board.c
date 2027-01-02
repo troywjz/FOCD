@@ -253,7 +253,13 @@ static void frame(uint32_t gap)
   complete_regular();
   TIM1->CR1|=TIM_CR1_DIR;TIM1->CNT=1221;TIM1->SR|=TIM_SR_UIF;
   if(bus_pending){ADC1->DR=1512U;ADC1->SR|=ADC_SR_EOC;}
+#ifdef FOCD_SERVO_REVERSE_ADC
+  assert((ADC1->JSQR>>20)==2U);
+  assert(((ADC1->JSQR>>5)&31U)==2 && ((ADC1->JSQR>>10)&31U)==1 && ((ADC1->JSQR>>15)&31U)==0);
+  ADC1->JDR1=calibration_raw[2];ADC1->JDR2=calibration_raw[1];ADC1->JDR3=calibration_raw[0];ADC1->SR|=ADC_SR_JEOC;
+#else
   ADC1->JDR1=calibration_raw[0];ADC1->JDR2=calibration_raw[1];ADC1->JDR3=calibration_raw[2];ADC1->SR|=ADC_SR_JEOC;
+#endif
 #ifdef FOCD_MOTION_RECITAL
   ADC1->JDR4=calibration_raw[0];ADC1->JDR1=calibration_raw[0]-4U;
   ADC2->JDR1=calibration_raw[2]+3U;ADC2->JDR2=calibration_raw[0]+2U;

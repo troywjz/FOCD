@@ -154,6 +154,9 @@ static inline __attribute__((always_inline)) bool combine_phase(uint16_t *a,uint
   *a=(uint16_t)((*a+b+correction[k]+1)>>1);
   return true;
 }
+#elif defined(FOCD_SERVO_REVERSE_ADC)
+/* Diagnostic changes only the acquisition order. Restore physical UVW at the IRQ boundary. */
+#define FIRST_JSQR ((2U<<ADC_JSQR_JL_Pos)|(2U<<ADC_JSQR_JSQ2_Pos)|(1U<<ADC_JSQR_JSQ3_Pos))
 #else
 #define FIRST_JSQR ((2U<<ADC_JSQR_JL_Pos)|(1U<<ADC_JSQR_JSQ3_Pos)|(2U<<ADC_JSQR_JSQ4_Pos))
 #endif
@@ -1219,6 +1222,8 @@ MOTION_FASTCODE void MotionBoard_AdcIRQ(void)
   const bool down=(TIM1->CR1&TIM_CR1_DIR)!=0,update=(TIM1->SR&TIM_SR_UIF)!=0;
 #ifdef FOCD_MOTION_RECITAL
   uint16_t raw[3]={(uint16_t)ADC1->JDR4,(uint16_t)ADC1->JDR2,(uint16_t)ADC1->JDR3};
+#elif defined(FOCD_SERVO_REVERSE_ADC)
+  const uint16_t raw[3]={(uint16_t)ADC1->JDR3,(uint16_t)ADC1->JDR2,(uint16_t)ADC1->JDR1};
 #else
   const uint16_t raw[3]={(uint16_t)ADC1->JDR1,(uint16_t)ADC1->JDR2,(uint16_t)ADC1->JDR3};
 #endif

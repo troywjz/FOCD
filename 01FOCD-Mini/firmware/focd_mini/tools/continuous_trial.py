@@ -32,9 +32,13 @@ for hz in a.ehz:encode_jog(hz,a.ma,a.duration_ms)
 image,layout=motion_stlink.load_manifest('manifest.json')
 if not a.zero_only:
     profile=json.loads(Path('sensor_profile.json').read_text(encoding='utf-8'))
-    from electrical_travel import REMOUNT_SHA256, field_profile
+    from electrical_travel import REMOUNT_MONITORS, REMOUNT_SHA256, field_profile
     digest=hashlib.sha256(image).hexdigest()
-    if digest==REMOUNT_SHA256 and not (servo and tracking):
+    if digest in REMOUNT_MONITORS:
+        if not (servo and tracking and 'servo_idle_env' in Path('symbols.txt').read_text()):
+            p.error("missing remounted field monitor symbols")
+        emit('ADC_ORDER',REMOUNT_MONITORS[digest])
+    elif digest==REMOUNT_SHA256 and not (servo and tracking):
         p.error("missing field symbols for remounted ring")
     if tracking:
         expected=field_profile(digest)
