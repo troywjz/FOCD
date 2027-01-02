@@ -233,6 +233,23 @@ static void electrical_3s(int sign,int ma)
         assert(MotionRuntime_Step(&r,&in,&u,&out)==RUN_ADC && !out.valid && !r.motor.running);
         assert(motion_adc_trip.reason==MOTION_ADC_TRIP_RESIDUAL && motion_adc_trip.residual_ma==32);
       }
+      if(n==59001){
+        /* #51, ADC1 UVW, measured frames 126793 and 126794. Replay the
+         * two raw samples in order with a fresh first-fault latch. */
+        MotionRuntime r=s.r;RuntimeInput in=s.in;RuntimeOutput out;MotionUpload u=s.upload;
+        MiniAdcConfig adc={3254,1200,{2074,2061,2061},1};
+        assert(MiniAdc_Prepare(&adc,&r.operating_adc_prepared)==MINI_ADC_OK);
+        motion_adc_trip.magic=0U;
+        in.adc[0]=2082;in.adc[1]=2058;in.adc[2]=2113;in.adc[3]=1099;
+        assert(MotionRuntime_Step(&r,&in,&u,&out)==RUN_OK && out.valid && r.voltage_residual_streak);
+        assert(out.foc.ccr[0]==900 && out.foc.ccr[1]==900 && out.foc.ccr[2]==900);
+        ++in.seq;in.time_us+=50U;in.ssi_updated=false;
+        in.adc[0]=2181;in.adc[1]=2076;in.adc[2]=2053;
+        assert(MotionRuntime_Step(&r,&in,&u,&out)==RUN_ADC && !out.valid && !r.motor.running);
+        assert(motion_adc_trip.reason==MOTION_ADC_TRIP_RESIDUAL && motion_adc_trip.residual_ma==76);
+        assert(motion_adc_trip.current_ma[0]==71 && motion_adc_trip.current_ma[1]==10 &&
+               motion_adc_trip.current_ma[2]==-5 && motion_adc_trip.seq==in.seq);
+      }
       const unsigned cases[]={0,2,8,10}; /* STOP, weak, lost track, both */
       for(unsigned i=0;i<sizeof cases/sizeof cases[0];i++){
         const unsigned mg=cases[i];
