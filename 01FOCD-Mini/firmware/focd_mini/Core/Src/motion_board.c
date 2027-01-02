@@ -109,9 +109,21 @@ static uint16_t other_min[4],other_max[4];
  * seven ranks before any subsequent trigger can overwrite the registers. */
 MOTION_SWDEXPORT union {
   uint8_t check[SYNC_CHECK][4];
-  struct { int16_t delta[4]; uint16_t ranks[17][8]; } log;
+  struct {
+    int16_t delta[4];
+    uint16_t ranks[17][8];
+    /* Published only after a terminal trip, never concurrently with check[]. */
+    struct {
+      uint32_t magic,stage,index,flags;
+      uint16_t raw[7],zero[7],bus,limit;
+    } trip;
+  } log;
 } servo_pair;
 #define other_check servo_pair.check
+#define PAIR_TRIP_MAGIC 0x31544650U
+enum { PAIR_MISSING=1U, PAIR_REFERENCED=2U, PAIR_LATE=4U };
+_Static_assert(offsetof(__typeof__(servo_pair),log.trip)==280 &&
+               sizeof(servo_pair.log.trip)==48,"paired fault ABI");
 void MotionBoard_RecordPair(unsigned slot)
 {
   uint16_t *v=servo_pair.log.ranks[slot];
@@ -263,7 +275,13 @@ static inline __attribute__((always_inline)) bool read_pair(uint16_t raw[3])
 static MOTION_FASTCODE bool read_pair(uint16_t raw[3])
 #endif
 {
-  if(!(ADC2->SR&ADC_SR_JEOC))return false;
+  if(!(ADC2->SR&ADC_SR_JEOC)){
+#ifdef FOCD_SERVO_PAIRED_ADC
+    /* Separate from the 128-frame scratch space, whose contents are arbitrary. */
+    servo_neutral_detail[0]=256;
+#endif
+    return false;
+  }
   ADC2->SR=0;
   if(motion_board_report.state!=MOTION_BOARD_ACTIVE || TIM1->CCER!=0x111U)
     return read_inhibited_pair();
@@ -314,11 +332,51 @@ static bool watchdog_ok(const IWDG_HandleTypeDef *w)
          (RCC->CSR&RCC_CSR_LSIRDY) &&
          !(DBGMCU->CR&(DBGMCU_CR_DBG_IWDG_STOP|DBGMCU_CR_DBG_TIM2_STOP|DBGMCU_CR_DBG_TIM3_STOP|DBGMCU_CR_DBG_TIM1_STOP));
 }
+#ifdef FOCD_SERVO_PAIRED_ADC
+/* Do not delay shutdown to collect evidence. TIM1 and the bridge are off.
+ * A missing ADC2 conversion must never borrow a prior rank. The first
+ * 280 bytes are the running event ring and must survive a second fault. */
+static MOTION_OUTLINE void freeze_pair_trip(void)
+{
+  const uint32_t code=motion_board_first_fault.code;
+  const uint32_t stage=motion_board_first_fault.stage;
+  if(motion_board_report.state!=MOTION_BOARD_FAULT ||
+     (code!=17U && !(code==13U && motion_adc_trip.magic==0x4d415452U)) ||
+     (stage!=MOTION_BOARD_ZERO_CAPTURE && stage!=MOTION_BOARD_ACTIVE))return;
+  __typeof__(servo_pair.log.trip) *p=&servo_pair.log.trip;
+  const bool active=stage==MOTION_BOARD_ACTIVE;
+  const bool missing=code==17U && servo_neutral_detail[0]==256;
+  p->magic=0U;
+  p->stage=stage;
+  p->index=active?(code==17U?active_seq+1U:motion_adc_trip.seq):zero_count+1U;
+  p->flags=missing?PAIR_MISSING:0U;
+  p->bus=(uint16_t)(code==13U?motion_adc_trip.raw[3]:motion_board_report.vbat_raw);
+  p->limit=guard_width/2U;
+  if(!active)motion_zero_report.result=17U;
+  if(neutral_phase || active){
+    p->flags|=PAIR_REFERENCED;
+    p->zero[0]=second_low[3]+p->limit;p->zero[1]=first_low[1]+p->limit;
+    p->zero[2]=first_low[2]+p->limit;p->zero[3]=first_low[0]+p->limit;
+    p->zero[4]=second_low[2]+p->limit;p->zero[5]=second_low[0]+p->limit;
+    p->zero[6]=second_low[1]+p->limit;
+  }
+  if(!missing){
+    p->raw[0]=ADC1->JDR1;p->raw[1]=ADC1->JDR2;
+    p->raw[2]=ADC1->JDR3;p->raw[3]=ADC1->JDR4;
+    p->raw[4]=ADC2->JDR1;p->raw[5]=ADC2->JDR2;p->raw[6]=ADC2->JDR3;
+    if((ADC1->SR|ADC2->SR)&ADC_SR_JEOC)p->flags|=PAIR_LATE;
+  }
+  __asm volatile("" ::: "memory");
+  p->magic=PAIR_TRIP_MAGIC;
+}
+#endif
 static void stop_sampling(void)
 {
 #ifdef MOTION_PAIRED_SAMPLING
   HAL_NVIC_DisableIRQ(DMA1_Channel1_IRQn);
+#ifndef FOCD_SERVO_PAIRED_ADC
   if(__HAL_RCC_ADC2_IS_CLK_ENABLED())ADC2->CR2=0;
+#endif
 #endif
   CLEAR_BIT(ADC1->CR1,ADC_CR1_JEOCIE);
   CLEAR_BIT(ADC1->CR2,ADC_CR2_JEXTTRIG|ADC_CR2_DMA);
@@ -344,6 +402,12 @@ static void stop_sampling(void)
   TIM1->CCER=0;CLEAR_BIT(TIM1->CR1,TIM_CR1_CEN);
   TIM1->CCR1=TIM1->CCR2=TIM1->CCR3=0;
   Drive_ForceOff();
+#ifdef FOCD_SERVO_PAIRED_ADC
+  if(__HAL_RCC_ADC2_IS_CLK_ENABLED()){
+    freeze_pair_trip();
+    ADC2->CR2=0;
+  }
+#endif
 }
 static MOTION_OUTLINE bool neutral_stop_requested(void)
 {
@@ -670,9 +734,12 @@ static MOTION_OUTLINE void diagnose_neutral_trip(const uint16_t raw[3])
 {
 #ifdef FOCD_SERVO_PAIRED_ADC
   uint16_t counts[4]={raw[0],raw[1],raw[2],(uint16_t)motion_board_report.vbat_raw};
-  /* Fault reporting follows the same fixed estimator as the failed test. */
-  if(!combine_u(counts,ADC2->JDR2,ADC1->JDR1) ||
-     !combine_phase(counts+1,ADC2->JDR3,1) || !combine_phase(counts+2,ADC2->JDR1,2)){
+  /* Use the frozen ranks, never a register read after ADC2 power-down. */
+  const uint16_t *v=servo_pair.log.trip.raw;
+  if(servo_pair.log.trip.magic!=PAIR_TRIP_MAGIC ||
+     servo_pair.log.trip.flags!=PAIR_REFERENCED ||
+     !combine_u(counts,v[5],v[0]) ||
+     !combine_phase(counts+1,v[6],1) || !combine_phase(counts+2,v[4],2)){
     servo_neutral_detail[0]=128;servo_zero_trip[3]=zero_count+1U;
     return;
   }
@@ -844,6 +911,9 @@ void MotionBoard_Init(void)
   motion_zero_report=(MotionZeroReport){0};
 #ifdef FOCD_MOTION_SERVO
 #ifdef FOCD_SERVO_MONITOR
+#ifdef FOCD_SERVO_PAIRED_ADC
+  servo_pair.log.trip.magic=0U;
+#endif
   servo_residual_log=NULL;
   servo_workspace.log.magic=0;
   for(unsigned i=0;i<3;i++)servo_idle_env[i]=0;
@@ -1060,6 +1130,7 @@ static void supervise_board(IWDG_HandleTypeDef *watchdog,uint32_t now_ms)
 #ifdef FOCD_SERVO_MONITOR
       servo_workspace.log=(ResidualLog){.magic=0x33434441U}; /* ADC3 log format */
 #ifdef FOCD_SERVO_PAIRED_ADC
+      servo_pair.log.trip.magic=0U;servo_pair.log.trip.flags=0U;
       for(unsigned k=0;k<4;k++)servo_pair.log.delta[k]=(int16_t)correction[k];
 #endif
       servo_residual_log=&servo_workspace.log;
