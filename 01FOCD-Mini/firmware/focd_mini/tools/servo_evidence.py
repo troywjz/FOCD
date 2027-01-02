@@ -37,6 +37,26 @@ def residual_log(raw, zero, vdda, count, trip):
     return dict(total=count, events=sorted(events, key=lambda e: e["seq"]))
 
 
+def attach_paired_ranks(log, raw):
+    """Raw ADC1 U,V,W,U and ADC2 W,U,V. Do not classify the fused triple as raw."""
+    if len(raw) != 280 or log is None:
+        raise ValueError("invalid paired log")
+    u, v, w, early = struct.unpack_from("<4h", raw)
+    log["correction"] = [u, v, w, early]
+    for i, e in enumerate(log["events"]):
+        # Slot 0 always holds event 1. Later slots retain the latest 16.
+        number = 1 if i == 0 else log["total"] - len(log["events"]) + 1 + i
+        slot = 0 if number == 1 else 1 + (number - 2) % 16
+        ranks = struct.unpack_from("<8H", raw, 8 + slot * 16)
+        a, b, c, d, x, y, z, active = ranks
+        fused = [sorted((d, y + u, a + early))[1], (b + z + v + 1) // 2, (c + x + w + 1) // 2]
+        if active != 1 or fused != e["raw"][:3]:
+            raise ValueError("inconsistent paired ADC record")
+        e["adc1"] = list(ranks[:4])
+        e["adc2"] = list(ranks[4:7])
+        e["fused_and_bus"] = e.pop("raw")
+
+
 def read_evidence(transport, listing=Path("symbols.txt")):
     if not transport.verified:
         raise ValueError("unverified image")
@@ -56,7 +76,7 @@ def read_evidence(transport, listing=Path("symbols.txt")):
     detail = None
     if "servo_neutral_detail" in symbols and trip[3]:
         values = struct.unpack("<9i", transport._read(symbols["servo_neutral_detail"], 36))
-        names = ("conversion", "phase_u", "phase_v", "phase_w", "residual", "converted_bus", "reported_bus")
+        names = ("conversion", "phase_u", "phase_v", "phase_w", "residual", "converted_bus", "reported_bus", "raw_pair")
         detail = dict(
             causes=[n for i, n in enumerate(names) if values[0] & (1 << i)],
             adc_status=values[1],
@@ -76,6 +96,8 @@ def read_evidence(transport, listing=Path("symbols.txt")):
             extra["residual_log"] = residual_log(
                 transport._read(symbols["servo_workspace"], 276), zero, vdda, count, adc_trip
             )
+            if "servo_pair" in symbols and count:
+                attach_paired_ranks(extra["residual_log"], transport._read(symbols["servo_pair"], 280))
     # Read only the painted prefix. No stack contents are persisted.
     untouched = 0
     for address in range(base, end, 64):

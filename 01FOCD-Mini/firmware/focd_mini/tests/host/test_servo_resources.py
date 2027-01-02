@@ -181,6 +181,24 @@ class ResourceTests(unittest.TestCase):
         with self.assertRaises(InterruptedError):
             attempt([], True)
 
+    def test_paired_residual_wrap(self):
+        import struct
+        from servo_evidence import attach_paired_ranks
+
+        raw = bytearray(280)
+        struct.pack_into("<4h", raw, 0, -2, 1, -3, 4)
+        log = {"total": 25, "events": []}
+        for n in [1] + list(range(10, 26)):
+            slot = 0 if n == 1 else 1 + (n - 2) % 16
+            u = 2000 + n
+            struct.pack_into("<8H", raw, 8 + slot * 16, 2030, 2048, 2045, u, 2048, u + 2, 2047, 1)
+            log["events"].append({"raw": [u, 2048, 2045, 1100]})
+        attach_paired_ranks(log, raw)
+        self.assertEqual(log["events"][-1]["adc1"][-1], 2025)
+        self.assertEqual(log["events"][1]["adc2"][1], 2012)
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            attach_paired_ranks({"total": 1, "events": [{"raw": [0, 1, 2, 3]}]}, raw)
+
     def test_residual_decoder(self):
         from servo_evidence import residual_log
         import struct
