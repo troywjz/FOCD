@@ -206,6 +206,64 @@ python -B "$tools/servo_trial.py" installation.json haptic 0 --duration-ms 2000
 
 **#39 校零**。D 的独立 MOL2 通过 3/3，运动准备 MOL3 通过 4/4，中性阶段最大绝对残差 29 mA，独立 128 帧复核最大 12 mA。对照 E 将采样改为 28.5/7.5/7.5 周期，MOL2 失败 1/1。第 74 帧测得 −15、−9、−7 mA，合计 −31 mA，触发故障 17，未发布工作零点。该帧与旧 −33 mA 样本均有回归测试。F 的 7.5/7.5/7.5 周期通过 MOL2 5/5、MOL3 1/1，同为反正各 3 s 时出现 13 次中性处理，D 为 6 次。样本不足以认定因果，未采用 E、F。均为同轮供电、软件复位或重新烧录，独立冷启动及不同电量待测。
 
+## 磁环重装后的正反转
+
+2027-01-02，原 2804、7 极对、正向 MT6701、3S 固定空载。只适用本次铜柱和径向磁环安装。测试结束后已恢复录像镜像，使用本节命令前需先写入新包中的 BIN。冻结版仍对应原安装。
+
+### 运行与停止
+
+在连接 ST-LINK 的电脑上，断开 ST-LINK 的 3.3 V 供电线，保留 SWD 和共地。使用[冻结实测包](../release/servo_field_remount_20270102/)，保持 BIN、清单、符号表和 `sensor_profile.json` 配套。以下命令从仓库根目录开始，使用安装了 pyOCD 的 Python。
+
+```powershell
+Set-Location .\01FOCD-Mini\release\servo_field_remount_20270102
+$run = "../../firmware/focd_mini/tools/continuous_trial.py"
+python -B ../../firmware/focd_mini/tools/verify_servo_baseline.py --remount
+if ($LASTEXITCODE) { throw "Remount baseline mismatch" }
+python -B $run --ma 125 --probe-mv 200 --ehz 2 -2 --duration-ms 10000 --stop-file stop.request
+```
+
+上面只检查文件。确认离线检查通过、台架固定空载，使用 STM32CubeProgrammer 写入本目录的 `focd_mini_motion.bin` 到 `0x08000000`，校验并复位。每轮只允许一个控制脚本。再次运行前先确认上一轮已退出且高阻，复位主控，并在确认可以重新起动后清除旧的停止文件。
+
+```powershell
+# 正反各 10 秒。反转优先改用 --ehz -2 2
+python -B $run --drive --ma 125 --probe-mv 200 --ehz 2 -2 --duration-ms 10000 --stop-file stop.request
+```
+
+**中途 STOP** 在另一个 PowerShell 窗口进入同一目录，执行 `Set-Content -LiteralPath stop.request -Value STOP`。检查控制窗口的 `STOP_FILE_SEEN` 和最终 `HIGHZ=true`。停止文件依赖主机轮询与 SWD 通信，不能保证硬实时停机。
+
+### 对照与验收
+
+原标定下，正向从 8,275 到 8,318 计数即触发失跟。两组静态对齐分别取往返 13 点和连续推进的前 17 点，排除随后反复回落的非同步段。将保持电流在转矩方向的投影与 K 版全圈表对照，拟合新读数相对原读数偏移 −2,133 计数。零位从 398 平移到 14,649，折算电角偏移约 31.9°。铜柱和磁环同时更换，无法独立量化铜柱的影响。
+
+只平移零位和查表坐标时，正向仍在 4,866～4,870 计数失跟。新配置在第 6 时隙按方向查表，第 10 时隙处理局部补偿。保留原始反馈和独立目标轨迹。中间版本还在反向原 K 坐标 15,825 处停滞，最终版放缓反向助力撤出。电流指令 125 mA、单相截止 150 mA、残差 30 mA、矢量 400 mV、90° 失跟与供电锁存均保留。
+
+| 两段起点（计数） | 电 Hz | 实测机械圈数 | 巡航区间转速标准差（rpm） | 帧峰值（周期） |
+|---|---|---|---|---|
+| 13,781 / 3,118 | −2 / +2 | −2.6501 / +2.6485 | 1.222 / 1.133 | 2,852 |
+| 1,909 / 12,553 | +2 / −2 | +2.6500 / −2.6486 | 1.218 / 1.265 | 2,874 |
+| 8,274 / 2,470 | +2 / −2 | +2.6491 / −2.6499 | 1.195 / 1.443 | 2,844 |
+
+每段 10 秒，830 个巡航快照，最大采样间隔 78 ms，段内没有观察到停滞或反向。三轮合计记录 61 次单帧残差中性处理，无锁错。另测正反定时 STOP 和反向停止文件，均提前结束并确认高阻。帧峰值距 2,880 周期预算仅余 6 周期。未覆盖所有起点、独立冷启动或带载工况。详见[标定点与各次验收记录](evidence/field_remount_20270102.json)。
+
+### 离线重建
+
+在 `firmware/focd_mini` 使用 Arm GNU 14.3.1+st.2、CMake 和 Ninja，在新目录重建。默认关闭 `FOCD_SERVO_REMOUNT` 时，`MotionServoField` 仍生成原 K 版。主机仅对本次实测 SHA-256 采用新零位。重新编译的文件若有差异，须重新验证。重建目录不复制 Python 脚本，使用上面的命令时进入重建目录并将 `$run` 改为 `"../../tools/continuous_trial.py"`。
+
+```powershell
+$out = "build/servo_field_remount_rebuild"
+cmake --preset MotionServoField -B $out -DFOCD_SERVO_REMOUNT=ON
+if ($LASTEXITCODE) { throw "Configure failed" }
+cmake --build $out
+if ($LASTEXITCODE) { throw "Build failed" }
+$id = (Get-FileHash "$out/focd_mini_motion.bin").Hash
+$record = Get-Content ../../docs/evidence/field_remount_20270102.json -Raw | ConvertFrom-Json
+if ($id -ne $record.bin_sha256) { throw "Image mismatch" }
+arm-none-eabi-nm -S --defined-only "$out/focd_mini_motion.elf" | Set-Content "$out/symbols.txt" -Encoding ascii
+python -B tools/motion_manifest.py "$out/focd_mini_motion.bin" "$out/symbols.txt" --output "$out/manifest.json"
+if ($LASTEXITCODE) { throw "Manifest failed" }
+$record.encoder | ConvertTo-Json | Set-Content "$out/sensor_profile.json" -Encoding ascii
+```
+
 ## 核对与操作
 
 在`firmware/focd_mini`运行：

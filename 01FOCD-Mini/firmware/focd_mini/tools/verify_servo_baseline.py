@@ -33,6 +33,17 @@ FIELD_LOCK = {
 }
 
 
+REMOUNT_PACKAGE = ROOT.parents[1] / "release/servo_field_remount_20270102"
+REMOUNT_SOURCE = "55041ac137dab0af5e9aa2820a79d77f8ecdc323"
+REMOUNT_LOCK = {
+    "acceptance.json": "fddbb29a2933eb988afe17161a3c9ab2415d32585bff522e17eaaa8615f86951",
+    "focd_mini_motion.bin": "5fb4566c4ac46c490c53437adfbc65712b912a1e69bb4c37138d58cf5fe29349",
+    "manifest.json": "6310d2d1863b08fa3b214ff5d44118cd65ea9cfd390e2e0befcdf456ab4ec9a9",
+    "sensor_profile.json": "599404ba6846a4a4039234eb3cd163091df79394cc45b4fc6f370cbdbdd7c8f6",
+    "symbols.txt": "77455661d7858d508f74ded3add55fef851bf85013e54cdb1b18eb040501ecb1"
+}
+
+
 def check_files(directory, hashes):
     for name, expected in hashes.items():
         data = (directory / name).read_bytes()
@@ -42,7 +53,19 @@ def check_files(directory, hashes):
             raise ValueError(f"frozen servo file changed: {directory.name}/{name}")
 
 
-def verify_package(field=False):
+def verify_package(field=False, *, remount=False):
+    if remount:
+        from electrical_travel import REMOUNT_SHA256, field_profile
+
+        check_files(REMOUNT_PACKAGE, REMOUNT_LOCK)
+        record = json.loads((REMOUNT_PACKAGE / "acceptance.json").read_text(encoding="utf-8"))
+        profile = json.loads((REMOUNT_PACKAGE / "sensor_profile.json").read_text(encoding="utf-8"))
+        if (record["source"] != REMOUNT_SOURCE or record["sha256"] != REMOUNT_SHA256
+                or REMOUNT_LOCK["focd_mini_motion.bin"] != REMOUNT_SHA256
+                or profile != field_profile(REMOUNT_SHA256)):
+            raise ValueError("remounted field identity mismatch")
+        check_files(ROOT.parents[1] / "docs/evidence", record["evidence_sha256"])
+        return
     if not field:
         check_files(PACKAGE, LOCK)
         return
@@ -53,11 +76,13 @@ def verify_package(field=False):
     check_files(ROOT.parents[1] / "docs/evidence", record["evidence_sha256"])
 
 
-def rebuild(field=False):
+def rebuild(field=False, *, remount=False):
     source, package, preset, folder = (
         (FIELD_SOURCE, FIELD_PACKAGE, "MotionServoField", "motion_servo_field")
         if field else (SOURCE, PACKAGE, "MotionServoRipple", "motion_servo_ripple")
     )
+    if remount:
+        source, package, preset, folder = REMOUNT_SOURCE, REMOUNT_PACKAGE, "MotionServoField", "motion_servo_field"
     # Build an isolated Git export. Neither the active tree nor its CMake cache is used.
     (ROOT / "build").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / "build") as directory:
@@ -73,6 +98,7 @@ def rebuild(field=False):
                 "01FOCD-Mini/firmware/focd_mini",
                 "01FOCD-Mini/firmware/motor_recital",
                 "01FOCD-Mini/release",
+                *(["01FOCD-Mini/docs/evidence"] if remount else []),
             ],
             cwd=REPO,
             check=True,
@@ -81,7 +107,8 @@ def rebuild(field=False):
             archive.extractall(directory)
         fw = Path(directory) / ROOT.relative_to(REPO)
         subprocess.run(
-            ["cmake", "--preset", preset, f"-DPython3_EXECUTABLE={sys.executable}"],
+            ["cmake", "--preset", preset, f"-DPython3_EXECUTABLE={sys.executable}",
+             *(["-DFOCD_SERVO_REMOUNT=ON"] if remount else [])],
             cwd=fw,
             check=True,
         )
@@ -94,15 +121,17 @@ def rebuild(field=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--field", action="store_true", help="verify the 3S K field baseline")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--remount", action="store_true", help="verify the 2027-01-02 ring installation")
+    mode.add_argument("--field", action="store_true", help="verify the 3S K field baseline")
     parser.add_argument("--build", action="store_true")
     parser.add_argument(
         "--profile", type=Path, help="check a local installation record without loading a probe"
     )
     args = parser.parse_args()
-    if args.field and args.profile:
+    if (args.field or args.remount) and args.profile:
         parser.error("--profile is for the mechanical velocity baseline only")
-    verify_package(args.field)
+    verify_package(args.field, remount=args.remount)
     if args.profile:
         from motion_profile import pack_profile
 
@@ -111,8 +140,8 @@ def main():
         if hashlib.sha256(payload).hexdigest() != record["profile_payload_sha256"]:
             raise ValueError("installation does not match accepted setup")
     if args.build:
-        rebuild(args.field)
-    print("PASS 3S servo baseline", FIELD_SOURCE if args.field else SOURCE,
+        rebuild(args.field, remount=args.remount)
+    print("PASS 3S servo baseline", REMOUNT_SOURCE if args.remount else FIELD_SOURCE if args.field else SOURCE,
           "rebuilt" if args.build else "package checked")
 
 
