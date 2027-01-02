@@ -29,11 +29,17 @@ if servo and a.ma>125:p.error('servo electrical trial limited to 125 mA')
 if servo and not a.zero_only:
     from electrical_travel import FieldTravel
 for hz in a.ehz:encode_jog(hz,a.ma,a.duration_ms)
+image,layout=motion_stlink.load_manifest('manifest.json')
 if not a.zero_only:
     profile=json.loads(Path('sensor_profile.json').read_text(encoding='utf-8'))
-    if tracking and (profile['pole_pairs'],profile['electrical_zero'],profile['encoder_direction'])!=(7,398,1):
-        p.error("field tracking requires the calibrated 7-pair positive encoder at zero 398")
-image,layout=motion_stlink.load_manifest('manifest.json')
+    from electrical_travel import REMOUNT_SHA256, field_profile
+    digest=hashlib.sha256(image).hexdigest()
+    if digest==REMOUNT_SHA256 and not (servo and tracking):
+        p.error("missing field symbols for remounted ring")
+    if tracking:
+        expected=field_profile(digest)
+        if any(profile.get(k)!=v for k,v in expected.items()):
+            p.error(f"field calibration mismatch for this image, expected {expected}")
 if not a.drive:emit('OFFLINE',{'zero_only':a.zero_only,'ehz':a.ehz,'ma':a.ma,'probe_mv':a.probe_mv,'duration_ms':a.duration_ms});raise SystemExit(0)
 def stop_requested():
     # Latch a file request across probe, alignment and direction changes.

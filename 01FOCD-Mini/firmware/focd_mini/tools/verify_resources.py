@@ -119,9 +119,8 @@ def complete_trial(log, digest):
     check(starts and len(starts) == len(done), "no completed motion")
     electrical = any("ehz" in s for s in starts)
     if electrical:
-        from electrical_travel import FieldTravel
-        profile_path = ROOT.parents[1] / "release/rotation_3s_20261229/sensor_profile.json"
-        profile = json.loads(profile_path.read_text(encoding="utf-8"))
+        from electrical_travel import FieldTravel, field_profile
+        profile = field_profile(digest)
         cells = one("PREPARED")["supply"]["cells"]
         check(len(rows.get("ANCHOR", [])) == len(starts), "missing electrical anchor")
         check(len(rows.get("TRAVEL", [])) in (0, len(starts)), "partial travel results")

@@ -194,6 +194,19 @@ class ResourceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             residual_log(buf, zero, 3254, 2, trip)
 
+    def test_field_calibration_binding(self):
+        from electrical_travel import REMOUNT_SHA256, FieldTravel, field_profile
+
+        old = field_profile(POLICY["accepted_bins"]["release/servo_field_3s_20261231"])
+        new = field_profile(REMOUNT_SHA256)
+        self.assertEqual((old["electrical_zero"], new["electrical_zero"]), (398, 14649))
+        for x in (0, 398, 7004, 16383):
+            phase = ((x - 398) * 28) % 65536
+            anchor = dict(raw_angle=(x - 2133) % 16384, phase=phase)
+            FieldTravel(new, anchor, 2, 3000, 3)
+            with self.assertRaisesRegex(ValueError, "calibration"):
+                FieldTravel(old, anchor, 2, 3000, 3)
+
     def test_field_cruise(self):
         from electrical_travel import require_continuous_field
         samples = [dict(index=i, elapsed_ms=4000*i+t,
