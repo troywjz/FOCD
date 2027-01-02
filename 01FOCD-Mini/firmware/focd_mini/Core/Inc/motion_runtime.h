@@ -121,6 +121,9 @@ typedef struct {
     int16_t error, torque, cogging, d, q, vd, vq;
     uint16_t phase;
     bool active, anchored;
+#ifdef FOCD_SERVO_REMOUNT
+    int8_t map_ma;
+#endif
   } field;
 #endif
 #endif
