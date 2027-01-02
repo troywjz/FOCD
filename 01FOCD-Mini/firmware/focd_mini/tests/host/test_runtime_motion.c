@@ -220,6 +220,33 @@ static void electrical_3s(int sign,int ma)
     if(n==101 || n==6801 || n==30001 || n==59001){
       assert(s.out.valid);
       ++stages;
+#ifdef FOCD_SERVO_PAIRED_ADC
+      /* Compare both polarities with the signed reference conversion.
+       * Include balanced +/-150 mA, single +/-30 mA and the first code over. */
+      if(n==6801){
+        for(int dx=-255;dx<=255;dx++)for(int balanced=0;balanced<=1;balanced++){
+          MotionRuntime r=s.r;RuntimeInput in=s.in;RuntimeOutput out;MotionUpload u=s.upload;
+          in.adc[0]+=dx;if(balanced)in.adc[1]-=dx;
+          MiniAdcSample measured;
+          assert(MiniAdc_ConvertPrepared(&r.operating_adc_prepared,in.adc,&measured)==MINI_ADC_OK);
+          motion_adc_trip.magic=0U;
+          const int sum=measured.ma[0]+measured.ma[1]+measured.ma[2];
+          RuntimeFault result=MotionRuntime_Step(&r,&in,&u,&out);
+          if(abs(measured.ma[0])>150){
+            assert(result==RUN_ADC && !out.valid && motion_adc_trip.reason==MOTION_ADC_TRIP_PHASE);
+          }else{
+            assert(result==RUN_OK && out.valid && r.voltage_residual_streak==(abs(sum)>30));
+            if(abs(sum)>30){
+              assert(out.foc.ccr[0]==900 && out.foc.ccr[1]==900 && out.foc.ccr[2]==900);
+              ++in.seq;in.time_us+=50U;in.ssi_updated=false;
+              assert(MotionRuntime_Step(&r,&in,&u,&out)==RUN_ADC && !out.valid);
+              assert(motion_adc_trip.reason==MOTION_ADC_TRIP_RESIDUAL && motion_adc_trip.residual_ma==sum);
+            }
+          }
+        }
+        motion_adc_trip.magic=0U;
+      }
+#endif
       /* #51: reproduce the observed +6/-1/+27 mA frame. The unknown
        * preceding fault is synthesized by duplicating it, not inferred. */
       if(n==30001){
@@ -323,6 +350,12 @@ static void blocked_field(int sign,unsigned angle,unsigned invalid)
 #endif
 #endif
 
+#ifdef FOCD_SERVO_PAIRED_ADC
+/* Board register replay is tested by servo_paired_adc. This fixture
+ * supplies fused samples at the runtime boundary only. */
+ResidualLog *servo_residual_log;
+void MotionBoard_RecordPair(unsigned slot){(void)slot;assert(0);}
+#endif
 int main(void)
 {
 #ifdef FOCD_MOTION_SERVO
@@ -333,8 +366,17 @@ int main(void)
     for(unsigned bad=0;bad<=3;bad++)blocked_field(sign,16382,bad);
     blocked_field(sign,1090,0);
     blocked_field(sign,6523,0);
+#ifdef FOCD_SERVO_PAIRED_ADC
+    blocked_field(sign,15197,0);
+    blocked_field(sign,15206,0);
+#endif
 #endif
   }
+#ifdef FOCD_SERVO_PAIRED_ADC
+  RuntimeConfig unsupported=fixture();MotionRuntime runtime;
+  assert(MotionRuntime_Init(&runtime,&unsupported)==RUN_CONFIG);
+  return 0; /* MOL3 only. Mechanical installation profiles are rejected. */
+#endif
   /* Both offset sets share the same gain and VDDA. Check every LUT entry
    * against the original converter, including exact half-code rounding. */
   for(unsigned mv=2400;mv<=3600;mv++){

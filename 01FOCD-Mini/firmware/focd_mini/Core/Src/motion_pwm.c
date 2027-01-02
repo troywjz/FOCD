@@ -81,6 +81,9 @@ static bool pins_safe_active(void)
          (bo & low) == low && (bi & low) == low;
 }
 
+#ifdef FOCD_SERVO_PAIRED_ADC
+MOTION_OUTLINE
+#endif
 static void pwm_off(void)
 {
   sample_permit = false;
@@ -144,10 +147,14 @@ static bool trip_if_fault(void)
   return false;
 }
 
+#ifdef FOCD_SERVO_PAIRED_ADC
+static inline __attribute__((always_inline)) bool active_levels_ok(void)
+#else
 #ifdef FOCD_MOTION_SERVO
 MOTION_FASTCODE
 #endif
 static bool active_levels_ok(void)
+#endif
 {
 #ifdef FOCD_MOTION_SERVO
   /* One volatile read per compare. The IRQ owns writes and all live
@@ -180,6 +187,9 @@ static bool highz_levels_ok(void)
          TIM1->CCR1 == 0U && TIM1->CCR2 == 0U && TIM1->CCR3 == 0U;
 }
 
+#ifdef FOCD_SERVO_PAIRED_ADC
+__attribute__((optimize("Os")))
+#endif
 static MOTION_FASTCODE bool pwm_arm(void)
 {
   if (!commissioned || fault_latched)
@@ -233,7 +243,11 @@ static MOTION_FASTCODE bool pwm_arm(void)
   return true;
 }
 
+#ifdef FOCD_SERVO_PAIRED_ADC
+static inline __attribute__((always_inline)) bool pwm_ready(void)
+#else
 static MOTION_FASTCODE bool pwm_ready(void)
+#endif
 {
   if(!commissioned)
   {

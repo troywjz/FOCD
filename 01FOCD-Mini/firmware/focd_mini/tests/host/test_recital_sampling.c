@@ -2,8 +2,52 @@
 #include "test_motion_board.c"
 #undef main
 
+#ifdef FOCD_SERVO_PAIRED_ADC
+static void test_pair_guards(void)
+{
+  fixture(); /* 2S must stay off, even for a standalone neutral request. */
+  motion_board_report.request=MOTION_BOARD_NEUTRAL_DIAG_REQUEST;
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(isolated() && motion_board_report.fault==4 && !runtime_ready);
+  for(unsigned i=1;i<=8;i++){
+    fixture();supply_input_raw=dma_input_raw=1160U;
+    enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+    frame(50U);
+    injected_rank=i;injected_offset=(i&1)?260:-260;frame(50U);
+    assert(isolated() && motion_board_report.fault==17 && !runtime_ready);
+    assert(!runtime_config.operating_zero_valid && !servo_residual_log);
+  }
+  for(unsigned i=1;i<=7;i++){
+    if(i>1 && i<5)continue;
+    fixture();supply_input_raw=dma_input_raw=1160U;
+    enter_neutral_request(MOTION_BOARD_OPERATING_ZERO_REQUEST);
+    for(unsigned j=0;j<SYNC_COUNT;j++){
+      if(j==SYNC_COUNT-SYNC_CHECK){injected_rank=i;injected_offset=10;}
+      frame(50U);
+    }
+    MotionBoard_Poll(&watchdog,ticks);
+    assert(isolated() && motion_board_report.fault==8 && !runtime_ready);
+    assert(!runtime_config.operating_zero_valid && !servo_residual_log);
+  }
+  fixture();supply_input_raw=dma_input_raw=1160U;enter_neutral();
+  for(unsigned i=0;i<3;i++)calibration_raw[i]=2068U;
+  frame(50U);
+  assert(isolated() && motion_board_report.fault==17 && !runtime_ready);
+  fixture();supply_input_raw=dma_input_raw=1160U;enter_neutral();
+  frame(50U);motion_upload.commit=MOTION_STOP;frame(50U);
+  assert(isolated() && motion_zero_report.result==MOTION_STOP && !runtime_ready);
+  fixture();supply_input_raw=dma_input_raw=1160U;enter_neutral();
+  for(unsigned j=0;j<SYNC_COUNT;j++)frame(50U);
+  MotionBoard_Poll(&watchdog,ticks);
+  assert(isolated() && motion_board_report.state==MOTION_BOARD_STOPPED && !runtime_ready);
+}
+#endif
+
 int main(void)
 {
+#ifdef FOCD_SERVO_PAIRED_ADC
+  test_pair_guards();
+#endif
   fixture();
   supply_input_raw=dma_input_raw=1160U;
   /* Inject distinct rank values to catch a permutation in the UVW path. */
@@ -64,17 +108,32 @@ int main(void)
   assert(read_pair(raw) && !read_pair(raw));
   TIM2->CNT=65500U;tim2_high=0;
   last_capture_us=last_bus_us=last_main_us=65500U;
+#ifdef FOCD_SERVO_PAIRED_ADC
+  /* The servo fixture polls the watchdog in main. Move its clock origin
+   * with the synthetic TIM2 wrap instead of simulating a lost heartbeat. */
+  MotionGuard_Init(&guard,65500U,ticks,motion_board_report.frames);
+#endif
   TIM2->CCR1=(uint16_t)(65500U+200U);
-  for(unsigned n=1;n<=13;n++) {
+#ifdef FOCD_SERVO_PAIRED_ADC
+  const unsigned carry_frame=19;
+#else
+  const unsigned carry_frame=13;
+#endif
+  for(unsigned n=1;n<=carry_frame;n++) {
     frame(50U);
     if(n==8) {
+#ifdef FOCD_SERVO_PAIRED_ADC
+      assert(bus_pending && !(DMA1_Channel1->CCR&DMA_CCR_TCIE));
+      MotionBoard_Poll(&watchdog,ticks);
+#else
       assert(bus_pending && (DMA1_Channel1->CCR&DMA_CCR_TCIE));
       DMA1_Channel1_IRQHandler();
+#endif
       assert(!bus_pending && last_bus_us==65500U+7U*50U);
     }
     assert(motion_board_report.state==MOTION_BOARD_ACTIVE);
     assert(last_capture_us==65500U+50U*n && timer_us()==last_capture_us);
-    assert(tim2_high==(n<13?0U:65536U));
+    assert(tim2_high==(n<carry_frame?0U:65536U));
   }
   ADC2->JSQR^=1U;
   assert(!sampling_health(MOTION_BOARD_ACTIVE));

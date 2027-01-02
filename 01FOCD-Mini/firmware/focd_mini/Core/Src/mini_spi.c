@@ -166,6 +166,9 @@ MOTION_FASTCODE MiniSpiResult MiniSpi_StreamRead(uint8_t rx[3])
     if(!(SPI1->SR&SPI_SR_TXE))stream_error=MINI_SPI_IO;
     else SPI1->DR=0xffU;
   }
+#ifdef FOCD_SERVO_PAIRED_ADC
+#pragma GCC unroll 3
+#endif
   for(unsigned j=0;j<3 && stream_error==MINI_SPI_OK;j++)
   {
     if(j<2) {

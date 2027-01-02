@@ -10,8 +10,12 @@
 static GPIO_TypeDef gpio_a,gpio_b;
 static TIM_TypeDef timer1,timer2,timer3;
 static ADC_TypeDef adc1;
-#ifdef FOCD_MOTION_RECITAL
+#if defined(FOCD_MOTION_RECITAL) || defined(FOCD_SERVO_PAIRED_ADC)
 static ADC_TypeDef adc2;
+#ifdef FOCD_SERVO_PAIRED_ADC
+static unsigned injected_rank;
+static int injected_offset;
+#endif
 #undef ADC2
 #define ADC2 (&adc2)
 #endif
@@ -114,7 +118,7 @@ static void complete_regular(void)
 }
 static void spin(void)
 {
-#ifdef FOCD_MOTION_RECITAL
+#if defined(FOCD_MOTION_RECITAL) || defined(FOCD_SERVO_PAIRED_ADC)
   ADC2->CR2&=~(ADC_CR2_RSTCAL|ADC_CR2_CAL);
 #endif
   advance(1);
@@ -229,6 +233,9 @@ static void fixture(void)
   gpio_a=(GPIO_TypeDef){.CRL=0x24200000,.CRH=0x222};
   gpio_b=(GPIO_TypeDef){.CRL=0x22};
   timer1=(TIM_TypeDef){0};timer2=(TIM_TypeDef){0};timer3=(TIM_TypeDef){0};
+#ifdef FOCD_SERVO_PAIRED_ADC
+  adc2=(ADC_TypeDef){0};injected_rank=0;injected_offset=0;
+#endif
   adc1=(ADC_TypeDef){0};afio=(AFIO_TypeDef){0};debug_regs=(DBGMCU_TypeDef){0};
   rcc=(RCC_TypeDef){.APB2ENR=RCC_APB2ENR_IOPAEN|RCC_APB2ENR_IOPBEN|RCC_APB2ENR_AFIOEN|RCC_APB2ENR_TIM1EN,
                     .CSR=RCC_CSR_LSIRDY};
@@ -260,10 +267,16 @@ static void frame(uint32_t gap)
 #else
   ADC1->JDR1=calibration_raw[0];ADC1->JDR2=calibration_raw[1];ADC1->JDR3=calibration_raw[2];ADC1->SR|=ADC_SR_JEOC;
 #endif
-#ifdef FOCD_MOTION_RECITAL
+#if defined(FOCD_MOTION_RECITAL) || defined(FOCD_SERVO_PAIRED_ADC)
   ADC1->JDR4=calibration_raw[0];ADC1->JDR1=calibration_raw[0]-4U;
   ADC2->JDR1=calibration_raw[2]+3U;ADC2->JDR2=calibration_raw[0]+2U;
   ADC2->JDR3=calibration_raw[1]-1U;ADC2->SR|=ADC_SR_JEOC;
+#ifdef FOCD_SERVO_PAIRED_ADC
+  volatile uint32_t *rank[]={NULL,&ADC1->JDR1,&ADC1->JDR2,&ADC1->JDR3,&ADC1->JDR4,
+    &ADC2->JDR1,&ADC2->JDR2,&ADC2->JDR3};
+  if(injected_rank==8)ADC2->SR=0;
+  else if(injected_rank)*rank[injected_rank]+=injected_offset;
+#endif
 #endif
   irq_context=true;MotionBoard_AdcIRQ();irq_context=false;
   /* Simulate the main-context telemetry pump separately from supervision.
