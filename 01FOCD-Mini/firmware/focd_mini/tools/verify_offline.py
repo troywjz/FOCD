@@ -237,7 +237,8 @@ def main():
     run("cmake", "--build", host)
     tests = run("ctest", "--test-dir", host, "-V", "--no-tests=error", log="host.log")
     if not all(name in tests for name in ("servo_board", "servo_zero", "servo_frames", "servo_math", "servo_resources", "servo_runtime",
-                                          "servo_field", "servo_monitor",
+                                          "servo_field", "servo_monitor", "servo_reverse_adc",
+                                          "servo_paired_adc", "servo_paired_field",
                                           "replay_pipeline", "midi_events", "playback", "shadow",
                                           "current_stats", "live_foc", "recital", "recording", "music_check",
                                           "stator_pulse", "jog_timing", "field_probe", "step_check", "sweep_check",

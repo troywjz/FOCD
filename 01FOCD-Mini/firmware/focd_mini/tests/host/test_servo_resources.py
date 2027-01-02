@@ -173,8 +173,51 @@ class ResourceTests(unittest.TestCase):
             attempt([[ok[0] ^ 1] * 16])
         with self.assertRaisesRegex(ValueError, "drift"):
             attempt([ok, ok, ok, frame(906, 0)])
+        # Both windows can be individually steady while their centers jump.
+        with self.assertRaisesRegex(ValueError, "drift between"):
+            attempt([ok] * 4 + [frame(906, 0)] * 8)
+        self.assertEqual(attempt([frame(16383, 0)] * 4 + [frame(1, 0)] * 8)["combined_span_counts"], 2)
+        self.assertEqual(attempt([ok] * 4 + [frame(905, 0)] * 8)["combined_span_counts"], 8)
         with self.assertRaises(InterruptedError):
             attempt([], True)
+
+    def test_paired_trip(self):
+        from servo_evidence import paired_trip
+        import struct
+
+        def record(flags, ranks, limit=227):
+            return struct.pack("<4I16H", 0x31544650, 2, 281, flags, *ranks, *([2070]*7), 1116, limit)
+
+        self.assertIsNone(paired_trip(bytes(48)))
+        sample = [2070, 2297, 1843, 2070, 2298, 1842, 2070]
+        fault = paired_trip(record(2, sample))
+        self.assertEqual(fault["outside_guard"], ["adc2_w", "adc2_u"])
+        self.assertEqual(fault["adc1"] + fault["adc2"], sample)
+        for flags, status in ((3, "missing_adc2"), (6, "late_conversion")):
+            fault = paired_trip(record(flags, sample))
+            self.assertEqual(fault["status"], status)
+            self.assertNotIn("adc1", fault)
+            self.assertNotIn("adc2", fault)
+        with self.assertRaisesRegex(ValueError, "guard"):
+            paired_trip(record(2, sample, 0))
+
+    def test_paired_residual_wrap(self):
+        import struct
+        from servo_evidence import attach_paired_ranks
+
+        raw = bytearray(280)
+        struct.pack_into("<4h", raw, 0, -2, 1, -3, 4)
+        log = {"total": 25, "events": []}
+        for n in [1] + list(range(10, 26)):
+            slot = 0 if n == 1 else 1 + (n - 2) % 16
+            u = 2000 + n
+            struct.pack_into("<8H", raw, 8 + slot * 16, 2030, 2048, 2045, u, 2048, u + 2, 2047, 1)
+            log["events"].append({"raw": [u, 2048, 2045, 1100]})
+        attach_paired_ranks(log, raw)
+        self.assertEqual(log["events"][-1]["adc1"][-1], 2025)
+        self.assertEqual(log["events"][1]["adc2"][1], 2012)
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            attach_paired_ranks({"total": 1, "events": [{"raw": [0, 1, 2, 3]}]}, raw)
 
     def test_residual_decoder(self):
         from servo_evidence import residual_log

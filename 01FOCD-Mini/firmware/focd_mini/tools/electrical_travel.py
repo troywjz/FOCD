@@ -9,13 +9,21 @@ COUNTS = 16384
 MAX_LAG = PHASE // 4  # electrical quarter-turn
 MAX_ERROR_PCT = 5
 
-# Only this measured BIN uses the 2027-01-02 ring installation.
+# Only the release and explicitly matched diagnostic builds use the 2027-01-02 ring.
 # An anchor in the log must never select its own calibration.
 REMOUNT_SHA256 = "5fb4566c4ac46c490c53437adfbc65712b912a1e69bb4c37138d58cf5fe29349"
 
+REMOUNT_MONITORS = {
+    # Paired terminal capture candidate. Run acceptance remains separate from identity.
+    "6499263f016bd77248823c97ca082a382d21f9c7b3a2092f3fae973e153d3d1d": "ADC1+ADC2",
+    "301aae433399a26978525cfad70336a2c0a2f7c34cd3254973dfc12a8e449b1d": "ADC1+ADC2",
+    "8872362caf83e612f799174acc85ae277e6cc4859d8f347143cda790f0efa2e5": "UVW",
+    "2aad83c3b97475e0beebc236bbbf636a76c7d5d26a59fdca8f3cf26999df598d": "WVU",
+}
+
 
 def field_profile(digest):
-    zero = 14649 if digest == REMOUNT_SHA256 else 398
+    zero = 14649 if digest == REMOUNT_SHA256 or digest in REMOUNT_MONITORS else 398
     return dict(pole_pairs=7, encoder_direction=1, electrical_zero=zero)
 
 

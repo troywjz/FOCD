@@ -290,13 +290,15 @@ def watch(t, listing, seconds, cancelled, *, clock=time.monotonic, sleep=time.sl
         raise ValueError("persistent weak field at end of watch")
     if high - low > MAX_SPAN_COUNTS:
         raise ValueError("stationary drift outside preflight limit")
-    check = qualify(t, listing, cancelled, clock=clock, sleep=sleep)
+    # The independent batches must be clean in their own right. Also retain
+    # the stopped angle across the boundary, including a 16383 -> 0 wrap.
+    check = qualify(t, listing, cancelled, clock=clock, sleep=sleep, watched=(first, low, high))
     if check["weak_batches"]:
         raise ValueError("weak field recurred in final qualification")
     return dict(check, watch=result)
 
 
-def qualify(t, listing, cancelled, *, sleep=time.sleep, clock=time.monotonic):
+def qualify(t, listing, cancelled, *, sleep=time.sleep, clock=time.monotonic, watched=None):
     """Never restart a failed command. Recheck only before preparation at idle."""
     addr = address(listing)
     idle(t)
@@ -304,6 +306,8 @@ def qualify(t, listing, cancelled, *, sleep=time.sleep, clock=time.monotonic):
     weak = good = 0
     first = None
     low = high = 0
+    if watched is not None:
+        origin, watch_low, watch_high = watched
     for _ in range(32):
         if cancelled():
             raise InterruptedError("STOP during inhibited encoder check")
@@ -324,13 +328,21 @@ def qualify(t, listing, cancelled, *, sleep=time.sleep, clock=time.monotonic):
             for raw, _ in batch:
                 delta = (raw - first + 8192) % 16384 - 8192
                 low, high = min(low, delta), max(high, delta)
+                if watched is not None:
+                    offset = (raw - origin + 8192) % 16384 - 8192
+                    watch_low, watch_high = min(watch_low, offset), max(watch_high, offset)
+                    if watch_high - watch_low > MAX_SPAN_COUNTS:
+                        raise ValueError("stationary drift between watch and qualification")
             if high - low > MAX_SPAN_COUNTS:
                 raise ValueError(f"shaft not stationary or encoder jitter exceeds {MAX_SPAN_COUNTS} counts")
             good += 1
             if good == READY_BATCHES and clock() < deadline:
                 if cancelled():
                     raise InterruptedError("STOP during inhibited encoder check")
-                return dict(clean_frames=16 * good, weak_batches=weak, span_counts=high - low)
+                result = dict(clean_frames=16 * good, weak_batches=weak, span_counts=high - low)
+                if watched is not None:
+                    result["combined_span_counts"] = watch_high - watch_low
+                return result
         sleep(0.04)
     raise ValueError(
         f"encoder not ready, {weak} weak batches and {good}/{READY_BATCHES} clean batches, stayed inhibited"

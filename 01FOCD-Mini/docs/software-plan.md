@@ -38,7 +38,7 @@
 
 ## 后续目标
 
-- 优先复核 [#39 校零故障](https://github.com/troywjz/FOCD/issues/39)、[#50 编码器弱磁](https://github.com/troywjz/FOCD/issues/50)和 [#51 旋转期间的电流残差](https://github.com/troywjz/FOCD/issues/51)。[第二阶段实测](motion_control.md#第二阶段可靠性复核)已区分校零与运行故障。下一步补同位置弱磁复发与冷启动、不同电压的数据。
+- 优先复核 [#39 校零故障](https://github.com/troywjz/FOCD/issues/39)、[#50 编码器弱磁](https://github.com/troywjz/FOCD/issues/50)和 [#51 旋转期间的电流残差](https://github.com/troywjz/FOCD/issues/51)。[重装后对照](motion_control.md#重装后的可靠性复核)已捕获连续异常帧，完成弱磁回放和一组冷启动校零。先排查约 334° 的反向失跟，再补不同电量校零和双 ADC 长测。真实持续弱磁的恢复仍需自然复发证据。
 - 扩大 [#52 时序余量](https://github.com/troywjz/FOCD/issues/52)和 [#53 SRAM 预算余量](https://github.com/troywjz/FOCD/issues/53)，复测 [#42 2S 伺服](https://github.com/troywjz/FOCD/issues/42)。
 - 完成 [#43 带载三环及回弹](https://github.com/troywjz/FOCD/issues/43)、[#41 限位夹具下的力反馈](https://github.com/troywjz/FOCD/issues/41)。伺服验收后再接入 CAN。
 - [#54 齿槽补偿自动标定](https://github.com/troywjz/FOCD/issues/54)用于其他装配，保留当前台架的固定标定。

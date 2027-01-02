@@ -6,6 +6,7 @@ from pathlib import Path
 import struct
 import time
 import motor_lab
+from electrical_travel import REMOUNT_MONITORS, REMOUNT_SHA256, field_profile
 import motion_stlink
 from encoderless_control import EncoderlessClient,encode_jog
 from sensored_calibration import SensorCalibrationClient
@@ -22,20 +23,27 @@ p.add_argument('--stop-after-ms',type=int,default=0)
 p.add_argument('--stop-file',type=Path)
 a=p.parse_args()
 if not 100<=a.probe_mv<=200:p.error('--probe-mv must be 100..200')
-servo='servo_slot_peak' in Path('symbols.txt').read_text()
-tracking='servo_field_profile' in Path('symbols.txt').read_text()
+listing=Path('symbols.txt').read_text()
+servo='servo_slot_peak' in listing
+tracking='servo_field_profile' in listing
 if a.ma is None:a.ma=125 if servo else 150
 if servo and a.ma>125:p.error('servo electrical trial limited to 125 mA')
 if servo and not a.zero_only:
     from electrical_travel import FieldTravel
 for hz in a.ehz:encode_jog(hz,a.ma,a.duration_ms)
 image,layout=motion_stlink.load_manifest('manifest.json')
+digest=hashlib.sha256(image).hexdigest()
+order=REMOUNT_MONITORS.get(digest)
+if ('servo_pair' in listing)!=(order=='ADC1+ADC2'):
+    p.error("paired ADC image and diagnostic symbols do not match")
+if order:
+    if not (servo and tracking and 'servo_idle_env' in listing):
+        p.error("missing remounted field monitor symbols")
+    emit('ADC_ORDER',order)
+elif digest==REMOUNT_SHA256 and not (servo and tracking):
+    p.error("missing field symbols for remounted ring")
 if not a.zero_only:
     profile=json.loads(Path('sensor_profile.json').read_text(encoding='utf-8'))
-    from electrical_travel import REMOUNT_SHA256, field_profile
-    digest=hashlib.sha256(image).hexdigest()
-    if digest==REMOUNT_SHA256 and not (servo and tracking):
-        p.error("missing field symbols for remounted ring")
     if tracking:
         expected=field_profile(digest)
         if any(profile.get(k)!=v for k,v in expected.items()):

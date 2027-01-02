@@ -106,6 +106,16 @@ int main(void)
   frame(50U);
   assert(isolated() && motion_board_report.fault==17U && !runtime_ready && !servo_residual_log);
   assert(servo_zero_trip[3]==74U && servo_neutral_detail[0]==16 && servo_zero_peak[0]==-31);
+  /* #39: remounted motor, normal 13.5-cycle window, neutral frame 64. */
+  fixture();enter_neutral();
+  for(unsigned i=0;i<63U;i++)frame(50U);
+  const MiniAdcConfig remount={3254,1200,{2074,2072,2075},1};
+  assert(MiniAdc_Prepare(&remount,&neutral_adc)==MINI_ADC_OK);
+  calibration_raw[0]=2064;calibration_raw[1]=2052;calibration_raw[2]=2059;
+  frame(50U);
+  assert(isolated() && motion_board_report.fault==17U && !runtime_ready && !servo_residual_log);
+  assert(servo_zero_trip[3]==64U && servo_neutral_detail[0]==16 &&
+         servo_neutral_detail[5]==-31 && !runtime_config.operating_zero_valid);
 #endif
   test_supply_latch_and_no_battery();
   test_neutral_calibration_faults();

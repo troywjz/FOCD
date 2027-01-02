@@ -68,6 +68,9 @@ typedef struct {
 typedef struct { uint32_t magic; ResidualEvent event[17]; } ResidualLog;
 _Static_assert(sizeof(ResidualEvent)==16 && sizeof(ResidualLog)==276,"residual ABI");
 extern ResidualLog *servo_residual_log;
+#ifdef FOCD_SERVO_PAIRED_ADC
+void MotionBoard_RecordPair(unsigned slot);
+#endif
 static inline void MotionRuntime_RecordResidual(const RuntimeInput *in,uint16_t angle,uint16_t phase)
 {
   if(!servo_residual_log)return;
@@ -76,6 +79,9 @@ static inline void MotionRuntime_RecordResidual(const RuntimeInput *in,uint16_t 
   ResidualEvent *v=&servo_residual_log->event[slot];
   v->seq=in->seq;v->angle=angle;v->phase=phase;
   __builtin_memcpy(v->raw,in->adc,sizeof v->raw);
+#ifdef FOCD_SERVO_PAIRED_ADC
+  MotionBoard_RecordPair(slot);
+#endif
 }
 #endif
 typedef struct {

@@ -139,7 +139,11 @@ static MOTION_OUTLINE bool start_field(MotionRuntime *r)
 
 /* Split the 1 kHz work over quiet SSI slots. The lag derivative measures
  * reference speed minus rotor speed including the original slew profile. */
+#ifdef FOCD_SERVO_PAIRED_ADC
+static MOTION_FASTCODE __attribute__((optimize("Os"))) bool plan_field(MotionRuntime *r)
+#else
 static MOTION_OUTLINE bool plan_field(MotionRuntime *r)
+#endif
 {
   Encoderless *e=&r->electrical;
 #ifdef FOCD_SERVO_REMOUNT
@@ -443,6 +447,10 @@ RuntimeFault MotionRuntime_Init(MotionRuntime *r,const RuntimeConfig *cfg)
 #if (defined(__arm__) || defined(__thumb__)) && defined(FOCD_MOTION_ALLOW_WEAK_MAGNET)
   if(c.allow_weak_magnet!=(FOCD_MOTION_ALLOW_WEAK_MAGNET!=0))return stop(r,RUN_CONFIG);
 #endif
+#ifdef FOCD_SERVO_PAIRED_ADC
+  if(!c.encoderless || !c.sensor_tracking || !c.operating_zero_valid || c.allow_weak_magnet)
+    return stop(r,RUN_CONFIG);
+#endif
   if(!c.calibration_valid || c.control_divider>2U ||
 #ifdef FOCD_MOTION_SERVO
      c.control_divider!=2U ||
@@ -558,6 +566,13 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
 #ifndef FOCD_MOTION_SERVO
   if(r->music_prepare_fault)return stop(r,RUN_MUSIC);
 #endif
+#ifdef FOCD_SERVO_PAIRED_ADC
+  /* MotionRuntime_Init has admitted only the MOL3 tracking profile. */
+  const bool electrical_only=true,track_sensor=true;
+#else
+#define electrical_only (r->cfg.encoderless)
+#define track_sensor (r->cfg.sensor_tracking)
+#endif
   const bool was_running=r->motor.running;
   if(!in || !u || !in->fresh || !in->driver_ok || !in->calibration_valid ||
       (r->seen && (in->seq-r->previous_seq!=1U || in->time_us-r->previous_us!=50U)))
@@ -570,7 +585,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
 #endif
   if(split && (in->ssi_updated!=((in->seq&1U)!=0U) || (!r->seen && !in->ssi_updated)))
     return stop(r,RUN_FRAME);
-  if(!r->cfg.encoderless || r->cfg.sensor_tracking)
+  if(!electrical_only || track_sensor)
   {
     if(split && !in->ssi_updated)
     {
@@ -603,7 +618,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   else r->sensor_fault=MINI_SPI_UNSAFE; /* Not used as mechanical feedback. */
   /* Select the one angle convention used by this configuration. Mechanical
    * feedback follows configured direction; encoderless tracking stays raw. */
-  const bool use_tracked=r->cfg.encoderless&&r->cfg.sensor_tracking;
+  const bool use_tracked=electrical_only&&track_sensor;
   const uint16_t angle=(uint16_t)((int32_t)sensor.angle*
       (use_tracked?1:r->cfg.foc.direction))&0x3fffU;
   MiniAdcSample adc;
@@ -619,9 +634,9 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     capture_adc_trip(in,&adc,MOTION_ADC_TRIP_CONVERT,r);
     return stop(r,RUN_ADC);
   }
-  if(r->cfg.encoderless)
+  if(electrical_only)
   {
-    if(r->cfg.sensor_tracking)
+    if(track_sensor)
     {
       if(!r->seen)r->feedback.position=r->speed_angle=angle;
       else if(!split || in->ssi_updated)
@@ -658,7 +673,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   r->previous_us=in->time_us;r->previous_seq=in->seq;r->seen=true;
   r->previous_raw_angle=sensor.angle;
   r->feedback.calibrated=r->feedback.driver_ok=true;
-  r->feedback.encoder_ok=!r->cfg.encoderless;
+  r->feedback.encoder_ok=!electrical_only;
   r->motor.electrical_qualified=r->electrical.qualified;
   r->feedback.current_ok=true;
   /* Each phase is range-checked before summing; Init caps it at 8000 mA. */
@@ -666,27 +681,37 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   for(unsigned k=0;k<3;k++)
   {
     int x=adc.ma[k];
+#ifdef FOCD_SERVO_PAIRED_ADC
+    /* Unsigned addition wraps: [-limit,+limit] maps to [0,2*limit].
+     * The same inclusive check applies to the signed residual below. */
+    if((uint32_t)x+r->cfg.foc.max_current_ma>2U*r->cfg.foc.max_current_ma)
+#else
     if(x>r->cfg.foc.max_current_ma || x< -(int)r->cfg.foc.max_current_ma)
+#endif
     {capture_adc_trip(in,&adc,MOTION_ADC_TRIP_PHASE,r);return stop(r,RUN_ADC);}
     residual+=x;
   }
   if(adc.bus_mv<r->cfg.foc.min_bus_mv || adc.bus_mv>r->cfg.foc.max_bus_mv)
   {capture_adc_trip(in,&adc,MOTION_ADC_TRIP_BUS,r);return stop(r,RUN_ADC);}
   bool residual_neutral=false;
+#ifdef FOCD_SERVO_PAIRED_ADC
+  if((uint32_t)residual+r->cfg.foc.max_residual_ma>2U*r->cfg.foc.max_residual_ma)
+#else
   if(residual>r->cfg.foc.max_residual_ma || residual< -(int)r->cfg.foc.max_residual_ma)
+#endif
   {
     /* Explicit voltage control never uses this rejected current sample.
      * First isolated mismatch commands neutral; a consecutive mismatch trips.
      * Phase overcurrent, rails and bus remain immediate above. */
-    const bool voltage_path=r->cfg.encoderless && r->motor.mode==MOT_VOLTAGE_OPENLOOP &&
+    const bool voltage_path=electrical_only && r->motor.mode==MOT_VOLTAGE_OPENLOOP &&
        r->electrical_started && r->electrical.qualified && r->electrical.voltage_rotate;
     const bool sensored_path=split &&
 #ifdef FOCD_MOTION_SERVO
-       ((!r->cfg.encoderless && MotorMotion_IsMechanical(r->motor.mode)) ||
+       ((!electrical_only && MotorMotion_IsMechanical(r->motor.mode)) ||
 #else
-       ((!r->cfg.encoderless && r->motor.mode>=MOT_CURRENT && r->motor.mode<=MOT_RELATIVE) ||
+       ((!electrical_only && r->motor.mode>=MOT_CURRENT && r->motor.mode<=MOT_RELATIVE) ||
 #endif
-        (r->cfg.encoderless && r->cfg.sensor_tracking && r->electrical_started &&
+        (electrical_only && track_sensor && r->electrical_started &&
          r->electrical.qualified && (r->motor.mode==MOT_ALIGN || r->motor.mode==MOT_OPENLOOP)));
     if((voltage_path || sensored_path
 #ifdef FOCD_MOTION_RECITAL
@@ -715,7 +740,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
       if(r->music.state!=MOTION_MUSIC_DONE || r->music.tail_ticks)MotionMusic_Stop(&r->music);
     r->music_started=false;
 #endif
-    if(r->cfg.encoderless)Encoderless_Stop(&r->electrical);
+    if(electrical_only)Encoderless_Stop(&r->electrical);
     r->electrical_started=false;
 #ifndef FOCD_MOTION_SERVO
     if(r->music_upload)r->music_upload->commit=0;
@@ -740,7 +765,11 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
 #if defined(FOCD_MOTION_SERVO) && FOCD_SERVO_RIPPLE_MA
   /* 300 us ahead of the outer PI. Use the spatial map on a quiet
    * SSI slot, not the 10 kHz current calculation. No offset at rest. */
+#ifndef FOCD_SERVO_PAIRED_ADC
   if(r->frames==16U)prepare_ripple(r);
+#else
+  (void)prepare_ripple;
+#endif
 #endif
   /* Keep speed estimation on an SSI sample, separate from the recital
    * trajectory planning slots (4/14) and torque updates (10/16). */
@@ -748,13 +777,13 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   const unsigned speed_slot=12U;
 #elif defined(FOCD_MOTION_SERVO)
   /* SSI at slot 18 is only 200 us before the next outer update at 2. */
-  const unsigned speed_slot=r->cfg.encoderless?4U:18U;
+  const unsigned speed_slot=electrical_only?4U:18U;
 #else
   const unsigned speed_slot=split?4U:1U;
 #endif
   if(r->slow_started && r->frames==speed_slot)
   {
-    int speed=(r->cfg.encoderless&&!r->cfg.sensor_tracking)?0:delta(angle,r->speed_angle)*1000;
+    int speed=(electrical_only&&!track_sensor)?0:delta(angle,r->speed_angle)*1000;
     r->speed_angle=angle;
     /* Preserve sub-count/s filter residue. Integer division directly on
      * speed would otherwise leave a permanent error at low shaft velocity. */
@@ -769,7 +798,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     {
 #ifdef FOCD_MOTION_SERVO
       int divisor=allow_weak?MOTION_WEAK_SPEED_FILTER_DIVIDER:8;
-      if(!r->cfg.encoderless && !allow_weak)divisor=2;
+      if(!electrical_only && !allow_weak)divisor=2;
 #if FOCD_SERVO_RIPPLE_MA
       /* A 1 ms delta followed by the original 1/2 filter delayed
        * braking at the measured ~16 ms ringing period. Weight the newest
@@ -805,7 +834,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   }
 #endif
 #ifdef FOCD_MOTION_RECITAL
-  if(r->motor.running && ((!split || !r->cfg.encoderless || !r->cfg.sensor_tracking || !r->cfg.operating_zero_valid) ||
+  if(r->motor.running && ((!split || !electrical_only || !track_sensor || !r->cfg.operating_zero_valid) ||
      (r->motor.mode!=MOT_STATOR_MUSIC && r->motor.mode!=MOT_ROTATING_MUSIC &&
       r->motor.mode!=MOT_CURRENT_PROBE)))
 #else
@@ -822,11 +851,11 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     r->foc.cfg.max_voltage_mv=r->cfg.foc.max_voltage_mv;
 #endif
 #ifdef FOCD_MOTION_SERVO
-    r->prime_pending=(!r->cfg.encoderless && MotorMotion_IsMechanical(r->motor.mode)) ||
+    r->prime_pending=(!electrical_only && MotorMotion_IsMechanical(r->motor.mode)) ||
 #else
-    r->prime_pending=(!r->cfg.encoderless && r->motor.mode>=MOT_CURRENT && r->motor.mode<=MOT_RELATIVE) ||
+    r->prime_pending=(!electrical_only && r->motor.mode>=MOT_CURRENT && r->motor.mode<=MOT_RELATIVE) ||
 #endif
-      (r->cfg.encoderless && (r->motor.mode==MOT_CURRENT_PROBE ||
+      (electrical_only && (r->motor.mode==MOT_CURRENT_PROBE ||
        (r->electrical.qualified && (r->motor.mode==MOT_OPENLOOP || r->motor.mode==MOT_ALIGN ||
                                   r->motor.mode==MOT_VOLTAGE_OPENLOOP))));
     return RUN_OK;
@@ -839,7 +868,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
 #ifdef FOCD_MOTION_RECITAL
       if(!prepare_recital(r,sensor.angle))return stop(r,RUN_MUSIC);
 #endif
-      if((r->cfg.encoderless && !r->electrical.qualified) || r->motor.duration<minimum_ms || r->feedback.speed>MOTION_MUSIC_START_SPEED ||
+      if((electrical_only && !r->electrical.qualified) || r->motor.duration<minimum_ms || r->feedback.speed>MOTION_MUSIC_START_SPEED ||
          r->feedback.speed< -MOTION_MUSIC_START_SPEED ||
          !MotionMusic_Start(&r->music,r->mailbox.session,(uint16_t)r->motor.target))
         return stop(r,RUN_MUSIC);
@@ -857,7 +886,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   }
   else
 #endif
-  if(music && r->music_started && (!r->cfg.encoderless || r->cfg.sensor_tracking))
+  if(music && r->music_started && (!electrical_only || track_sensor))
   {
     int movement=delta(sensor.angle,r->music_anchor);
 #ifdef FOCD_MOTION_RECITAL
@@ -877,7 +906,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     }
 #endif
     if(split && in->ssi_updated)return RUN_OK;
-    if(r->cfg.encoderless && !r->electrical_started &&
+    if(electrical_only && !r->electrical_started &&
        (r->motor.mode==MOT_CURRENT_PROBE || r->motor.mode==MOT_OPENLOOP || r->motor.mode==MOT_ALIGN ||
         r->motor.mode==MOT_VOLTAGE_OPENLOOP))
     {
@@ -889,7 +918,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
     r->prime_pending=false;
     /* Prime in a separate slot after packet admission, before FOC math.
      * Equal duties impose zero commanded line voltage. STOP wins above. */
-    if(r->motor.running && (!r->cfg.encoderless || r->motor.mode==MOT_CURRENT_PROBE || r->electrical.qualified))
+    if(r->motor.running && (!electrical_only || r->motor.mode==MOT_CURRENT_PROBE || r->electrical.qualified))
     {
       if(!MiniFoc_ResetWindow(&r->foc))return stop(r,RUN_CONFIG);
       r->foc_active=true;
@@ -912,7 +941,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   }
   int32_t id_ref=0;
   EncoderlessCommand electrical;
-  bool electrical_mode=r->cfg.encoderless;
+  bool electrical_mode=electrical_only;
   if(electrical_mode && (r->motor.mode==MOT_CURRENT_PROBE || r->motor.mode==MOT_OPENLOOP ||
                         r->motor.mode==MOT_ALIGN || r->motor.mode==MOT_VOLTAGE_OPENLOOP))
   {
@@ -971,7 +1000,11 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
   if(split && in->ssi_updated && !residual_neutral)
   {
 #ifdef FOCD_SERVO_FIELD
-    if(r->field.active && r->frames>=FIELD_FIRST_SLOT && r->frames<=14U && !plan_field(r)){
+    if(r->field.active && r->frames>=FIELD_FIRST_SLOT && r->frames<=14U &&
+#ifdef FOCD_SERVO_PAIRED_ADC
+       r->frames!=8U &&
+#endif
+       !plan_field(r)){
       r->motor.fault=MOT_TRACKING;
       return stop(r,RUN_MOTION);
     }
@@ -1082,3 +1115,7 @@ RuntimeFault MotionRuntime_Step(MotionRuntime *r,const RuntimeInput *in,
 #endif
   out->valid=true;return RUN_OK;
 }
+#ifndef FOCD_SERVO_PAIRED_ADC
+#undef track_sensor
+#undef electrical_only
+#endif
